@@ -28,6 +28,9 @@ Never put secrets in frontend env files: any `VITE_`-prefixed variable is built 
 
 ### Production checklist (separate API domain)
 
+- Deploy as a Node service with build command `npm run build` and start command `npm start`, or as a static site serving `dist/` with every route falling back to `index.html`.
+- Set `VITE_API_BASE_URL` before the build runs; it is read at build time, not at start.
+
 - Add the frontend's origin (e.g. `https://app.example.com`) to the backend's `CORS_ORIGINS`.
 - Serve both over HTTPS.
 - If the frontend and API are on unrelated domains (not subdomains of one site), the session cookie must be `SameSite=None; Secure`. With `SameSite=Lax`, the default, the browser drops it and sign-in will not persist.
@@ -39,6 +42,7 @@ Never put secrets in frontend env files: any `VITE_`-prefixed variable is built 
 | `npm run dev` | Start the dev server with hot reload |
 | `npm run build` | Typecheck and build to `dist/` |
 | `npm run preview` | Serve the production build locally |
+| `npm start` | Serve `dist/` in production on `$PORT` (default 3000), with every route falling back to `index.html`. Run `npm run build` first. |
 | `npm test` | Run the Vitest suite |
 | `npm run lint` | Lint with Oxlint |
 
