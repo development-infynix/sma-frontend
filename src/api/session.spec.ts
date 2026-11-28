@@ -37,6 +37,21 @@ describe('session API', () => {
     )
   })
 
+  it('prefixes requests with VITE_API_BASE_URL when it is set', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://api.example.com/')
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: null }), { status: 200 }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await sessionQuery()
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.example.com/api/v1/auth/me',
+      expect.objectContaining({ credentials: 'include' }),
+    )
+    vi.unstubAllEnvs()
+  })
+
   it('returns no actor for an expired session without triggering global navigation', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(

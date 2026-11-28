@@ -21,9 +21,16 @@ Copy `.env.example` to `.env` (git-ignored) and adjust:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `API_PROXY_TARGET` | `http://localhost:4000` | Backend address the dev server forwards `/api` to. Dev server only; never reaches the browser. |
+| `VITE_API_BASE_URL` | empty | Backend origin the browser calls, without `/api/v1` (e.g. `https://api.example.com`). Set it for production builds; it is baked in at build time, so changing it needs a rebuild. Empty means same-origin requests. |
+| `API_PROXY_TARGET` | `http://localhost:4000` | Backend the dev server forwards `/api` to while `VITE_API_BASE_URL` is empty. Dev server only. |
 
 Never put secrets in frontend env files: any `VITE_`-prefixed variable is built into the browser bundle. Secrets belong in the backend's `.env`.
+
+### Production checklist (separate API domain)
+
+- Add the frontend's origin (e.g. `https://app.example.com`) to the backend's `CORS_ORIGINS`.
+- Serve both over HTTPS.
+- If the frontend and API are on unrelated domains (not subdomains of one site), the session cookie must be `SameSite=None; Secure`. With `SameSite=Lax`, the default, the browser drops it and sign-in will not persist.
 
 ## Scripts
 

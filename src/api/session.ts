@@ -40,6 +40,15 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Backend origin, e.g. https://api.example.com. Built into the bundle at build time.
+ * Empty (the local default) means same-origin requests, which the Vite dev server
+ * forwards to API_PROXY_TARGET.
+ */
+export function apiBaseUrl(): string {
+  return (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '')
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
@@ -56,7 +65,7 @@ async function requestData<T>(
 
   let response: Response
   try {
-    response = await fetch(`/api/v1${path}`, {
+    response = await fetch(`${apiBaseUrl()}/api/v1${path}`, {
       ...init,
       credentials: 'include',
       headers,
