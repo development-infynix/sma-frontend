@@ -1,0 +1,872 @@
+@layer ui-sdk;
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--leading-base);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+/* Theme switch: a claymorphic disc — no border, puffy face, inner highlight top-left,
+   inner clay shade bottom-right, and one soft drop shadow so it sits on the canvas */
+
+.theme-toggle {
+  position: fixed;
+  top: var(--space-4);
+  right: var(--space-4);
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--toggle-rim);
+  border-radius: var(--radius-pill);
+  background-color: var(--toggle-face);
+  background-image: radial-gradient(
+    circle at 32% 26%,
+    var(--toggle-gloss),
+    transparent 62%
+  );
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow:
+    0 8px 16px -6px var(--toggle-shadow-dark),
+    inset 0 1px 0 var(--toggle-bevel-light),
+    inset 0 -1px 0 var(--toggle-bevel-dark),
+    inset 3px 3px 7px var(--toggle-shadow-light),
+    inset -5px -5px 11px var(--toggle-shade);
+  transition:
+    transform 120ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.theme-toggle:hover {
+  box-shadow:
+    0 10px 20px -6px var(--toggle-shadow-dark),
+    inset 0 1px 0 var(--toggle-bevel-light),
+    inset 0 -1px 0 var(--toggle-bevel-dark),
+    inset 3px 3px 7px var(--toggle-shadow-light),
+    inset -5px -5px 11px var(--toggle-shade);
+}
+
+/* Pressed: the clay squashes into the canvas. */
+.theme-toggle:active {
+  transform: translateY(1px);
+  box-shadow:
+    0 2px 6px -4px var(--toggle-shadow-dark),
+    inset 0 1px 0 var(--toggle-bevel-dark),
+    inset 0 -1px 0 var(--toggle-bevel-light),
+    inset 3px 3px 8px var(--toggle-shade),
+    inset -2px -2px 6px var(--toggle-shadow-light);
+}
+
+.theme-toggle:focus-visible {
+  outline-offset: 3px;
+}
+
+.theme-toggle__icon {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  transition:
+    opacity 180ms cubic-bezier(0.2, 0, 0, 1),
+    transform 320ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.theme-toggle[data-resolved='light'] .theme-toggle__icon[data-icon='sun'],
+.theme-toggle[data-resolved='dark'] .theme-toggle__icon[data-icon='moon'] {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+.theme-toggle[data-resolved='light'] .theme-toggle__icon[data-icon='moon'],
+.theme-toggle[data-resolved='dark'] .theme-toggle__icon[data-icon='sun'] {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.4);
+}
+
+/* Button (design.md §5): every text button is the soft clay key from the
+   login screen. Face gradient + inset bevel, no border, white label.
+   Variants only swap --btn-face. */
+
+.btn {
+  --btn-face: var(--accent);
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-6);
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: var(--btn-face);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--btn-face) 86%, var(--color-pure-white)) 0%,
+    var(--btn-face) 100%
+  );
+  color: var(--btn-label);
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 var(--bevel-highlight),
+    inset 0 -2px 3px var(--bevel-shade);
+  transform: translateY(0);
+  transition:
+    transform 120ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 120ms cubic-bezier(0.2, 0, 0, 1),
+    filter 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.btn[data-variant='danger'] {
+  --btn-face: var(--danger-face);
+}
+
+.btn[data-variant='neutral'] {
+  --btn-face: var(--neutral-face);
+}
+
+.btn[data-size='sm'] {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+}
+
+.btn:hover {
+  filter: brightness(1.04);
+}
+
+.btn:active {
+  transform: translateY(1px);
+  filter: brightness(0.97);
+  box-shadow:
+    inset 0 1px 0 var(--bevel-highlight),
+    inset 0 2px 4px var(--bevel-shade);
+}
+
+.btn:focus-visible {
+  outline-offset: 3px;
+}
+
+.btn[data-pending] {
+  cursor: progress;
+}
+
+.btn[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.45;
+  box-shadow: none;
+  transform: none;
+  filter: none;
+}
+
+/* Auth */
+
+.auth {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: var(--space-6);
+}
+
+.auth__panel {
+  display: grid;
+  width: 100%;
+  max-width: 400px;
+  gap: var(--space-6);
+}
+
+.wordmark {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.wordmark__dot {
+  color: var(--accent);
+}
+
+.auth__header {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.auth__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  line-height: var(--leading-3xl);
+  letter-spacing: 0;
+}
+
+.auth__subtitle {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: var(--leading-base);
+}
+
+.auth__form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.auth__submit {
+  margin: var(--space-2) 0 var(--space-1);
+}
+
+.auth__footer {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: var(--leading-xs);
+}
+
+.auth__error {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--bad);
+  border-radius: var(--radius-md);
+  background: var(--bad-soft);
+  color: var(--bad);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* App shell: sidebar + top bar + content (design.md §7 App shell, §5 Navigation) */
+
+.app-shell {
+  --sidebar-width: 240px;
+
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  min-height: 100dvh;
+  background: var(--surface-2);
+}
+
+.app-shell[data-collapsed] {
+  --sidebar-width: 72px;
+}
+
+.shell-sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.shell-sidebar__brand {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  height: 64px;
+  padding: 0 var(--space-3) 0 var(--space-6);
+  border-bottom: 1px solid var(--line);
+}
+
+.shell-brand {
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.shell-brand__mark {
+  display: none;
+}
+
+.shell-icon-button {
+  display: grid;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color 160ms cubic-bezier(0.2, 0, 0, 1),
+    color 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Flat ghost control: a plain wash on hover, no depth. */
+.shell-icon-button:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.shell-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--space-3);
+  overflow-y: auto;
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.shell-nav__list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Nav rows are keys: flat at rest, clay-raised on hover, sink 1px when pressed,
+   and the current page is the coral key from the Sign in button. */
+.shell-nav__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: var(--leading-sm);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    transform 120ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 120ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 160ms cubic-bezier(0.2, 0, 0, 1),
+    filter 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Fixed 20px slot: icons are sized optically, so labels stay aligned. */
+.shell-nav__icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  color: var(--muted);
+}
+
+.shell-nav__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Hover stays flat: a plain wash, no depth. Only the current page is a key. */
+.shell-nav__link:hover {
+  background: var(--surface-2);
+}
+
+.shell-nav__link:active {
+  transform: translateY(1px);
+}
+
+/* Active: the coral key (§5 Navigation, client request 2026-11-28) */
+.shell-nav__link[aria-current='page'] {
+  background-color: var(--accent);
+  background-image: linear-gradient(180deg, var(--bevel-light) 0%, var(--accent) 100%);
+  box-shadow: var(--key-bevel);
+  color: var(--btn-label);
+}
+
+.shell-nav__link[aria-current='page']:hover {
+  filter: brightness(1.04);
+}
+
+.shell-nav__link[aria-current='page']:active {
+  filter: brightness(0.97);
+  box-shadow: var(--key-bevel-pressed);
+}
+
+.shell-nav__link[aria-current='page'] .shell-nav__icon {
+  color: var(--btn-label);
+}
+
+.shell-nav__badge {
+  display: inline-grid;
+  min-width: 22px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0 6px;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.shell-nav__link[aria-current='page'] .shell-nav__badge {
+  background: color-mix(in srgb, var(--btn-label) 22%, transparent);
+  color: var(--btn-label);
+}
+
+.shell-account {
+  display: grid;
+  flex: 0 0 auto;
+  gap: var(--space-3);
+  margin-top: auto;
+  padding: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.shell-account__card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-1);
+}
+
+.shell-account__avatar {
+  display: grid;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background-color: var(--accent);
+  background-image: linear-gradient(180deg, var(--bevel-light) 0%, var(--accent) 100%);
+  box-shadow: var(--key-bevel);
+  color: var(--btn-label);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+/* Name gets the full width; role + scope sit on the line below. */
+.shell-account__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.shell-account__name {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: var(--leading-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Role leads the meta line by weight only; scope follows in the same quiet tone. */
+.shell-account__role {
+  font-weight: 700;
+}
+
+.shell-account__meta {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: var(--leading-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell-account__logout {
+  width: 100%;
+  font-size: var(--text-sm);
+}
+
+/* Collapsed rail: icons only; labels stay in the accessibility tree */
+.app-shell[data-collapsed] .shell-sidebar__brand {
+  justify-content: center;
+  padding: 0;
+}
+
+.app-shell[data-collapsed] .shell-brand,
+.app-shell[data-collapsed] .shell-account__card {
+  display: none;
+}
+
+.app-shell[data-collapsed] .shell-nav__link {
+  justify-content: center;
+  padding: 0;
+}
+
+.app-shell[data-collapsed] .shell-nav__label,
+.app-shell[data-collapsed] .shell-account__logout-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.app-shell[data-collapsed] .shell-nav__badge {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+}
+
+.app-shell[data-collapsed] .shell-account__logout {
+  padding: 0;
+}
+
+.shell-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.shell-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  height: 64px;
+  padding: 0 var(--space-6);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.shell-topbar__title {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: var(--leading-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.theme-toggle[data-placement='inline'] {
+  position: relative;
+  top: auto;
+  right: auto;
+  z-index: auto;
+  flex: 0 0 auto;
+}
+
+.shell-content {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: calc(1280px + 2 * var(--space-6));
+  padding: var(--space-6);
+}
+
+.app-shell__empty,
+.screen-placeholder {
+  padding: var(--space-8);
+  border: 1px solid var(--toggle-rim);
+  border-radius: var(--radius-2xl);
+  background: var(--surface);
+  box-shadow: var(--clay-card);
+}
+
+.app-shell__empty h2 {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  line-height: var(--leading-2xl);
+}
+
+.app-shell__empty p,
+.screen-placeholder p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.app-shell__error {
+  margin: var(--space-4) var(--space-6) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--bad);
+  border-radius: var(--radius-md);
+  background: var(--bad-soft);
+  color: var(--bad);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* Phone/tablet (<960px): bottom tabs + "More" drawer (design.md §7) */
+
+.shell-tabs {
+  display: none;
+}
+
+.shell-drawer__backdrop {
+  background: var(--scrim);
+}
+
+.shell-drawer {
+  display: flex;
+  flex-direction: column;
+  width: min(320px, 86vw);
+  height: 100%;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.shell-drawer__title {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 56px;
+  margin: 0;
+  padding: 0 var(--space-6);
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+/* UI SDK parts */
+
+[data-slot='field'] {
+  display: grid;
+  gap: 6px;
+}
+
+[data-slot='field-label'] {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: var(--leading-sm);
+}
+
+[data-slot='field-label'][data-required]::after {
+  content: ' *';
+  color: var(--accent-text);
+}
+
+[data-slot='field-error'] {
+  margin: 0;
+  color: var(--bad);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: var(--leading-xs);
+}
+
+[data-slot='input'],
+[data-slot='password-input-control'] {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: var(--leading-base);
+}
+
+[data-slot='input']::placeholder,
+[data-slot='password-input-control']::placeholder {
+  color: var(--muted);
+}
+
+[data-slot='input']:focus-visible,
+[data-slot='password-input-control']:focus-visible {
+  border-color: var(--accent);
+}
+
+[data-slot='field'][data-invalid] [data-slot='input'],
+[data-slot='field'][data-invalid] [data-slot='password-input-control'] {
+  border-color: var(--bad);
+}
+
+[data-slot='input'][data-disabled],
+[data-slot='password-input-control'][data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+[data-slot='password-input'] {
+  position: relative;
+  display: grid;
+}
+
+[data-slot='password-input-control'] {
+  padding-right: 44px;
+}
+
+[data-slot='password-input-toggle'] {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+[data-slot='password-input-toggle']:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+[data-slot='password-input-toggle'] svg {
+  width: 18px;
+  height: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms;
+  }
+}
+
+@media (max-width: 959px) {
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shell-sidebar {
+    display: none;
+  }
+
+  .shell-topbar {
+    height: 56px;
+    padding: 0 var(--space-4);
+  }
+
+  .shell-content {
+    padding: var(--space-4) var(--space-4)
+      calc(64px + var(--space-4) + env(safe-area-inset-bottom));
+  }
+
+  .app-shell__empty,
+  .screen-placeholder {
+    padding: var(--space-6) var(--space-4);
+    border-radius: var(--radius-xl);
+  }
+
+  .app-shell__error {
+    margin: var(--space-3) var(--space-4) 0;
+  }
+
+  .shell-tabs {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 5;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: calc(64px + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  .shell-tabs__link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    line-height: var(--leading-2xs);
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .shell-tabs__icon {
+    display: grid;
+    width: 52px;
+    height: 30px;
+    place-items: center;
+    border-radius: var(--radius-pill);
+    transition:
+      transform 120ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 120ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* Labels may overhang their column by a few px (Notifications at 360px)
+     rather than truncate; neighbouring labels are short and centred. */
+  .shell-tabs__label {
+    white-space: nowrap;
+  }
+
+  .shell-tabs__link:active .shell-tabs__icon {
+    transform: translateY(1px);
+  }
+
+  /* Current tab: the coral key wraps the icon only, so the label keeps the full
+     column width and never truncates behind the pill. */
+  .shell-tabs__link[aria-current='page'] {
+    color: var(--ink);
+  }
+
+  .shell-tabs__link[aria-current='page'] .shell-tabs__icon {
+    background-color: var(--accent);
+    background-image: linear-gradient(180deg, var(--bevel-light) 0%, var(--accent) 100%);
+    box-shadow: var(--key-bevel);
+    color: var(--btn-label);
+  }
+}

@@ -1,0 +1,190 @@
+:root {
+  color-scheme: light;
+
+  /* Contrast source palette */
+  --color-signal-coral: #ff5065;
+  --color-ember-wash: #ff7a59;
+  --color-persimmon: #ff5c35;
+  --color-coral-mist: #ffe9eb;
+  --color-carbon-ink: #0e0f10;
+  --color-pure-white: #ffffff;
+  --color-fog: #f4f4f8;
+  --color-graphite: #2f3133;
+  --color-slate: #7a7b7c;
+  --color-smoke: #666666;
+
+  /* DERIVED warm neutral ramp: earth-toned replacements for white and fog */
+  --color-bone: #f7f2e8;
+  --color-warm-white: #fffdf8;
+  --color-sand: #ece4d5;
+  --color-clay: #85796a;
+  --color-warm-smoke: #6b6355;
+
+  /* Semantic roles */
+  --bg: var(--color-bone);
+  --surface: var(--color-warm-white);
+  --surface-2: var(--color-sand);
+  --ink: var(--color-carbon-ink);
+  --muted: var(--color-warm-smoke);
+  --muted-2: var(--color-clay);
+  --line: color-mix(in srgb, var(--color-clay) 26%, var(--color-warm-white));
+  --line-strong: var(--color-clay);
+  --accent: var(--color-signal-coral);
+  --accent-ink: var(--color-carbon-ink);
+  --accent-hover: var(--color-persimmon);
+  --accent-soft: #f9e6e1;
+  --accent-text: #cf2a43;
+  --focus: #f03b53;
+
+  /* Bevel: soft face gradient + inset edge only, no extrusion (design.md §5, DERIVED) */
+  --bevel-light: color-mix(in srgb, var(--accent) 86%, var(--color-pure-white));
+  --bevel-dark: color-mix(in srgb, var(--accent) 85%, var(--color-carbon-ink));
+  --bevel-highlight: rgb(255 255 255 / 0.16);
+  --bevel-shade: rgb(14 15 16 / 0.12);
+
+  /* Button faces and label (design.md §5 Button) */
+  --btn-label: var(--color-pure-white);
+  --danger-face: #b8352a;
+  --neutral-face: var(--color-graphite);
+
+  /* Theme switch: raised chrome disc, same soft depth as the bevel */
+  /* Theme switch: claymorphic disc — puffy face, inner light top-left, inner clay shade, soft outer drop */
+  --toggle-face: var(--color-warm-white);
+  --toggle-gloss: rgb(255 255 255 / 0.95);
+  --toggle-shadow-light: rgb(255 255 255 / 1);
+  --toggle-shade: rgb(133 121 106 / 0.42);
+  --toggle-shadow-dark: rgb(58 46 32 / 0.22);
+  --toggle-rim: color-mix(in srgb, var(--color-clay) 38%, var(--color-warm-white));
+  --toggle-bevel-light: rgb(255 255 255 / 0.95);
+  --toggle-bevel-dark: rgb(133 121 106 / 0.55);
+
+  /* Shared depth recipes (design.md §5 Depth). Built from the toggle/bevel tokens,
+     which the dark theme redefines on the same element, so these follow the theme. */
+  --key-bevel:
+    inset 0 1px 0 var(--bevel-highlight), inset 0 -2px 3px var(--bevel-shade);
+  --key-bevel-pressed:
+    inset 0 1px 0 var(--bevel-highlight), inset 0 2px 4px var(--bevel-shade);
+  --clay-raised:
+    0 6px 12px -8px var(--toggle-shadow-dark),
+    inset 0 1px 0 var(--toggle-bevel-light),
+    inset 0 -1px 0 var(--toggle-bevel-dark),
+    inset 2px 2px 5px var(--toggle-shadow-light),
+    inset -3px -3px 8px var(--toggle-shade);
+  --clay-pressed:
+    inset 0 1px 0 var(--toggle-bevel-dark),
+    inset 2px 2px 6px var(--toggle-shade),
+    inset -2px -2px 5px var(--toggle-shadow-light);
+  --clay-card:
+    0 12px 24px -16px var(--toggle-shadow-dark),
+    inset 0 1px 0 var(--toggle-bevel-light),
+    inset 0 -1px 0 var(--toggle-bevel-dark);
+
+  /* Functional status */
+  --ok: #1d7f53;
+  --ok-soft: #e3f4ea;
+  --warn: #9d5e0a;
+  --warn-soft: #fbf0dc;
+  --bad: #b8352a;
+  --bad-soft: #fbe6e3;
+  --info: #2b64a8;
+  --info-soft: #e5eefa;
+
+  /* Type */
+  --font-display: 'Sora Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --text-2xs: 12px;
+  --leading-2xs: 1.33;
+  --text-xs: 13px;
+  --leading-xs: 1.38;
+  --text-sm: 14px;
+  --leading-sm: 1.43;
+  --text-base: 16px;
+  --leading-base: 1.5;
+  --text-lg: 18px;
+  --leading-lg: 1.56;
+  --text-xl: 20px;
+  --leading-xl: 1.6;
+  --text-2xl: 24px;
+  --leading-2xl: 1.33;
+  --text-3xl: 32px;
+  --leading-3xl: 1.2;
+  --text-display: 48px;
+  --leading-display: 1.11;
+  --text-hero: 56px;
+  --leading-hero: 0.8;
+
+  /* Space */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-14: 56px;
+  --space-16: 64px;
+
+  /* Shape */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 24px;
+  --radius-pill: 9999px;
+
+  /* Dialog/drawer backdrop (design.md §5 Dialog) */
+  --scrim: rgb(14 15 16 / 0.45);
+
+  --shadow-card: 0 1px 2px rgb(58 46 32 / 0.06);
+  --shadow-pop:
+    0 8px 24px rgb(58 46 32 / 0.08), 0 2px 6px rgb(58 46 32 / 0.04);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0e0f10;
+  --surface: #17181a;
+  --surface-2: #1f2023;
+  --ink: #f4f4f8;
+  --muted: #a3a5a7;
+  --muted-2: #8b8d90;
+  --line: color-mix(in srgb, var(--color-slate) 35%, var(--bg));
+  --line-strong: #666666;
+  --accent: #ff5065;
+  --accent-ink: #0e0f10;
+  --accent-hover: #ff7a59;
+  --accent-soft: #2a1619;
+  --accent-text: #ff8091;
+  --focus: #ff5065;
+
+  --ok: #5cc996;
+  --ok-soft: #173326;
+  --warn: #e3a94f;
+  --warn-soft: #3a2b14;
+  --bad: #ef7d72;
+  --bad-soft: #3d1c19;
+  --info: #7fb0ec;
+  --info-soft: #1a2a40;
+
+  /* Dark --bad is a light salmon; keep the deep red face so white stays legible. */
+  --danger-face: #b8352a;
+  --neutral-face: color-mix(in srgb, var(--color-graphite) 80%, var(--color-pure-white));
+
+  --shadow-card: none;
+  --shadow-pop: none;
+
+  /* Theme switch on a dark canvas: lit from above, no cast shadow */
+  /* Theme switch on near-black: same clay read, lit from above, shade below */
+  --toggle-face: color-mix(in srgb, var(--surface) 90%, var(--color-pure-white));
+  --toggle-gloss: rgb(255 255 255 / 0.16);
+  --toggle-shadow-light: rgb(255 255 255 / 0.16);
+  --toggle-shade: rgb(0 0 0 / 0.7);
+  --toggle-shadow-dark: rgb(0 0 0 / 0.6);
+  --toggle-rim: color-mix(in srgb, var(--surface) 72%, var(--color-pure-white));
+  --toggle-bevel-light: rgb(255 255 255 / 0.24);
+  --toggle-bevel-dark: rgb(0 0 0 / 0.75);
+}

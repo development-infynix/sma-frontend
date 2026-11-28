@@ -1,0 +1,157 @@
+export type Role = 'admin' | 'cluster' | 'manager'
+
+export type Actor = {
+  id: string
+  name: string
+  role: Role
+  salonIds: string[]
+  clusterSalonIds: string[]
+}
+
+export type LoginCredentials = {
+  username: string
+  password: string
+}
+
+export type BootstrapData = {
+  user: Actor
+  salons: Array<Record<string, unknown>>
+  settings: Record<string, string | number>
+  checklists: Record<string, unknown>
+  unreadCount: number
+}
+
+type ApiEnvelope<T> = { data: T }
+type ApiErrorBody = { error?: { code?: string; message?: string } }
+
+export class ApiError extends Error {
+  readonly status: number
+  readonly code?: string
+
+  constructor(
+    message: string,
+    status: number,
+    code?: string,
+  ) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = code
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+async function requestData<T>(
+  path: string,
+  init: RequestInit = {},
+  redirectOnUnauthorized = true,
+): Promise<T> {
+  const headers = new Headers(init.headers)
+  if (init.body !== undefined && !headers.has('content-type')) {
+    headers.set('content-type', 'application/json')
+  }
+
+  let response: Response
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      ...init,
+      credentials: 'include',
+      headers,
+    })
+  } catch (error) {
+    if (error instanceof Error) {
+      throw new ApiError('Unable to connect to the server. Try again shortly.', 0)
+    }
+    throw error
+  }
+
+  const responseText = await response.text()
+  let body: unknown
+  if (!responseText && response.ok) {
+    throw new Error('The server returned an invalid response.')
+  }
+  if (!responseText && !response.ok) {
+    if (response.status === 401 && redirectOnUnauthorized) {
+      window.dispatchEvent(new Event('session:unauthorized'))
+    }
+    throw new ApiError(
+      response.status >= 500
+        ? 'The server is temporarily unavailable. Try again shortly.'
+        : 'The request could not be completed.',
+      response.status,
+    )
+  }
+  try {
+    body = JSON.parse(responseText)
+  } catch {
+    if (response.status === 401 && redirectOnUnauthorized) {
+      window.dispatchEvent(new Event('session:unauthorized'))
+    }
+    throw new ApiError(
+      response.status >= 500
+        ? 'The server is temporarily unavailable. Try again shortly.'
+        : 'The server returned an invalid response.',
+      response.status,
+    )
+  }
+
+  if (!response.ok) {
+    const errorBody = isRecord(body) ? (body as ApiErrorBody) : undefined
+    const error = errorBody?.error
+    if (response.status === 401 && redirectOnUnauthorized) {
+      window.dispatchEvent(new Event('session:unauthorized'))
+    }
+    throw new ApiError(
+      error?.message ??
+        (response.status >= 500
+          ? 'The server is temporarily unavailable. Try again shortly.'
+          : 'The request could not be completed.'),
+      response.status,
+      error?.code,
+    )
+  }
+
+  if (!isRecord(body) || !('data' in body)) {
+    throw new Error('The server returned an invalid response.')
+  }
+  return (body as ApiEnvelope<T>).data
+}
+
+export async function login(credentials: LoginCredentials): Promise<Actor> {
+  const result = await requestData<{ user: Actor }>(
+    '/auth/login',
+    {
+      method: 'POST',
+      body: JSON.stringify(credentials),
+    },
+    false,
+  )
+  return result.user
+}
+
+export async function sessionQuery(): Promise<Actor | null> {
+  try {
+    return await requestData<Actor>('/auth/me', {}, false)
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null
+    throw error
+  }
+}
+
+export function bootstrapQuery(): Promise<BootstrapData> {
+  return requestData<BootstrapData>('/bootstrap')
+}
+
+export function logout(): Promise<{ ok: true }> {
+  return requestData('/auth/logout', {
+    method: 'POST',
+    body: JSON.stringify({}),
+  })
+}
+
+export function landingRoute(role: Role): '/dashboard' | '/today' {
+  return role === 'manager' ? '/today' : '/dashboard'
+}
