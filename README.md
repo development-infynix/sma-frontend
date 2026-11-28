@@ -21,39 +21,22 @@ Copy `.env.example` to `.env` (git-ignored) and adjust:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `VITE_API_BASE_URL` | empty | Backend origin the browser calls, without `/api/v1` (e.g. `https://api.example.com`). Set it for production builds; it is baked in at build time, so changing it needs a rebuild. Empty means same-origin requests. |
-| `API_PROXY_TARGET` | `http://localhost:4000` | Backend the dev server forwards `/api` to while `VITE_API_BASE_URL` is empty. Dev server only. |
+| `VITE_API_BASE_URL` | empty | Leave empty: requests stay same-origin and `/api` is forwarded to the backend. Only for a backend on the same site; built in at build time. |
+| `API_PROXY_TARGET` | `http://localhost:4000` | Backend that `/api` is forwarded to: by the Vite dev server locally, and by the Pages Function in production (set in Cloudflare). |
 
 Never put secrets in frontend env files: any `VITE_`-prefixed variable is built into the browser bundle. Secrets belong in the backend's `.env`.
 
-### Production checklist (separate API domain)
+### Production (Cloudflare Pages)
 
-- Deploy as a Node service with build command `npm run build` and start command `npm start`, or as a static site serving `dist/` with every route falling back to `index.html`.
-- Set `VITE_API_BASE_URL` before the build runs; it is read at build time, not at start.
+The browser only talks to the frontend's own domain. `functions/api/[[path]].js` forwards `/api/*` to the backend, so the session cookie is first-party and sign-in works in every browser, including Safari and iOS.
 
-- Add the frontend's origin (e.g. `https://app.example.com`) to the backend's `CORS_ORIGINS`.
-- Serve both over HTTPS.
-- If the frontend and API are on unrelated domains (not subdomains of one site), the session cookie must be `SameSite=None; Secure`. With `SameSite=Lax`, the default, the browser drops it and sign-in will not persist.
+In the Pages project settings:
 
-## Scripts
-
-| Command | What it does |
+| Variable | Value |
 | --- | --- |
-| `npm run dev` | Start the dev server with hot reload |
-| `npm run build` | Typecheck and build to `dist/` |
-| `npm run preview` | Serve the production build locally |
-| `npm start` | Serve `dist/` in production on `$PORT` (default 3000), with every route falling back to `index.html`. Run `npm run build` first. |
-| `npm test` | Run the Vitest suite |
-| `npm run lint` | Lint with Oxlint |
+| `API_PROXY_TARGET` | Backend origin, e.g. `https://api.example.com` (read at run time; not in the repo or the bundle) |
+| `VITE_API_BASE_URL` | Leave unset or empty |
 
-## Project layout
+Build command `npm run build`, output directory `dist`. On the backend, set `CORS_ORIGINS` to the Pages URL: the backend still checks the `Origin` header on sign-in and other writes.
 
-| Path | Contents |
-| --- | --- |
-| `src/routes/` | File-based routes (`routeTree.gen.ts` is generated) |
-| `src/modules/` | Feature modules: `auth` (sign-in), `shell` (sidebar, top bar, navigation) |
-| `src/api/` | API client and session helpers |
-| `src/styles/` | `tokens.css` (design tokens) and `app.css` (component styles) |
-| `src/lib/theme.ts` | Light, dark and system theme handling |
-| `design/design.md` | Design system: colour, type, spacing, components and layout rules |
-| `design/preview/` | Reference screenshots from design exploration |
+Avoid pointing `VITE_API_BASE_URL` at a backend on another site: the browser will not send the `SameSite=Lax` session cookie cross-site, so users are signed out right after signing in.
