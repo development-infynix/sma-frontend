@@ -363,9 +363,9 @@ For behaviour detail, read the installed docs, not this file: `frontend/node_mod
 - **Authored components:** §5 Button and §5 Theme switch are project decisions with no source precedent (marked DERIVED in place). Neither is a Contrast measurement.
 - **Bevel tokens:** defined in `frontend/src/styles/tokens.css` (`--bevel-light`, `--bevel-dark`, `--bevel-highlight`, `--bevel-shade`), derived with `color-mix` from `--accent`. `--space-6` and `--radius-md` are also defined there. Values are implementation-side, not restated here.
 - **Dark theme:** DERIVED, needs visual review.
-- **Brand switch:** adopting Contrast replaces the plum/Bricolage/Figtree direction in `scope.v1.md` §8.1. Confirm this is intended; otherwise this file is a reference only.
-- **`scope.v1.md` §3.1/§3.4 are stale on the frontend stack.** They say "plain CSS, no UI library" and list no `@ui-sdk/*`, no `react-icons`, no Fontsource. The built app in `frontend/` uses `@ui-sdk/core` + `@ui-sdk/react`, `react-icons`, `@fontsource-variable/sora` + `manrope`, and `@tanstack/react-router` (not `react-router-dom`), on React 19. Either amend that section or record the change.
+- **Brand switch:** adopting Contrast replaces the plum/Bricolage/Figtree direction in `scope.md` §8.1. Confirm this is intended; otherwise this file is a reference only.
+- **`scope.md` §3.1/§3.4 are stale on the frontend stack.** They specify Tailwind CSS 4 and list no `@ui-sdk/*`, no `react-icons`, no Fontsource; the app uses plain CSS tokens instead of Tailwind. The built app in `frontend/` uses `@ui-sdk/core` + `@ui-sdk/react`, `react-icons`, `@fontsource-variable/sora` + `manrope`, and `@tanstack/react-router` (not `react-router-dom`), on React 19. Either amend that section or record the change.
 - **Logo/wordmark:** none supplied.
 - **Font loading:** self-host Sora + Manrope via Fontsource before implementation.
 - **Status palette:** DERIVED from the existing scope; needs sign-off.
-- **Component coverage:** `scope.v1.md` §8.2 inventories 18 components; §5 here specs nine of them plus the theme switch. `Bar`, `Progress+label`, `Tile`, `Banner`, `Seg`, `Chips`, `CheckRow`, `StepHeader`, `ChainStrip`, `EmptyState` and `KV` have no visual spec yet and will drift if left to implementation.
+- **Component coverage:** `scope.md` §8.2 inventories 18 components; §5 here specs nine of them plus the theme switch. `Bar`, `Progress+label`, `Tile`, `Banner`, `Seg`, `Chips`, `CheckRow`, `StepHeader`, `ChainStrip`, `EmptyState` and `KV` have no visual spec yet and will drift if left to implementation.
