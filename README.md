@@ -13,7 +13,17 @@ npm run dev
 
 Open http://localhost:5173. Use `localhost`, not `127.0.0.1`: the API only accepts requests from the origins listed in its `CORS_ORIGINS` setting.
 
-The dev server proxies `/api` to the backend at `http://localhost:4000`, which must be running for sign-in to work.
+The dev server proxies `/api` to the backend, which must be running for sign-in to work.
+
+## Environment
+
+Copy `.env.example` to `.env` (git-ignored) and adjust:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `API_PROXY_TARGET` | `http://localhost:4000` | Backend address the dev server forwards `/api` to. Dev server only; never reaches the browser. |
+
+Never put secrets in frontend env files: any `VITE_`-prefixed variable is built into the browser bundle. Secrets belong in the backend's `.env`.
 
 ## Scripts
 
