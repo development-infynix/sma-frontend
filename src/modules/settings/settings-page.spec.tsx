@@ -30,6 +30,17 @@ describe('SettingsPage', () => {
     expect(screen.queryByRole('button', { name: 'Create user' })).toBeNull()
   })
 
+  it('shows the Create salon action on the Salons tab only', async () => {
+    const user = userEvent.setup()
+    render(<SettingsPage users={users} salons={salons} />)
+    expect(screen.queryByRole('button', { name: 'Create salon' })).toBeNull()
+
+    await user.click(screen.getByRole('tab', { name: 'Salons' }))
+    const create = screen.getByRole('button', { name: 'Create salon' })
+    expect(create).toBeTruthy()
+    expect(create.querySelector('img')?.getAttribute('src')).toBe('/store-create.svg')
+  })
+
   it('switches to the Salons tab and lists the salons', async () => {
     const user = userEvent.setup()
     render(<SettingsPage users={users} salons={salons} />)

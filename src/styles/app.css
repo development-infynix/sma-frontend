@@ -973,6 +973,14 @@ input {
   font-size: var(--text-sm);
 }
 
+/* Client-supplied SVG (public/store-create.svg); sized here, not in the file. */
+.settings-tabs__action-icon {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
 .settings-tabs [data-slot='tabs-list'] {
   display: inline-flex;
   justify-self: start;
@@ -1486,6 +1494,70 @@ input {
 [data-slot='password-input-control'][data-disabled] {
   cursor: not-allowed;
   opacity: 0.6;
+}
+
+/* Select (dropdowns in the create salon form): trigger matches the Input, list floats */
+[data-slot='select-trigger'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-base);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-slot='select-trigger']:focus-visible {
+  border-color: var(--accent);
+}
+
+[data-slot='select-trigger'][data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+[data-slot='field'][data-invalid] [data-slot='select-trigger'] {
+  border-color: var(--bad);
+}
+
+[data-slot='select-content'] {
+  z-index: 60;
+  max-height: min(320px, var(--available-height, 320px));
+  min-width: var(--anchor-width, 12rem);
+  overflow-y: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+[data-slot='select-item'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+[data-slot='select-item'][data-highlighted] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+[data-slot='select-item'][data-selected] {
+  font-weight: 600;
 }
 
 [data-slot='password-input'] {

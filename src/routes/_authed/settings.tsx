@@ -16,6 +16,8 @@ export const Route = createFileRoute('/_authed/settings')({
         salons={bootstrap.salons}
         // Reload the users list so the new person appears.
         onUserCreated={() => void router.invalidate()}
+        // Reload bootstrap so the new salon appears in the Salons tab.
+        onSalonCreated={() => void router.invalidate()}
       />
     )
   },
