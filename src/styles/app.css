@@ -819,7 +819,7 @@ input {
   color: var(--muted);
 }
 
-/* Settings: Users / Allocations tabs (ui-sdk Tabs, styled from data-slot + data-selected).
+/* Settings: Users / Salons tabs (ui-sdk Tabs, styled from data-slot + data-selected).
    Neumorphic segmented control: a recessed clay track, the selected tab a raised coral key. */
 
 .settings-tabs {
@@ -832,12 +832,12 @@ input {
   justify-self: start;
   gap: var(--space-1);
   padding: var(--space-1);
-  border: 1px solid var(--toggle-rim);
+  border: 1px solid var(--track-rim);
   border-radius: var(--radius-lg);
   background: var(--surface-2);
   box-shadow:
     inset 2px 2px 5px var(--toggle-shade),
-    inset -2px -2px 5px var(--toggle-shadow-light);
+    inset -2px -2px 5px var(--track-light);
 }
 
 .settings-tabs [data-slot='tabs-tab'] {
@@ -882,10 +882,74 @@ input {
   outline-offset: 4px;
 }
 
-.settings-loading {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
+/* Loader (src/defaultcomponents/loader.tsx). Spinner adapted from Uiverse.io by
+   PriyanshuGupta28: ten bars rotated around a centre, each pulsing outward in turn. */
+
+.loader {
+  display: inline-grid;
+  place-items: center;
+  /* The bars reach ~2.5x the 9px core in every direction; reserve that space. */
+  width: 48px;
+  height: 48px;
+}
+
+.loader--fill {
+  display: grid;
+  width: 100%;
+  height: auto;
+  min-height: 60dvh;
+}
+
+.spinner {
+  position: relative;
+  width: 9px;
+  height: 9px;
+}
+
+.spinner div {
+  position: absolute;
+  width: 50%;
+  height: 150%;
+  border-radius: 1px;
+  background: var(--ink);
+  transform: rotate(calc(var(--rotation) * 1deg)) translate(0, calc(var(--translation) * 1%));
+  animation: loader-spinner 1s calc(var(--delay) * 1s) infinite ease;
+}
+
+.spinner div:nth-child(1) { --delay: 0.1; --rotation: 36; --translation: 150; }
+.spinner div:nth-child(2) { --delay: 0.2; --rotation: 72; --translation: 150; }
+.spinner div:nth-child(3) { --delay: 0.3; --rotation: 108; --translation: 150; }
+.spinner div:nth-child(4) { --delay: 0.4; --rotation: 144; --translation: 150; }
+.spinner div:nth-child(5) { --delay: 0.5; --rotation: 180; --translation: 150; }
+.spinner div:nth-child(6) { --delay: 0.6; --rotation: 216; --translation: 150; }
+.spinner div:nth-child(7) { --delay: 0.7; --rotation: 252; --translation: 150; }
+.spinner div:nth-child(8) { --delay: 0.8; --rotation: 288; --translation: 150; }
+.spinner div:nth-child(9) { --delay: 0.9; --rotation: 324; --translation: 150; }
+.spinner div:nth-child(10) { --delay: 1; --rotation: 360; --translation: 150; }
+
+@keyframes loader-spinner {
+  0%, 10%, 20%, 30%, 50%, 60%, 70%, 80%, 90%, 100% {
+    transform: rotate(calc(var(--rotation) * 1deg)) translate(0, calc(var(--translation) * 1%));
+  }
+
+  50% {
+    transform: rotate(calc(var(--rotation) * 1deg)) translate(0, calc(var(--translation) * 1.5%));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner div {
+    animation-duration: 3s;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 @media (max-width: 640px) {
@@ -1182,33 +1246,18 @@ input {
       calc(var(--space-4) + env(safe-area-inset-bottom));
   }
 
-  /* Theme toggle + menu button share one raised clay pill with a divider. */
+  /* Theme toggle + menu button share one recessed (inset neumorphic) pill with a
+     divider, the same pressed-in track as the Settings tabs. */
   .shell-topbar__actions {
     gap: 0;
     height: 44px;
     padding: 0 var(--space-1);
-    border: 1px solid var(--toggle-rim);
+    border: 1px solid var(--track-rim);
     border-radius: var(--radius-pill);
-    background-color: var(--toggle-face);
-    background-image: radial-gradient(circle at 30% 20%, var(--toggle-gloss), transparent 70%);
+    background: var(--surface-2);
     box-shadow:
-      0 8px 16px -6px var(--toggle-shadow-dark),
-      inset 0 1px 0 var(--toggle-bevel-light),
-      inset 0 -1px 0 var(--toggle-bevel-dark);
-  }
-
-  /* Light mode only (dark already reads well): the claymorphic stack of the
-     standalone theme toggle, so the pill looks pressed out of the sand bar
-     instead of a flat white blob. */
-  :root[data-theme='light'] .shell-topbar__actions {
-    border-color: color-mix(in srgb, var(--color-clay) 50%, var(--color-warm-white));
-    background-image: none;
-    box-shadow:
-      0 6px 14px -6px var(--toggle-shadow-dark),
-      inset 0 1px 0 var(--toggle-bevel-light),
-      inset 0 -1px 0 var(--toggle-bevel-dark),
-      inset 2px 2px 5px var(--toggle-shadow-light),
-      inset -3px -4px 9px var(--toggle-shade);
+      inset 2px 2px 5px var(--toggle-shade),
+      inset -2px -2px 5px var(--track-light);
   }
 
   .shell-topbar__divider {
@@ -1233,16 +1282,21 @@ input {
     color: var(--ink);
   }
 
+  /* Hover: the button rises softly out of the groove; press: it sinks back. */
   .shell-topbar__actions .theme-toggle[data-placement='inline']:hover,
   .shell-topbar__actions .shell-menu-button:hover {
     background: var(--surface-2);
-    box-shadow: none;
+    box-shadow:
+      -2px -2px 4px var(--neu-light),
+      2px 2px 5px var(--neu-shade);
   }
 
   .shell-topbar__actions .theme-toggle[data-placement='inline']:active,
   .shell-topbar__actions .shell-menu-button:active {
-    transform: translateY(1px);
-    box-shadow: none;
+    transform: none;
+    box-shadow:
+      inset 2px 2px 4px var(--neu-shade),
+      inset -2px -2px 4px var(--neu-light);
   }
 
   .app-shell__empty,

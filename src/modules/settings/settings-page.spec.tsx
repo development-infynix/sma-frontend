@@ -16,13 +16,13 @@ describe('SettingsPage', () => {
     expect(screen.getByText('Head Office Admin')).toBeTruthy()
   })
 
-  it('switches to an empty Allocations tab', async () => {
+  it('switches to an empty Salons tab', async () => {
     const user = userEvent.setup()
     render(<SettingsPage users={users} />)
 
-    await user.click(screen.getByRole('tab', { name: 'Allocations' }))
+    await user.click(screen.getByRole('tab', { name: 'Salons' }))
 
-    expect(screen.getByRole('tab', { name: 'Allocations' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('tab', { name: 'Salons' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.queryByRole('table')).toBeNull()
     expect(screen.getByRole('tabpanel').textContent).toBe('')
   })

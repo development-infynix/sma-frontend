@@ -13,14 +13,14 @@ export function SettingsPage({ users }: SettingsPageProps) {
       <div className="settings-tabs__bar">
         <TabsList aria-label="Settings sections">
           <TabsTab value="users">Users</TabsTab>
-          <TabsTab value="allocations">Allocations</TabsTab>
+          <TabsTab value="salons">Salons</TabsTab>
         </TabsList>
       </div>
       <TabsPanel value="users">
         <UsersTable users={users} />
       </TabsPanel>
       {/* Left empty for now. */}
-      <TabsPanel value="allocations" />
+      <TabsPanel value="salons" />
     </Tabs>
   )
 }
