@@ -53,7 +53,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-async function requestData<T>(
+export async function requestData<T>(
   path: string,
   init: RequestInit = {},
   redirectOnUnauthorized = true,

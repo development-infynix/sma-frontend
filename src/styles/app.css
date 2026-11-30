@@ -638,13 +638,396 @@ input {
   font-weight: 600;
 }
 
-/* Phone/tablet (<960px): bottom tabs + "More" drawer (design.md §7) */
+/* Status pills (design.md §5 Badge and pill): soft fill + status colour, always with text */
 
-.shell-tabs {
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  line-height: var(--leading-2xs);
+  white-space: nowrap;
+}
+
+.pill--ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.pill--warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.pill--none {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+/* Data table (design.md §5 Table): 14/500 cells, 13/600 muted headers, 44px rows,
+   --line dividers, no zebra, --surface-2 hover. The header and footer stay pinned
+   while the rows scroll; on phone rows become labelled cards. */
+
+.table-card {
+  overflow: hidden;
+  border: 1px solid var(--toggle-rim);
+  border-radius: var(--radius-2xl);
+  background: var(--surface);
+  box-shadow: var(--clay-card);
+}
+
+.table-card__empty {
+  margin: 0;
+  padding: var(--space-6);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.data-table-wrap {
+  min-width: 0;
+}
+
+/* Header, body and footer are separate blocks so only the body scrolls and the
+   scrollbar never runs through the header or footer. Each row lays out as its
+   own fixed table, so columns line up through explicit widths (see .users-table). */
+.data-table thead,
+.data-table tbody,
+.data-table tfoot {
+  display: block;
+}
+
+.data-table tr {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+}
+
+.data-table thead {
+  overflow: hidden;
+  /* Reserve the same (thin) scrollbar width as the body so columns line up, and
+     paint the band behind that gutter so the header has no notch above the scrollbar. */
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  background: var(--surface-2);
+}
+
+.data-table tbody {
+  /* The whole card is 70% of the window (never under 320px); header and footer take ~92px. */
+  max-height: max(228px, calc(70dvh - 92px));
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.data-table tbody:focus-visible {
+  outline-offset: -2px;
+}
+
+.data-table {
+  width: 100%;
+  /* separate, not collapse: collapsed borders do not travel with sticky cells */
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: var(--leading-sm);
+}
+
+.data-table thead th {
+  height: 44px;
+  padding: 0 var(--space-4);
+  /* Sand band (design.md §2.2 --surface-2: table headers) so the header reads apart from the rows. */
+  background: var(--surface-2);
+  box-shadow: inset 0 -1px 0 var(--line);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.data-table tbody td {
+  height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.data-table tbody tr:hover td {
+  background: var(--surface-2);
+}
+
+.data-table tfoot td {
+  padding: var(--space-3) var(--space-4);
+  /* Same Sand band as the header, so the table is framed top and bottom. */
+  background: var(--surface-2);
+  box-shadow: inset 0 1px 0 var(--line);
+}
+
+.data-table__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table__total {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.data-table__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.data-table__name {
+  font-weight: 600;
+}
+
+.data-table__num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.data-table__email {
+  overflow-wrap: anywhere;
+}
+
+/* Users table column widths (needed by the fixed per-row layout). */
+.users-table th:nth-child(1), .users-table td:nth-child(1) { width: 20%; }
+.users-table th:nth-child(2), .users-table td:nth-child(2) { width: 16%; }
+.users-table th:nth-child(3), .users-table td:nth-child(3) { width: 13%; }
+.users-table th:nth-child(4), .users-table td:nth-child(4) { width: 25%; }
+.users-table th:nth-child(5), .users-table td:nth-child(5) { width: 14%; }
+.users-table th:nth-child(6), .users-table td:nth-child(6) { width: 12%; }
+.users-table tfoot td { width: auto; }
+
+.muted {
+  color: var(--muted);
+}
+
+/* Settings: Users / Allocations tabs (ui-sdk Tabs, styled from data-slot + data-selected).
+   Neumorphic segmented control: a recessed clay track, the selected tab a raised coral key. */
+
+.settings-tabs {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.settings-tabs [data-slot='tabs-list'] {
+  display: inline-flex;
+  justify-self: start;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--toggle-rim);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  box-shadow:
+    inset 2px 2px 5px var(--toggle-shade),
+    inset -2px -2px 5px var(--toggle-shadow-light);
+}
+
+.settings-tabs [data-slot='tabs-tab'] {
+  min-height: 34px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    color 160ms cubic-bezier(0.2, 0, 0, 1),
+    transform 120ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.settings-tabs [data-slot='tabs-tab']:not([data-selected]):hover {
+  color: var(--accent-text);
+}
+
+.settings-tabs [data-slot='tabs-tab']:active {
+  transform: translateY(1px);
+}
+
+/* Selected: the coral key from the Sign in button (§5 Button), lifted off the track. */
+.settings-tabs [data-slot='tabs-tab'][data-selected] {
+  background-color: var(--accent);
+  background-image: linear-gradient(180deg, var(--bevel-light) 0%, var(--accent) 100%);
+  box-shadow:
+    0 2px 4px -1px var(--toggle-shadow-dark),
+    var(--key-bevel);
+  color: var(--btn-label);
+}
+
+.settings-tabs [data-slot='tabs-tab']:focus-visible {
+  outline-offset: 2px;
+}
+
+.settings-tabs [data-slot='tabs-panel']:focus-visible {
+  outline-offset: 4px;
+}
+
+.settings-loading {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 640px) {
+  /* Phone: every row is its own card; never a sideways-scrolling table at 360px.
+     The outer table card dissolves so the row cards sit on the page canvas. */
+  .table-card {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .data-table tbody {
+    display: grid;
+    gap: var(--space-3);
+    max-height: none;
+    overflow: visible;
+  }
+
+  .users-table td:nth-child(n) {
+    width: auto;
+  }
+
+  .data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .data-table,
+  .data-table tfoot,
+  .data-table tr,
+  .data-table tbody td,
+  .data-table tfoot td {
+    display: block;
+  }
+
+  .data-table tbody tr {
+    display: grid;
+    gap: 6px;
+    padding: var(--space-4);
+    border: 1px solid var(--toggle-rim);
+    border-radius: var(--radius-xl);
+    background: var(--surface);
+    box-shadow: var(--clay-card);
+  }
+
+  .data-table tbody td,
+  .data-table tbody tr:last-child td {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: var(--space-3);
+    height: auto;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .data-table tbody td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+
+  /* The first cell (the name) is the card's title: no label, larger, with a divider. */
+  .data-table tbody tr td:first-child {
+    display: block;
+    padding-bottom: var(--space-2);
+    margin-bottom: 2px;
+    border-bottom: 1px solid var(--line);
+    font-family: var(--font-display);
+    font-size: var(--text-base);
+  }
+
+  .data-table tbody tr td:first-child::before {
+    content: none;
+  }
+
+  .data-table td > .pill {
+    justify-self: start;
+  }
+
+  .data-table tbody tr:hover td {
+    background: transparent;
+  }
+
+  /* Footer summary docks to the bottom of the screen, like a bottom bar. */
+  .data-table tfoot {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 5;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+    box-shadow: 0 -6px 16px -12px var(--toggle-shadow-dark);
+  }
+
+  .data-table tfoot td {
+    display: flex;
+    align-items: center;
+    min-height: 52px;
+    padding: 0 var(--space-4);
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .data-table tfoot .data-table__foot {
+    flex: 1;
+  }
+
+  /* Room under the last card so the docked footer never covers it. */
+  .users-table {
+    margin-bottom: calc(52px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Top bar actions: theme toggle + (phone/tablet only) the menu button */
+
+.shell-topbar__actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.shell-menu-button,
+.shell-topbar__divider {
   display: none;
 }
 
+/* Phone/tablet (<960px): the full sidebar menu opens as a left drawer from the top bar */
+
 .shell-drawer__backdrop {
+  /* The drawer animates its opacity; it needs a size and a place to cover. */
+  position: fixed;
+  inset: 0;
+  z-index: 20;
   background: var(--scrim);
 }
 
@@ -658,14 +1041,19 @@ input {
   box-shadow: var(--shadow-pop);
 }
 
-.shell-drawer__title {
+.shell-drawer__head {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   height: 56px;
-  margin: 0;
-  padding: 0 var(--space-6);
+  padding: 0 var(--space-3) 0 var(--space-6);
   border-bottom: 1px solid var(--line);
+}
+
+.shell-drawer__title {
+  margin: 0;
   font-family: var(--font-display);
   font-size: var(--text-lg);
   font-weight: 700;
@@ -791,7 +1179,70 @@ input {
 
   .shell-content {
     padding: var(--space-4) var(--space-4)
-      calc(64px + var(--space-4) + env(safe-area-inset-bottom));
+      calc(var(--space-4) + env(safe-area-inset-bottom));
+  }
+
+  /* Theme toggle + menu button share one raised clay pill with a divider. */
+  .shell-topbar__actions {
+    gap: 0;
+    height: 44px;
+    padding: 0 var(--space-1);
+    border: 1px solid var(--toggle-rim);
+    border-radius: var(--radius-pill);
+    background-color: var(--toggle-face);
+    background-image: radial-gradient(circle at 30% 20%, var(--toggle-gloss), transparent 70%);
+    box-shadow:
+      0 8px 16px -6px var(--toggle-shadow-dark),
+      inset 0 1px 0 var(--toggle-bevel-light),
+      inset 0 -1px 0 var(--toggle-bevel-dark);
+  }
+
+  /* Light mode only (dark already reads well): the claymorphic stack of the
+     standalone theme toggle, so the pill looks pressed out of the sand bar
+     instead of a flat white blob. */
+  :root[data-theme='light'] .shell-topbar__actions {
+    border-color: color-mix(in srgb, var(--color-clay) 50%, var(--color-warm-white));
+    background-image: none;
+    box-shadow:
+      0 6px 14px -6px var(--toggle-shadow-dark),
+      inset 0 1px 0 var(--toggle-bevel-light),
+      inset 0 -1px 0 var(--toggle-bevel-dark),
+      inset 2px 2px 5px var(--toggle-shadow-light),
+      inset -3px -4px 9px var(--toggle-shade);
+  }
+
+  .shell-topbar__divider {
+    display: block;
+    width: 1px;
+    height: 22px;
+    background: var(--line-strong);
+    opacity: 0.5;
+  }
+
+  /* Inside the pill both controls are flat round buttons; the pill carries the depth. */
+  .shell-topbar__actions .theme-toggle[data-placement='inline'],
+  .shell-topbar__actions .shell-menu-button {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    min-height: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    box-shadow: none;
+    color: var(--ink);
+  }
+
+  .shell-topbar__actions .theme-toggle[data-placement='inline']:hover,
+  .shell-topbar__actions .shell-menu-button:hover {
+    background: var(--surface-2);
+    box-shadow: none;
+  }
+
+  .shell-topbar__actions .theme-toggle[data-placement='inline']:active,
+  .shell-topbar__actions .shell-menu-button:active {
+    transform: translateY(1px);
+    box-shadow: none;
   }
 
   .app-shell__empty,
@@ -804,69 +1255,15 @@ input {
     margin: var(--space-3) var(--space-4) 0;
   }
 
-  .shell-tabs {
-    position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 5;
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    height: calc(64px + env(safe-area-inset-bottom));
-    padding-bottom: env(safe-area-inset-bottom);
-    border-top: 1px solid var(--line);
-    background: var(--surface);
-  }
-
-  .shell-tabs__link {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-    font-size: var(--text-2xs);
-    font-weight: 600;
-    line-height: var(--leading-2xs);
-    text-decoration: none;
-    cursor: pointer;
-  }
-
-  .shell-tabs__icon {
-    display: grid;
-    width: 52px;
-    height: 30px;
-    place-items: center;
-    border-radius: var(--radius-pill);
-    transition:
-      transform 120ms cubic-bezier(0.2, 0, 0, 1),
-      box-shadow 120ms cubic-bezier(0.2, 0, 0, 1);
-  }
-
-  /* Labels may overhang their column by a few px (Notifications at 360px)
-     rather than truncate; neighbouring labels are short and centred. */
-  .shell-tabs__label {
-    white-space: nowrap;
-  }
-
-  .shell-tabs__link:active .shell-tabs__icon {
-    transform: translateY(1px);
-  }
-
-  /* Current tab: the coral key wraps the icon only, so the label keeps the full
-     column width and never truncates behind the pill. */
-  .shell-tabs__link[aria-current='page'] {
-    color: var(--ink);
-  }
-
-  .shell-tabs__link[aria-current='page'] .shell-tabs__icon {
-    background-color: var(--accent);
-    background-image: linear-gradient(180deg, var(--bevel-light) 0%, var(--accent) 100%);
-    box-shadow: var(--key-bevel);
-    color: var(--btn-label);
+  /* Settings tabs stay pinned under the 56px top bar while the content scrolls.
+     The bar spans the content gutter and is painted with the canvas so cards
+     scrolling underneath never show through. */
+  .settings-tabs__bar {
+    position: sticky;
+    top: 56px;
+    z-index: 4;
+    margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
+    padding: var(--space-3) var(--space-4);
+    background: var(--surface-2);
   }
 }

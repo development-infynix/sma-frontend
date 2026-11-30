@@ -53,7 +53,6 @@ const expectedNavigation: Record<Role, string[]> = {
     'Contests',
     'Incentives',
     'Salons',
-    'People',
     'Checklists',
     'Settings',
   ],

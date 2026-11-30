@@ -4,20 +4,19 @@ import { Button } from '@ui-sdk/react/button'
 import {
   Drawer,
   DrawerBackdrop,
+  DrawerClose,
   DrawerContent,
   DrawerTitle,
   DrawerTrigger,
 } from '@ui-sdk/react/drawer'
-import { LogOut, PanelLeft } from 'lucide-react'
+import { LogOut, Menu as MenuIcon, PanelLeft, X } from 'lucide-react'
 import { BiSolidStore, BiTask } from 'react-icons/bi'
 import { FaFolderOpen, FaListUl } from 'react-icons/fa'
 import { GiBroom } from 'react-icons/gi'
-import { IoPeople } from 'react-icons/io5'
 import {
   MdCampaign,
   MdEmojiEvents,
   MdHistory,
-  MdMoreHoriz,
   MdNotifications,
   MdRedeem,
   MdSettings,
@@ -42,7 +41,6 @@ type ScreenPath =
   | '/records'
   | '/incentives'
   | '/salons'
-  | '/people'
   | '/checklists'
   | '/settings'
 
@@ -82,7 +80,6 @@ const navigation = {
     { label: 'Contests', to: '/contests' },
     { label: 'Incentives', to: '/incentives' },
     { label: 'Salons', to: '/salons' },
-    { label: 'People', to: '/people' },
     { label: 'Checklists', to: '/checklists' },
     { label: 'Settings', to: '/settings' },
   ],
@@ -116,7 +113,6 @@ const icons: Record<ScreenPath, NavIconSpec> = {
   '/records': { icon: FaFolderOpen, scale: 0.99 },
   '/incentives': { icon: MdRedeem, scale: 0.99 },
   '/salons': { icon: BiSolidStore, scale: 0.99 },
-  '/people': { icon: IoPeople, scale: 1 },
   '/checklists': { icon: FaListUl, scale: 0.9 },
   '/settings': { icon: MdSettings, scale: 1.02 },
 }
@@ -134,8 +130,6 @@ const roleLabel: Record<Role, string> = {
   manager: 'Manager',
 }
 
-/** Items shown in the phone bottom tab bar; the rest live behind "More". */
-const BOTTOM_TAB_COUNT = 4
 const ICON_SIZE = 18
 const COLLAPSE_KEY = 'shell:sidebar-collapsed'
 
@@ -225,7 +219,6 @@ export function AppShell({ actor, unreadCount }: AppShellProps) {
   const items: NavItem[] = navigation[actor.role]
   const current = items.find((item) => item.to === pathname)
   const pageTitle = current?.label ?? 'Salon Manager'
-  const bottomTabs = items.slice(0, BOTTOM_TAB_COUNT)
   const unallocatedManager =
     actor.role === 'manager' && actor.salonIds.length === 0
 
@@ -292,7 +285,33 @@ export function AppShell({ actor, unreadCount }: AppShellProps) {
       <div className="shell-main">
         <header className="shell-topbar">
           <h1 className="shell-topbar__title">{pageTitle}</h1>
-          <ThemeToggle placement="inline" />
+          <div className="shell-topbar__actions">
+            <ThemeToggle placement="inline" />
+            <span className="shell-topbar__divider" aria-hidden="true" />
+            {/* Phone/tablet only: opens the full sidebar menu as a side panel. */}
+            <Drawer side="left" open={drawerOpen} onOpenChange={setDrawerOpen}>
+              <DrawerTrigger className="shell-icon-button shell-menu-button" aria-label="Open menu" title="Menu">
+                <MenuIcon aria-hidden="true" size={22} />
+              </DrawerTrigger>
+              <DrawerBackdrop className="shell-drawer__backdrop" />
+              <DrawerContent className="shell-drawer">
+                <div className="shell-drawer__head">
+                  <DrawerTitle className="shell-drawer__title">Menu</DrawerTitle>
+                  <DrawerClose className="shell-icon-button" aria-label="Close menu" title="Close">
+                    <X aria-hidden="true" size={20} />
+                  </DrawerClose>
+                </div>
+                <nav className="shell-nav" aria-label="All screens">
+                  <NavList
+                    items={items}
+                    unreadCount={unreadCount}
+                    onNavigate={() => setDrawerOpen(false)}
+                  />
+                </nav>
+                {account}
+              </DrawerContent>
+            </Drawer>
+          </div>
         </header>
 
         {logoutError && (
@@ -313,44 +332,6 @@ export function AppShell({ actor, unreadCount }: AppShellProps) {
         </main>
       </div>
 
-      <Drawer side="left" open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <nav className="shell-tabs" aria-label="Quick navigation">
-          {bottomTabs.map((item) => {
-            return (
-              <Link
-                activeOptions={{ exact: true }}
-                activeProps={{ 'aria-current': 'page' }}
-                className="shell-tabs__link"
-                key={item.to}
-                to={item.to}
-              >
-                <span className="shell-tabs__icon">
-                  <NavGlyph to={item.to} size={20} />
-                </span>
-                <span className="shell-tabs__label">{item.label}</span>
-              </Link>
-            )
-          })}
-          <DrawerTrigger className="shell-tabs__link">
-            <span className="shell-tabs__icon">
-              <MdMoreHoriz aria-hidden="true" size={20} />
-            </span>
-            <span className="shell-tabs__label">More</span>
-          </DrawerTrigger>
-        </nav>
-        <DrawerBackdrop className="shell-drawer__backdrop" />
-        <DrawerContent className="shell-drawer">
-          <DrawerTitle className="shell-drawer__title">Menu</DrawerTitle>
-          <nav className="shell-nav" aria-label="All screens">
-            <NavList
-              items={items}
-              unreadCount={unreadCount}
-              onNavigate={() => setDrawerOpen(false)}
-            />
-          </nav>
-          {account}
-        </DrawerContent>
-      </Drawer>
     </div>
   )
 }
