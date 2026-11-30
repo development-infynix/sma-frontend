@@ -19,6 +19,8 @@ export type SalonSummary = {
   name: string
   code: string
   location: string
+  managerId: string | null
+  clusterId: string | null
   managerName: string | null
   clusterName: string | null
 }

@@ -1,11 +1,12 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { SalonSummary } from '@/api/session'
 import { SalonsTable } from './salons-table'
 
 const salons: SalonSummary[] = [
-  { id: 's1', name: 'Edappally', code: 'EDP', location: 'Kochi', managerName: 'Anjali Krishnan', clusterName: 'Rahul Menon' },
-  { id: 's9', name: 'Thrissur Round', code: 'TSR', location: 'Thrissur', managerName: null, clusterName: null },
+  { id: 's1', name: 'Edappally', code: 'EDP', location: 'Kochi', managerId: 'm1', clusterId: 'c1', managerName: 'Anjali Krishnan', clusterName: 'Rahul Menon' },
+  { id: 's9', name: 'Thrissur Round', code: 'TSR', location: 'Thrissur', managerId: null, clusterId: null, managerName: null, clusterName: null },
 ]
 
 const bodyRows = () => within(screen.getAllByRole('rowgroup')[1]!).getAllByRole('row')
@@ -32,5 +33,28 @@ describe('SalonsTable', () => {
   it('says so when there are no salons', () => {
     render(<SalonsTable salons={[]} />)
     expect(screen.getByText('No salons yet.')).toBeTruthy()
+  })
+
+  it('opens the salon details from a row click', async () => {
+    const user = userEvent.setup()
+    render(<SalonsTable salons={salons} />)
+
+    await user.click(screen.getByText('Thrissur Round'))
+    const drawer = within(screen.getByRole('dialog'))
+    expect(drawer.getByRole('heading', { name: 'Thrissur Round' })).toBeTruthy()
+    expect(drawer.getByText('TSR')).toBeTruthy()
+    expect(drawer.getByText('Thrissur')).toBeTruthy()
+    // Both allocations are empty, so both show as not allocated.
+    expect(drawer.getAllByText('Not allocated')).toHaveLength(2)
+  })
+
+  it('opens the details from the keyboard via the name button', async () => {
+    const user = userEvent.setup()
+    render(<SalonsTable salons={salons} />)
+
+    await user.click(screen.getByRole('button', { name: 'Edappally' }))
+    const drawer = within(screen.getByRole('dialog'))
+    expect(drawer.getByText('Anjali Krishnan')).toBeTruthy()
+    expect(drawer.getByText('Rahul Menon')).toBeTruthy()
   })
 })

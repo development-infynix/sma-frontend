@@ -7,23 +7,14 @@ import {
   DrawerContent,
   DrawerTitle,
 } from '@ui-sdk/react/drawer'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@ui-sdk/react/field'
+import { Field, FieldError, FieldLabel } from '@ui-sdk/react/field'
 import { Input } from '@ui-sdk/react/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@ui-sdk/react/select'
-import { ChevronDown, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import type { SalonSummary } from '@/api/session'
 import { ApiError } from '@/api/session'
 import { createSalon } from '@/api/salons'
 import type { UserRow } from '@/api/users'
-
-/** The Select needs a value for "nobody assigned", and forms submit strings. */
-const UNASSIGNED = 'none'
+import { AssignSelect, UNASSIGNED } from './assign-select'
 
 type CreateSalonDrawerProps = {
   open: boolean
@@ -50,50 +41,6 @@ export function CreateSalonDrawer({ open, users, onOpenChange, onCreated }: Crea
         )}
       </DrawerContent>
     </Drawer>
-  )
-}
-
-type Option = { value: string; label: string }
-
-function AssignSelect({
-  label,
-  hint,
-  options,
-  value,
-  onChange,
-  disabled,
-}: {
-  label: string
-  hint: string
-  options: Option[]
-  value: string
-  onChange: (value: string) => void
-  disabled: boolean
-}) {
-  return (
-    <Field>
-      <FieldLabel>{label}</FieldLabel>
-      <Select
-        items={[{ value: UNASSIGNED, label: 'Unassigned' }, ...options]}
-        value={value}
-        onValueChange={(next) => onChange(String(next ?? UNASSIGNED))}
-        disabled={disabled}
-      >
-        <SelectTrigger>
-          <SelectValue />
-          <ChevronDown aria-hidden="true" size={16} />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <FieldDescription>{hint}</FieldDescription>
-    </Field>
   )
 }
 

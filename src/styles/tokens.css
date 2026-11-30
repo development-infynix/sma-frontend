@@ -101,25 +101,25 @@
   --font-display: 'Sora Variable', ui-sans-serif, system-ui, sans-serif;
   --font-body: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
 
-  --text-2xs: 12px;
-  --leading-2xs: 1.33;
-  --text-xs: 13px;
-  --leading-xs: 1.38;
-  --text-sm: 14px;
-  --leading-sm: 1.43;
-  --text-base: 16px;
-  --leading-base: 1.5;
-  --text-lg: 18px;
-  --leading-lg: 1.56;
-  --text-xl: 20px;
-  --leading-xl: 1.6;
-  --text-2xl: 24px;
-  --leading-2xl: 1.33;
-  --text-3xl: 32px;
-  --leading-3xl: 1.2;
-  --text-display: 48px;
+  --text-2xs: 11px;
+  --leading-2xs: 1.36;
+  --text-xs: 12px;
+  --leading-xs: 1.42;
+  --text-sm: 13px;
+  --leading-sm: 1.46;
+  --text-base: 15px;
+  --leading-base: 1.53;
+  --text-lg: 17px;
+  --leading-lg: 1.53;
+  --text-xl: 19px;
+  --leading-xl: 1.58;
+  --text-2xl: 22px;
+  --leading-2xl: 1.36;
+  --text-3xl: 28px;
+  --leading-3xl: 1.21;
+  --text-display: 44px;
   --leading-display: 1.11;
-  --text-hero: 56px;
+  --text-hero: 52px;
   --leading-hero: 0.8;
 
   /* Space */
@@ -149,6 +149,10 @@
   --shadow-card: 0 1px 2px rgb(58 46 32 / 0.06);
   --shadow-pop:
     0 8px 24px rgb(58 46 32 / 0.08), 0 2px 6px rgb(58 46 32 / 0.04);
+
+  /* Detail drawer containers: outlined light cards, not tinted boxes (design.md §5) */
+  --card-bg: var(--surface);
+  --card-head-bg: var(--surface);
 }
 
 :root[data-theme='dark'] {
@@ -184,6 +188,10 @@
 
   --shadow-card: none;
   --shadow-pop: none;
+
+  /* Containers stay recessed in dark mode: darker face, lighter header strip. */
+  --card-bg: var(--bg);
+  --card-head-bg: var(--surface-2);
 
   --neu-light: rgb(255 255 255 / 0.06);
   --neu-shade: rgb(0 0 0 / 0.55);

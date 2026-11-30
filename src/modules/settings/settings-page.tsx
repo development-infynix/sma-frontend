@@ -16,11 +16,25 @@ type SettingsPageProps = {
   onUserCreated?: (user: UserRow) => void
   /** Called after a salon is created, so the page can reload the list. */
   onSalonCreated?: (salon: SalonSummary) => void
+  /** Called after a user is edited, so the page can reload the list. */
+  onUserUpdated?: (user: UserRow) => void
+  /** Called after a salon is edited, so the page can reload the list. */
+  onSalonUpdated?: (salon: SalonSummary) => void
+  /** Called after a salon is deleted (archived), so the page can reload the list. */
+  onSalonArchived?: (salon: SalonSummary) => void
 }
 
 type Section = 'users' | 'salons'
 
-export function SettingsPage({ users, salons, onUserCreated, onSalonCreated }: SettingsPageProps) {
+export function SettingsPage({
+  users,
+  salons,
+  onUserCreated,
+  onUserUpdated,
+  onSalonCreated,
+  onSalonUpdated,
+  onSalonArchived,
+}: SettingsPageProps) {
   const [section, setSection] = useState<Section>('users')
   const [creatingUser, setCreatingUser] = useState(false)
   const [creatingSalon, setCreatingSalon] = useState(false)
@@ -60,10 +74,15 @@ export function SettingsPage({ users, salons, onUserCreated, onSalonCreated }: S
         )}
       </div>
       <TabsPanel value="users">
-        <UsersTable users={users} />
+        <UsersTable users={users} onUserUpdated={onUserUpdated} />
       </TabsPanel>
       <TabsPanel value="salons">
-        <SalonsTable salons={salons} />
+        <SalonsTable
+          salons={salons}
+          users={users}
+          onSalonUpdated={onSalonUpdated}
+          onSalonArchived={onSalonArchived}
+        />
       </TabsPanel>
 
       <CreateUserDrawer

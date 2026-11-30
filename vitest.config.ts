@@ -10,6 +10,9 @@ export default defineConfig((env) =>
         environment: 'jsdom',
         setupFiles: ['./src/test/setup.ts'],
         css: false,
+        // The form specs type through userEvent in jsdom, which is slow (several
+        // seconds per test). Files run in parallel, so the 5 s default flakes.
+        testTimeout: 20_000,
       },
     }),
   ),

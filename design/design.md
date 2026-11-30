@@ -1,7 +1,7 @@
 # Salon Manager — Design Spec
 
 Visual source: Refero Styles, **Contrast** — *neon coral signal on white silence* (light theme), warmed to earth-toned paper in the product (§2.1).
-Status: adopted 2026-11-27. Applies to `frontend/`.
+Status: adopted 2026-11-27; density pass 2026-11-30 (type scale, control heights, drawer patterns — see §3.2, §4, §5).
 Supersedes `scope.md` §8.1 for colour and type; §8.2 (component inventory), §8.3 (accessibility) and all product behaviour still come from `scope.md`.
 
 Source caveats carried over from the record: measurements are normalized, roles are interpreted, and its HTML examples are reconstructions, not production components — do not copy markup from them. The supplied copy was truncated before the shadow, component, responsive and dark-mode sections. Everything marked **DERIVED** below is this project's decision, not a source measurement; everything marked **OPEN** is missing from the source.
@@ -51,7 +51,7 @@ For this product the restraint matters more than the marketing flourish: the sal
 | `--surface` | Warm White `#fffdf8` | Cards, sheets, inputs, popovers |
 | `--surface-2` | Sand `#ece4d5` | Section bands, table headers, hover surfaces; app-shell canvas |
 | `--ink` | Carbon Ink | Primary text (17.20:1 on Bone, 18.87:1 on Warm White) |
-| `--muted` | Warm Smoke `#6b6355` | Secondary text at 14–16px (5.32:1 on Bone) |
+| `--muted` | Warm Smoke `#6b6355` | Secondary text at 12–15px (5.32:1 on Bone) |
 | `--muted-2` | Clay `#85796a` | Only at ≥18px or non-essential marks (4.18:1 — below AA for small text) |
 | `--line` | 26% Clay + Warm White | Soft dividers and card edges |
 | `--line-strong` | Clay `#85796a` | Control borders and anything that must read as an edge (3.81:1 on Bone > 3:1) |
@@ -135,24 +135,30 @@ Adopted substitution (DERIVED):
 
 ### 3.2 Scale
 
-Source values, plus the dense steps an operations console needs (marked DERIVED).
+Source values, plus the dense steps an operations console needs (marked DERIVED). This
+is the **second** pass of the scale (2026-11-30): the first implementation ran one step
+larger at every level (12/13/14/16/18/20/24/32/48/56) and read heavy on a 420px drawer
+and a 40px-row table, so everything dropped roughly 6%. Body is **15px** now; form
+controls keep **16px below 640px** because anything smaller makes iOS zoom the page on
+focus (§5 Field and input).
 
 | Token | Size | Line height | Weight | Use |
 | --- | --- | --- | --- | --- |
-| `--text-2xs` | 12px (DERIVED) | 1.33 | 600 | Table meta, badges, timestamps |
-| `--text-xs` | 13px (DERIVED) | 1.38 | 500 | Helper and error text, table headers |
-| `--text-sm` | 14px (source caption) | 1.43 | 500 | Labels, nav, table cells |
-| `--text-base` | 16px (source body-sm) | 1.5 | 500 | Body, inputs (16px prevents iOS zoom) |
-| `--text-lg` | 18px (source body) | 1.56 | 500 | Reading text, form intros |
-| `--text-xl` | 20px (source subheading) | 1.6 | 600 | Card titles |
-| `--text-2xl` | 24px (source heading-sm) | 1.33 | 600 | Section headings |
-| `--text-3xl` | 32px (DERIVED) | 1.2 | 700 | Page titles, auth heading |
-| `--text-display` | 48px (source heading) | 1.11 | 600 | Rare display moments only |
-| `--text-hero` | 56px (source display) | 0.8 | 700 | Not used in app chrome; marketing only |
+| `--text-2xs` | 11px (DERIVED) | 1.36 | 600 | Timestamps, KPI meta |
+| `--text-xs` | 12px (DERIVED) | 1.42 | 500 | Helper and error text, table headers, badges, drawer card titles |
+| `--text-sm` | 13px (DERIVED) | 1.46 | 500 | Labels, nav, table cells, drawer rows |
+| `--text-base` | 15px (DERIVED) | 1.53 | 500 | Body, inputs on pointer devices (16px on phones, §5) |
+| `--text-lg` | 17px (DERIVED) | 1.53 | 500 | Reading text, form intros, drawer title |
+| `--text-xl` | 19px (DERIVED) | 1.58 | 600 | Card titles |
+| `--text-2xl` | 22px (DERIVED) | 1.36 | 600 | Section headings |
+| `--text-3xl` | 28px (DERIVED) | 1.21 | 700 | Page titles, auth heading |
+| `--text-display` | 44px (source heading, scaled) | 1.11 | 600 | Rare display moments only |
+| `--text-hero` | 52px (source display, scaled) | 0.8 | 700 | Not used in app chrome; marketing only |
 
 - Body paragraphs max 70ch.
 - Money and tabular figures use `font-variant-numeric: tabular-nums`.
-- Headings are sentence case; no all-caps transforms.
+- Headings are sentence case. The one all-caps element is the drawer card title (§5
+  Drawer), which is small, tracked and never a heading in reading order.
 
 ---
 
@@ -167,7 +173,11 @@ Source values, plus the dense steps an operations console needs (marked DERIVED)
   - `--shadow-card: 0 1px 2px rgb(58 46 32 / 0.06)`
   - `--shadow-pop: 0 8px 24px rgb(58 46 32 / 0.08), 0 2px 6px rgb(58 46 32 / 0.04)`
   - Dark theme: no shadows; borders only.
-- Touch targets: 44px minimum on phone (40px is the floor for pointer-only UI).
+- Touch targets: **40px is the default control height** (buttons, inputs, select
+  triggers, table rows, nav rows). 44px is reserved for the round theme switch and
+  full-size shell icon buttons; the compact details drawer shrinks its close button to
+  32px and its footer actions to 32px. The density pass (2026-11-30) moved the default
+  from 44 → 40 across the app; re-check the 32–40px controls on a real device.
 
 ---
 
@@ -189,8 +199,12 @@ Visual rules only. Behaviour, keyboard handling, focus management and ARIA come 
 
 - Hover: +4% brightness. Pressed: face moves down 1px, bottom shade becomes an inner shadow. Disabled: 45% opacity, depth removed.
 - `data-size="sm"`: 36px high, 0 12px padding, 13/600, pill radius — for compact chip actions.
+- **`.drawer-action`**: 32px high, 0 12px padding, 12/600, 8px radius — the action pair in
+  a details-drawer footer (§5 Drawer). Same bevel face as every other `.btn`; only the
+  size differs.
 
-- Height 44px; padding 0 24 (`--space-6`); radius 8 (`--radius-md`); text 16/600.
+- Height 40px (was 44 before the 2026-11-30 density pass); padding 0 24 (`--space-6`);
+  radius 8 (`--radius-md`); text 15/600.
 - Focus: 2px `--focus` outline, 3px offset.
 - Disabled: 45% opacity, not-allowed cursor, no hover change.
 - Primary label is Pure White in both themes (client request), which measures **3.19:1** on Signal Coral and so misses the 4.5:1 body-text rule in §2.3. (Measured against the flat `--accent`; the gradient face shifts slightly across the bevel.) It is an accepted brand deviation, not an oversight. The compliant fix is a Carbon Ink label at **6.02:1**, or a darker coral face that lets white reach 4.5:1.
@@ -238,40 +252,90 @@ Visual rules only. Behaviour, keyboard handling, focus management and ARIA come 
 
 ### Field and input
 
-- Label: 14/500 `--ink`, 6px above the control.
-- Input: 16/500, 44px minimum, radius 8, 1px `--line-strong`, padding 0 12px, `--surface` fill.
+- Label: 13/500 `--ink`, 6px above the control.
+- Input: 15/500 (16px below 640px), 40px minimum, radius 8, 1px `--line-strong`, padding
+  0 12px, `--surface` fill. The phone exception is not cosmetic: iOS zooms the page when
+  a focused control is under 16px.
+- Select trigger (`[data-slot="select-trigger"]`) matches the Input exactly: same height,
+  border, fill and text size; the chevron sits at the end.
 - Placeholder: `--muted`.
 - Focus: border `--accent` plus 2px `--focus` ring at 1px offset.
-- Invalid: border `--bad`; message 13/500 `--bad` below the field.
-- Helper: 13/500 `--muted`.
+- Invalid: border `--bad`; message 12/500 `--bad` below the field.
+- Helper: 12/500 `--muted`.
 - Required is stated in text, not only by colour.
-- Use ui-sdk `Field`, `FieldLabel`, `Input`, `FieldError`; never a bare `<input>` when the SDK has a part for it.
+- Use ui-sdk `Field`, `FieldLabel`, `Input`, `FieldError`; never a bare `<input>` when
+  the SDK has a part for it.
+- **Compact variant** for a form inside a details drawer (`.user-form--compact`): labels
+  and helpers 12, controls 36px high and 13px text, action bar 32px buttons. The
+  standalone create drawers keep the sizes above.
 
 ### Card
 
-- `--surface`, radius 16 (phone) / 20 (desktop), `--shadow-card`, padding 16 / 24.
-- Header 20/600; body 16/500; footer actions right-aligned.
+- `--surface`, radius 16 (phone) / 20 (desktop), `--shadow-card` (shell cards use
+  `--clay-card`, §5 Depth), padding 16 / 24.
+- Header 19/600; body 15/500; footer actions right-aligned.
 - No decorative coral on cards; accent belongs to the action.
 
 ### Table
 
-- Cell text 14/500; header 13/600 `--muted`; row height 44; 1px `--line` dividers.
+- Cell text 13/500; header 12/600 `--muted`; row height 40; 1px `--line` dividers.
+- Header and footer are fixed bands (`--surface-2`); only the body scrolls. On desktop
+  the card is always 70% of the window height, so the table never collapses to two rows.
 - No zebra striping; hover uses `--surface-2`.
+- Clickable rows: the whole row is the target, the name is also a real `<button>` so
+  keyboard users have an element to focus; the body gets `tabIndex={0}` so it can scroll.
 - Numeric columns right-aligned with tabular figures.
-- Phone: rows become stacked cards with visible labels; never a horizontally scrolling table at 360px.
+- Footer band: total on the left, status counts on the right, 12/500 `--muted`.
+- Phone: rows become stacked cards with visible labels; never a horizontally scrolling
+  table at 360px.
 
 ### Badge and pill
 
-- 12/600, pill radius, 4px 10px padding.
+- 11/600, pill radius, 4px 10px padding.
 - Accent badge: `--accent-soft` fill, `--accent-text` text.
 - Status badges: soft fill + base status colour.
 - Never a coral fill with white text.
+
+### Drawer (details and forms)
+
+**DERIVED — authored for this project, added 2026-11-30.** ui-sdk `Drawer` supplies the
+behaviour; the visual contract below is ours.
+
+- Side: right, `min(420px, 100vw)`, full height, `--surface`, 1px left `--line`,
+  `--shadow-pop`. Backdrop `rgb(14 15 16 / 0.45)`.
+- **Header** — one compact band, 48px high, 16px/600 title (truncated with an ellipsis),
+  32px ghost close button on the right. The standalone create drawers keep the 56px
+  header used by page shells.
+- **Body** — scrolling region made of **container cards**, not a flat run of facts. Each
+  card is 1px `--line`, radius 12, with a header strip and rows:
+  - card background `--card-bg`, header strip `--card-head-bg`
+  - **light theme:** both are `--surface`, so a card is an outline plus dividers — never a
+    tinted or dark box on warm-white paper
+  - **dark theme:** `--card-bg` is `--bg` and the header is `--surface-2`, so containers
+    stay recessed
+  - card title: 12/700, `--muted`, all-caps, 0.05em tracking (the single tracked element
+    in the product, and the only all-caps one)
+  - row: 13px, 128px label column (`--muted`, 600) and a value column; 1px `--line`
+    between rows; below 400px the label stacks above the value
+  - lists inside a row (e.g. salons a manager supervises) are pill chips, 11/600
+- **Footer** — pinned under the scrolling body, 1px top `--line`, buttons right-aligned
+  and only as wide as their text (never stretched). Two `--drawer-action` buttons: the
+  positive action `primary`, the destructive one `danger`.
+- **Edit mode is in place.** The Edit button in the footer swaps the drawer body for the
+  form (header title becomes "Edit user" / "Edit salon"); Cancel or a successful save
+  returns to the read-only view, and the list reloads. There is never a second drawer on
+  top of the first. The in-drawer form uses the compact variant above, so text, controls
+  and buttons match the view they replace.
+- **Destructive actions confirm first.** Deactivate (user) and Delete (salon) open the
+  Alert (§5 Dialog) above the drawer; the drawer stays put underneath. A disabled user's
+  footer shows Activate (`neutral`) instead, also confirmed. The admin has no Deactivate.
 
 ### Navigation
 
 - Sidebar ≥960px: `--surface`, 1px right border `--line`, 240px wide.
 - Inactive items stay flat (client request, 2026-11-28): hover is a plain `--surface-2` wash with no shadow or bevel; pressing only moves the row down 1px. No dividers; 4px gap between rows.
 - Active item: the coral key from the Sign in button: face gradient `--bevel-light` → `--accent`, `--key-bevel`, white label and icon (`--btn-label`). Same 3.19:1 white-on-coral deviation as §5 Button. The phone bottom tab uses the same key for the current tab.
+- Nav rows are 40px high (44 before the density pass); 13/600 label.
 - Sidebar collapse button: flat ghost icon button (client request, 2026-11-28): transparent, `--muted` icon, `--surface-2` wash on hover, no shadow or bevel.
 - Account: three levels, no badges. Coral-key avatar with white initials is the only visual anchor; name 14/600 `--ink` on its own line; one meta line 13/500 `--muted` reading "Role · scope" (e.g. "Admin · All salons"), with the role set apart by weight (700) only.
 
@@ -291,7 +355,13 @@ This replaces the flat `--shadow-card` on shell cards and supersedes "shadows at
 ### Dialog, toast, popup
 
 - Dialog: `--surface`, radius 20, `--shadow-pop`, backdrop `rgb(14 15 16 / 0.45)`, max width 480.
-- Toast: surface, 1px `--line`, `--shadow-pop`, status icon and 14/500 text.
+- **Alert** (`src/defaultcomponents/alert.tsx`, ui-sdk `AlertDialog`): the confirmation for
+  destructive actions. Centered, 420px wide, 24px padding, radius 20, 1px `--line`; title
+  17/700, consequence text 13 `--muted`; buttons right-aligned at the `.drawer-action`
+  size (32px, 12/600): Cancel `neutral`, then the action (`danger`, or `primary` for a
+  reversible one like Activate). It stays open while the request runs and shows a failure
+  inline in the `--bad` box; the backdrop does not dismiss it, Escape and Cancel do.
+- Toast: surface, 1px `--line`, `--shadow-pop`, status icon and 13/500 text.
 - Enter 180ms, exit 140ms; never block the page.
 
 ---
@@ -318,13 +388,13 @@ For behaviour detail, read the installed docs, not this file: `frontend/node_mod
 ### Auth (login)
 
 - Bone canvas; content column max 400px, centred vertically, 24px gutters on phone.
-- Order: wordmark, 32/700 heading, 16/500 muted line, fields (12px gap), full-width primary button, 13/500 footer.
+- Order: wordmark, 28/700 heading, 15/500 muted line, fields (12px gap), full-width primary button, 12/500 footer.
 - No card chrome on paper; separation comes from whitespace. A single Coral Mist band is allowed behind the wordmark, never a full-page wash.
 - Phone: same column, button remains full width, no modal.
 
 ### App shell
 
-- Sidebar 240px at ≥960px; top bar 64px; content max 1280px with 24px gutters (16px on phone).
+- Sidebar 240px at ≥960px; top bar 64px; content fills the window width with 24px gutters (16px on phone). No max width: dense tables use the space on large or zoomed-out screens (changed 2026-11-30; was max 1280px).
 - Sand canvas, Warm White surfaces.
 - Bottom tabs below 960px; thumb-reachable primary action.
 - Breakpoints: 640, 960, 1280.
@@ -350,7 +420,10 @@ For behaviour detail, read the installed docs, not this file: `frontend/node_mod
 - No coral fills for large surfaces in the app shell.
 - Small muted text uses Warm Smoke (`#6b6355`), not Clay.
 - No `#ffffff` canvas or surface in light mode; canvas is Bone and surfaces are Warm White.
-- No all-caps, no tracking adjustments, no more than two font families.
+- No all-caps, no tracking adjustments, no more than two font families. **One exception:**
+  the drawer card title (12/700, caps, 0.05em) — it labels a group, not a heading.
+- No tinted or dark container fills in the light theme: cards are outlines on the surface,
+  using `--card-bg` / `--card-head-bg` so the dark theme can stay recessed independently.
 - No CDN fonts; Gilroy requires a licence.
 - No colour-only status; pair with text or an icon.
 - Dark mode must work without touching a component.
@@ -363,6 +436,10 @@ For behaviour detail, read the installed docs, not this file: `frontend/node_mod
 - **Authored components:** §5 Button and §5 Theme switch are project decisions with no source precedent (marked DERIVED in place). Neither is a Contrast measurement.
 - **Bevel tokens:** defined in `frontend/src/styles/tokens.css` (`--bevel-light`, `--bevel-dark`, `--bevel-highlight`, `--bevel-shade`), derived with `color-mix` from `--accent`. `--space-6` and `--radius-md` are also defined there. Values are implementation-side, not restated here.
 - **Dark theme:** DERIVED, needs visual review.
+- **Density pass (2026-11-30):** the scale and control heights in §3.2, §4 and §5 are
+  reasoned from the existing values, not measured on a device. Confirm three things in a
+  browser: the 40px default against 44px touch guidance, the 32px drawer actions, and the
+  16px-on-phones rule for form controls (§5 Field and input).
 - **Brand switch:** adopting Contrast replaces the plum/Bricolage/Figtree direction in `scope.md` §8.1. Confirm this is intended; otherwise this file is a reference only.
 - **`scope.md` §3.1/§3.4 are stale on the frontend stack.** They specify Tailwind CSS 4 and list no `@ui-sdk/*`, no `react-icons`, no Fontsource; the app uses plain CSS tokens instead of Tailwind. The built app in `frontend/` uses `@ui-sdk/core` + `@ui-sdk/react`, `react-icons`, `@fontsource-variable/sora` + `manrope`, and `@tanstack/react-router` (not `react-router-dom`), on React 19. Either amend that section or record the change.
 - **Logo/wordmark:** none supplied.

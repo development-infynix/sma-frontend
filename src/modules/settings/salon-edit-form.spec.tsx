@@ -1,0 +1,153 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/api/session'
+import type { SalonSummary } from '@/api/session'
+import type { UserRow } from '@/api/users'
+import { SalonEditForm } from './salon-edit-form'
+
+const api = vi.hoisted(() => ({ updateSalon: vi.fn() }))
+vi.mock('@/api/salons', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/salons')>()),
+  updateSalon: api.updateSalon,
+}))
+
+afterEach(() => vi.clearAllMocks())
+
+const users: UserRow[] = [
+  { id: 'c1', name: 'Rahul Menon', role: 'cluster', username: 'rahul', email: null, phone: null, active: true, salons: [] },
+  { id: 'c2', name: 'Divya Nair', role: 'cluster', username: 'divya', email: null, phone: null, active: true, salons: [] },
+  // The salon's own manager, who already runs it.
+  { id: 'm1', name: 'Anjali Krishnan', role: 'manager', username: 'anjali', email: null, phone: null, active: true, salons: [{ id: 's1', name: 'Edappally' }] },
+  // Free to take a salon.
+  { id: 'm6', name: 'Sneha Varghese', role: 'manager', username: 'sneha', email: null, phone: null, active: true, salons: [] },
+  // Runs a different salon, so not offered.
+  { id: 'm2', name: 'Fathima Rasheed', role: 'manager', username: 'fathima', email: null, phone: null, active: true, salons: [{ id: 's2', name: 'Kakkanad' }] },
+]
+
+const salon: SalonSummary = {
+  id: 's1',
+  name: 'Edappally',
+  code: 'EDP',
+  location: 'Kochi',
+  managerId: 'm1',
+  clusterId: 'c1',
+  managerName: 'Anjali Krishnan',
+  clusterName: 'Rahul Menon',
+}
+
+function setup() {
+  const onSaved = vi.fn()
+  const onCancel = vi.fn()
+  const user = userEvent.setup()
+  render(<SalonEditForm salon={salon} users={users} onCancel={onCancel} onSaved={onSaved} />)
+  return { user, onSaved, onCancel }
+}
+
+describe('SalonEditForm', () => {
+  it('starts from the salon’s current details and allocations', () => {
+    setup()
+
+    expect((screen.getByLabelText('Salon name') as HTMLInputElement).value).toBe('Edappally')
+    expect((screen.getByLabelText('Code') as HTMLInputElement).value).toBe('EDP')
+    expect((screen.getByLabelText('Location') as HTMLInputElement).value).toBe('Kochi')
+    expect(screen.getByLabelText('Salon manager (optional)').textContent).toContain(
+      'Anjali Krishnan',
+    )
+    expect(screen.getByLabelText('Cluster manager (optional)').textContent).toContain('Rahul Menon')
+  })
+
+  it('saves the edits and reports the updated salon', async () => {
+    const updated = { ...salon, name: 'Edappally Main', managerId: 'm6', managerName: 'Sneha Varghese' }
+    api.updateSalon.mockResolvedValue(updated)
+    const { user, onSaved } = setup()
+
+    const name = screen.getByLabelText('Salon name')
+    await user.clear(name)
+    await user.type(name, 'Edappally Main')
+    await user.click(screen.getByLabelText('Salon manager (optional)'))
+    await user.click(screen.getByRole('option', { name: 'Sneha Varghese' }))
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(api.updateSalon).toHaveBeenCalledWith('s1', {
+      name: 'Edappally Main',
+      code: 'EDP',
+      location: 'Kochi',
+      managerId: 'm6',
+      clusterId: 'c1',
+    })
+    expect(onSaved).toHaveBeenCalledWith(updated)
+  })
+
+  it('frees the allocations when both are set back to Unassigned', async () => {
+    api.updateSalon.mockResolvedValue({ ...salon, managerId: null, clusterId: null, managerName: null, clusterName: null })
+    const { user } = setup()
+
+    await user.click(screen.getByLabelText('Salon manager (optional)'))
+    await user.click(screen.getByRole('option', { name: 'Unassigned' }))
+    await user.click(screen.getByLabelText('Cluster manager (optional)'))
+    await user.click(screen.getByRole('option', { name: 'Unassigned' }))
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(api.updateSalon).toHaveBeenCalledWith(
+      's1',
+      expect.objectContaining({ managerId: null, clusterId: null }),
+    )
+  })
+
+  it('offers this salon’s own manager and free managers, not one who runs another salon', async () => {
+    const { user } = setup()
+    await user.click(screen.getByLabelText('Salon manager (optional)'))
+
+    expect(screen.getByRole('option', { name: 'Anjali Krishnan' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Sneha Varghese' })).toBeTruthy()
+    expect(screen.queryByRole('option', { name: 'Fathima Rasheed' })).toBeNull()
+  })
+
+  it('shows a taken code under the code field', async () => {
+    api.updateSalon.mockRejectedValue(
+      new ApiError('That code is already used by another salon.', 409, 'CONFLICT', { field: 'code' }),
+    )
+    const { user, onSaved } = setup()
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByText('That code is already used by another salon.')).toBeTruthy()
+    expect(onSaved).not.toHaveBeenCalled()
+  })
+
+  it('shows a manager conflict under the dropdowns', async () => {
+    api.updateSalon.mockRejectedValue(
+      new ApiError(
+        'That manager already runs another salon. Pick someone else, or edit that salon.',
+        409,
+        'CONFLICT',
+        { field: 'managerId' },
+      ),
+    )
+    const { user } = setup()
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByText(/already runs another salon/)).toBeTruthy()
+  })
+
+  it('shows the server message for a validation failure', async () => {
+    api.updateSalon.mockRejectedValue(
+      new ApiError('Enter a salon name.', 400, 'VALIDATION', { message: ['Enter a salon name.'] }),
+    )
+    const { user } = setup()
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Enter a salon name.')
+  })
+
+  it('goes back without saving from Cancel', async () => {
+    const { user, onCancel } = setup()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(onCancel).toHaveBeenCalled()
+    expect(api.updateSalon).not.toHaveBeenCalled()
+  })
+})

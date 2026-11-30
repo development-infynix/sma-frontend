@@ -1,7 +1,7 @@
 /**
  * Default loading indicator. Spinner adapted from Uiverse.io by PriyanshuGupta28.
- * Styles: `.loader` / `.spinner` in src/styles/app.css (bars use the --ink token,
- * so it follows the theme).
+ * Styles: `.loader` / `.spinner` in src/styles/app.css (bars use the --accent token,
+ * the app's primary coral, so it matches the primary action and follows the theme).
  */
 type LoaderProps = {
   /** Announced to screen readers. */

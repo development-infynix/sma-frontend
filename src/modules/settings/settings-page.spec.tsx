@@ -10,7 +10,7 @@ const users: UserRow[] = [
 ]
 
 const salons: SalonSummary[] = [
-  { id: 's1', name: 'Edappally', code: 'EDP', location: 'Kochi', managerName: 'Anjali Krishnan', clusterName: 'Rahul Menon' },
+  { id: 's1', name: 'Edappally', code: 'EDP', location: 'Kochi', managerId: 'm1', clusterId: 'c1', managerName: 'Anjali Krishnan', clusterName: 'Rahul Menon' },
 ]
 
 describe('SettingsPage', () => {

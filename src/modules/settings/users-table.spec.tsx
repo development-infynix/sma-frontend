@@ -1,8 +1,17 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { UserRow } from '@/api/users'
 import { UsersTable } from './users-table'
+
+const api = vi.hoisted(() => ({ updateUser: vi.fn(), setUserActive: vi.fn() }))
+vi.mock('@/api/users', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/users')>()),
+  updateUser: api.updateUser,
+  setUserActive: api.setUserActive,
+}))
+
+afterEach(() => vi.clearAllMocks())
 
 const users: UserRow[] = [
   { id: 'u_admin', name: 'Head Office Admin', role: 'admin', username: 'admin', email: 'admin@example.com', phone: null, active: true, salons: [] },
@@ -59,8 +68,72 @@ describe('UsersTable', () => {
     expect(within(drawer).getByText('Kakkanad')).toBeTruthy()
   })
 
-  it('opens the details from the keyboard via the name button', async () => {
+  it('groups the details into titled containers', async () => {
     const user = userEvent.setup()
+    render(<UsersTable users={users} />)
+    await user.click(within(bodyRows()[1]!).getByText('98470 11001'))
+
+    const drawer = await screen.findByRole('dialog')
+    expect(within(drawer).getByRole('region', { name: 'Account' })).toBeTruthy()
+    expect(within(drawer).getByRole('region', { name: 'Contact' })).toBeTruthy()
+    expect(within(drawer).getByRole('region', { name: 'Access' })).toBeTruthy()
+  })
+
+  it('shows Edit and Deactivate in the details footer', async () => {
+    const user = userEvent.setup()
+    render(<UsersTable users={users} />)
+    await user.click(within(bodyRows()[1]!).getByText('98470 11001'))
+
+    const drawer = within(await screen.findByRole('dialog'))
+    expect(drawer.getByRole('button', { name: 'Edit' })).toBeTruthy()
+    expect(drawer.getByRole('button', { name: 'Deactivate' })).toBeTruthy()
+  })
+
+  it('opens the edit form from the footer, prefilled with that user', async () => {
+    const user = userEvent.setup()
+    render(<UsersTable users={users} />)
+    await user.click(within(bodyRows()[1]!).getByText('98470 11001'))
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+
+    expect(await screen.findByRole('heading', { name: 'Edit user' })).toBeTruthy()
+    expect((screen.getByLabelText('Full name') as HTMLInputElement).value).toBe('Rahul Menon')
+    expect((screen.getByLabelText('Username') as HTMLInputElement).value).toBe('rahul')
+  })
+
+  it('opens the edit form in place and returns to the details on Cancel', async () => {
+    const user = userEvent.setup()
+    render(<UsersTable users={users} />)
+    await user.click(within(bodyRows()[1]!).getByText('98470 11001'))
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+
+    // Same drawer, now in edit mode: the detail cards are gone.
+    expect(await screen.findByRole('heading', { name: 'Edit user' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Account' })).toBeNull()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    const drawer = within(screen.getByRole('dialog'))
+    expect(drawer.getByRole('heading', { name: 'Rahul Menon' })).toBeTruthy()
+    expect(drawer.getByRole('region', { name: 'Account' })).toBeTruthy()
+    expect(drawer.getByRole('button', { name: 'Edit' })).toBeTruthy()
+  })
+
+  it('shows the saved values after an edit, not the stale row', async () => {
+    api.updateUser.mockResolvedValue({ ...users[1]!, name: 'Rahul K Menon', phone: '90000 00000' })
+    const onUserUpdated = vi.fn()
+    const user = userEvent.setup()
+    render(<UsersTable users={users} onUserUpdated={onUserUpdated} />)
+    await user.click(within(bodyRows()[1]!).getByText('98470 11001'))
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    const drawer = within(screen.getByRole('dialog'))
+    expect(await drawer.findByRole('heading', { name: 'Rahul K Menon' })).toBeTruthy()
+    expect(drawer.getByText('90000 00000')).toBeTruthy()
+    expect(onUserUpdated).toHaveBeenCalled()
+  })
+
+  it('opens the details from the keyboard via the name button', async () => {    const user = userEvent.setup()
     render(<UsersTable users={users} />)
     within(bodyRows()[2]!).getByRole('button', { name: 'Sneha Varghese' }).focus()
     await user.keyboard('{Enter}')
@@ -68,6 +141,43 @@ describe('UsersTable', () => {
     const drawer = await screen.findByRole('dialog')
     expect(within(drawer).getByText('Not allocated to a salon yet.')).toBeTruthy()
     expect(within(drawer).getByText('Disabled')).toBeTruthy()
+  })
+
+  it('Deactivate asks first, then disables the account and shows it', async () => {
+    api.setUserActive.mockResolvedValue({ ...users[1]!, active: false, salons: [] })
+    const onUserUpdated = vi.fn()
+    const user = userEvent.setup()
+    render(<UsersTable users={users} onUserUpdated={onUserUpdated} />)
+    await user.click(within(bodyRows()[1]!).getByText('98470 11001'))
+    await user.click(screen.getByRole('button', { name: 'Deactivate' }))
+
+    const alert = within(await screen.findByRole('alertdialog', { name: 'Deactivate Rahul Menon?' }))
+    expect(alert.getByText(/cannot sign in/)).toBeTruthy()
+    await user.click(alert.getByRole('button', { name: 'Deactivate' }))
+
+    expect(api.setUserActive).toHaveBeenCalledWith('c1', false)
+    expect(onUserUpdated).toHaveBeenCalled()
+    const drawer = within(screen.getByRole('dialog'))
+    expect(drawer.getByText('Disabled')).toBeTruthy()
+    expect(drawer.getByRole('button', { name: 'Activate' })).toBeTruthy()
+  })
+
+  it('offers Activate for a disabled user', async () => {
+    api.setUserActive.mockResolvedValue({ ...users[2]!, active: true })
+    const user = userEvent.setup()
+    render(<UsersTable users={users} />)
+    await user.click(within(bodyRows()[2]!).getByRole('button', { name: 'Sneha Varghese' }))
+    await user.click(screen.getByRole('button', { name: 'Activate' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Activate' }))
+    expect(api.setUserActive).toHaveBeenCalledWith('m6', true)
+  })
+
+  it('never offers to deactivate the admin account', async () => {
+    const user = userEvent.setup()
+    render(<UsersTable users={users} />)
+    await user.click(within(bodyRows()[0]!).getByText('admin@example.com'))
+    const drawer = within(await screen.findByRole('dialog'))
+    expect(drawer.queryByRole('button', { name: 'Deactivate' })).toBeNull()
   })
 
   it('says so when there are no users', () => {

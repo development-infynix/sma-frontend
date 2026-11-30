@@ -26,7 +26,7 @@ const users: UserRow[] = [
 
 function setup() {
   const onCreated = vi.fn()
-  const user = userEvent.setup()
+  const user = userEvent.setup({ delay: null })
   render(<CreateSalonDrawer open users={users} onOpenChange={vi.fn()} onCreated={onCreated} />)
   return { user, onCreated }
 }
@@ -42,6 +42,8 @@ const created = {
   name: 'Aluva',
   code: 'ALV',
   location: 'Kochi',
+  managerId: null,
+  clusterId: null,
   managerName: null,
   clusterName: null,
 }
@@ -77,6 +79,8 @@ describe('CreateSalonDrawer', () => {
   it('assigns the chosen manager and cluster manager', async () => {
     api.createSalon.mockResolvedValue({
       ...created,
+      managerId: 'm6',
+      clusterId: 'c1',
       managerName: 'Sneha Varghese',
       clusterName: 'Rahul Menon',
     })

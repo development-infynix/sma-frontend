@@ -18,7 +18,14 @@ function plural(count: number, one: string, many: string) {
  * fixed header and footer; on phone the rows become labelled cards. Clicking a
  * row (or card) opens the user's details; the name is a button for keyboard users.
  */
-export function UsersTable({ users }: { users: UserRow[] }) {
+export function UsersTable({
+  users,
+  onUserUpdated,
+}: {
+  users: UserRow[]
+  /** Called after an edit is saved, so the list reloads. */
+  onUserUpdated?: (user: UserRow) => void
+}) {
   const [selected, setSelected] = useState<UserRow | null>(null)
 
   if (users.length === 0) {
@@ -88,7 +95,15 @@ export function UsersTable({ users }: { users: UserRow[] }) {
           </table>
         </div>
       </div>
-      <UserDetailsDrawer user={selected} onClose={() => setSelected(null)} />
+      {/* One drawer: it swaps itself into edit mode, then back. */}
+      <UserDetailsDrawer
+        user={selected}
+        onClose={() => setSelected(null)}
+        onUserUpdated={(user) => {
+          setSelected(user)
+          onUserUpdated?.(user)
+        }}
+      />
     </>
   )
 }
