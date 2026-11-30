@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { ApiError } from '@/api/session'
 import { Loader } from '@/defaultcomponents/loader'
 import { listUsers } from '@/api/users'
@@ -7,7 +7,17 @@ import { SettingsError, SettingsPage } from '@/modules/settings/settings-page'
 export const Route = createFileRoute('/_authed/settings')({
   loader: () => listUsers(),
   component: function SettingsRoute() {
-    return <SettingsPage users={Route.useLoaderData()} />
+    // Salons come from the app's bootstrap (already scoped to this user).
+    const { bootstrap } = Route.useRouteContext()
+    const router = useRouter()
+    return (
+      <SettingsPage
+        users={Route.useLoaderData()}
+        salons={bootstrap.salons}
+        // Reload the users list so the new person appears.
+        onUserCreated={() => void router.invalidate()}
+      />
+    )
   },
   // Show the loader quickly (200ms) and keep it at least 300ms so it never flashes.
   pendingMs: 200,

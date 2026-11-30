@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { UserRow } from '@/api/users'
 import { UsersTable } from './users-table'
@@ -43,6 +44,30 @@ describe('UsersTable', () => {
     expect(foot.getByText('2 active')).toBeTruthy()
     expect(foot.getByText('1 disabled')).toBeTruthy()
     expect(foot.queryByText(/not allocated/)).toBeNull()
+  })
+
+  it('opens the user details from a row click', async () => {
+    const user = userEvent.setup()
+    render(<UsersTable users={users} />)
+    await user.click(within(bodyRows()[1]!).getByText('98470 11001'))
+
+    const drawer = await screen.findByRole('dialog')
+    expect(within(drawer).getByText('Rahul Menon')).toBeTruthy()
+    expect(within(drawer).getByText('rahul@example.com')).toBeTruthy()
+    expect(within(drawer).getByText('Supervises')).toBeTruthy()
+    expect(within(drawer).getByText('Edappally')).toBeTruthy()
+    expect(within(drawer).getByText('Kakkanad')).toBeTruthy()
+  })
+
+  it('opens the details from the keyboard via the name button', async () => {
+    const user = userEvent.setup()
+    render(<UsersTable users={users} />)
+    within(bodyRows()[2]!).getByRole('button', { name: 'Sneha Varghese' }).focus()
+    await user.keyboard('{Enter}')
+
+    const drawer = await screen.findByRole('dialog')
+    expect(within(drawer).getByText('Not allocated to a salon yet.')).toBeTruthy()
+    expect(within(drawer).getByText('Disabled')).toBeTruthy()
   })
 
   it('says so when there are no users', () => {

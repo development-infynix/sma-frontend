@@ -714,7 +714,9 @@ input {
 }
 
 .data-table tbody {
-  /* The whole card is 70% of the window (never under 320px); header and footer take ~92px. */
+  /* The whole card is always 70% of the window (never under 320px), however few
+     rows there are; header and footer take ~92px. */
+  min-height: max(228px, calc(70dvh - 92px));
   max-height: max(228px, calc(70dvh - 92px));
   overflow-y: auto;
   scrollbar-gutter: stable;
@@ -806,6 +808,127 @@ input {
   overflow-wrap: anywhere;
 }
 
+/* Clickable rows: the whole row opens details; the name is the keyboard target. */
+.data-table__row--link {
+  cursor: pointer;
+}
+
+.row-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.data-table__row--link:hover .row-link {
+  color: var(--accent-text);
+}
+
+.row-link:focus-visible {
+  outline-offset: 3px;
+}
+
+/* User details drawer (ui-sdk Drawer, right side) */
+
+.user-drawer {
+  display: flex;
+  flex-direction: column;
+  width: min(420px, 100vw);
+  height: 100%;
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.user-drawer__head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  height: 56px;
+  padding: 0 var(--space-3) 0 var(--space-6);
+  border-bottom: 1px solid var(--line);
+}
+
+.user-drawer__title {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: var(--leading-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-drawer__body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
+  padding: var(--space-6);
+  overflow-y: auto;
+}
+
+.user-drawer__facts {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.user-drawer__facts dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.user-drawer__facts dd {
+  margin: 0;
+}
+
+.user-drawer__facts dd > .pill {
+  vertical-align: middle;
+}
+
+.user-drawer__section {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.user-drawer__section h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.user-drawer__section p {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.user-drawer__salons {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.user-drawer__salons li {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
 /* Users table column widths (needed by the fixed per-row layout). */
 .users-table th:nth-child(1), .users-table td:nth-child(1) { width: 20%; }
 .users-table th:nth-child(2), .users-table td:nth-child(2) { width: 16%; }
@@ -814,6 +937,14 @@ input {
 .users-table th:nth-child(5), .users-table td:nth-child(5) { width: 14%; }
 .users-table th:nth-child(6), .users-table td:nth-child(6) { width: 12%; }
 .users-table tfoot td { width: auto; }
+
+/* Salons table column widths. */
+.salons-table th:nth-child(1), .salons-table td:nth-child(1) { width: 24%; }
+.salons-table th:nth-child(2), .salons-table td:nth-child(2) { width: 11%; }
+.salons-table th:nth-child(3), .salons-table td:nth-child(3) { width: 21%; }
+.salons-table th:nth-child(4), .salons-table td:nth-child(4) { width: 22%; }
+.salons-table th:nth-child(5), .salons-table td:nth-child(5) { width: 22%; }
+.salons-table tfoot td { width: auto; }
 
 .muted {
   color: var(--muted);
@@ -825,6 +956,21 @@ input {
 .settings-tabs {
   display: grid;
   gap: var(--space-4);
+}
+
+/* Tab row: tabs on the left, the section's primary action on the right, same level. */
+.settings-tabs__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+}
+
+.settings-tabs__action {
+  min-height: 38px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-sm);
 }
 
 .settings-tabs [data-slot='tabs-list'] {
@@ -966,11 +1112,13 @@ input {
   .data-table tbody {
     display: grid;
     gap: var(--space-3);
+    min-height: 0;
     max-height: none;
     overflow: visible;
   }
 
-  .users-table td:nth-child(n) {
+  .users-table td:nth-child(n),
+  .salons-table td:nth-child(n) {
     width: auto;
   }
 
@@ -1003,7 +1151,7 @@ input {
   .data-table tbody td,
   .data-table tbody tr:last-child td {
     display: grid;
-    grid-template-columns: 88px minmax(0, 1fr);
+    grid-template-columns: 112px minmax(0, 1fr);
     gap: var(--space-3);
     height: auto;
     padding: 0;
@@ -1029,6 +1177,11 @@ input {
 
   .data-table tbody tr td:first-child::before {
     content: none;
+  }
+
+  .data-table tbody .row-link {
+    font-family: var(--font-display);
+    font-size: var(--text-base);
   }
 
   .data-table td > .pill {
@@ -1066,7 +1219,8 @@ input {
   }
 
   /* Room under the last card so the docked footer never covers it. */
-  .users-table {
+  .users-table,
+  .salons-table {
     margin-bottom: calc(52px + env(safe-area-inset-bottom));
   }
 }
@@ -1121,6 +1275,156 @@ input {
   font-family: var(--font-display);
   font-size: var(--text-lg);
   font-weight: 700;
+}
+
+/* Create user form (inside .user-drawer): fields scroll, actions stay at the bottom */
+
+.user-form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.user-form__body {
+  display: grid;
+  flex: 1 1 auto;
+  align-content: start;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-6);
+  overflow-y: auto;
+}
+
+.user-form__error {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--bad);
+  border-radius: var(--radius-md);
+  background: var(--bad-soft);
+  color: var(--bad);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.user-form__roles {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.user-form__role {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 160ms cubic-bezier(0.2, 0, 0, 1), background-color 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.user-form__role[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.user-form__role[data-disabled] [data-slot='radio'] {
+  cursor: not-allowed;
+}
+
+.user-form__role:has([data-slot='radio'][data-checked]) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.user-form__role span {
+  display: grid;
+  gap: 1px;
+}
+
+.user-form__role strong {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.user-form__role small {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+[data-slot='radio'] {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  place-items: center;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+[data-slot='radio'][data-checked] {
+  border-color: var(--accent);
+}
+
+[data-slot='radio-indicator'] {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+[data-slot='radio-indicator'][data-unchecked] {
+  display: none;
+}
+
+.user-form__rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px var(--space-3);
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.user-form__rules li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.user-form__rules svg {
+  flex: 0 0 auto;
+  opacity: 0.35;
+}
+
+.user-form__rules li[data-met] {
+  color: var(--ok);
+}
+
+.user-form__rules li[data-met] svg {
+  opacity: 1;
+}
+
+.user-form__actions {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-6) calc(var(--space-3) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.user-form__actions .btn {
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-sm);
 }
 
 /* UI SDK parts */
@@ -1312,6 +1616,22 @@ input {
   /* Settings tabs stay pinned under the 56px top bar while the content scrolls.
      The bar spans the content gutter and is painted with the canvas so cards
      scrolling underneath never show through. */
+  /* Phone/tablet: the action is an icon-only key (its name stays for screen readers). */
+  .settings-tabs__action {
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+  }
+
+  .settings-tabs__action-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .settings-tabs__bar {
     position: sticky;
     top: 56px;

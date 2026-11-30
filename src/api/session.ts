@@ -13,30 +13,44 @@ export type LoginCredentials = {
   password: string
 }
 
+/** A salon in the signed-in user's scope, as returned by GET /bootstrap. */
+export type SalonSummary = {
+  id: string
+  name: string
+  code: string
+  location: string
+  managerName: string | null
+  clusterName: string | null
+}
+
 export type BootstrapData = {
   user: Actor
-  salons: Array<Record<string, unknown>>
+  salons: SalonSummary[]
   settings: Record<string, string | number>
   checklists: Record<string, unknown>
   unreadCount: number
 }
 
 type ApiEnvelope<T> = { data: T }
-type ApiErrorBody = { error?: { code?: string; message?: string } }
+type ApiErrorBody = { error?: { code?: string; message?: string; details?: unknown } }
 
 export class ApiError extends Error {
   readonly status: number
   readonly code?: string
+  /** The server's error details, e.g. `{ field: 'username' }` on a 409. */
+  readonly details?: unknown
 
   constructor(
     message: string,
     status: number,
     code?: string,
+    details?: unknown,
   ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.details = details
   }
 }
 
@@ -120,6 +134,7 @@ export async function requestData<T>(
           : 'The request could not be completed.'),
       response.status,
       error?.code,
+      error?.details,
     )
   }
 
