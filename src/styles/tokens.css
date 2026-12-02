@@ -50,6 +50,9 @@
   /* Theme switch: raised chrome disc, same soft depth as the bevel */
   /* Theme switch: claymorphic disc — puffy face, inner light top-left, inner clay shade, soft outer drop */
   --toggle-face: var(--color-warm-white);
+  /* Secondary colour: the theme switch's face and ink, in both themes. */
+  --secondary: var(--toggle-face);
+  --secondary-ink: var(--ink);
   --toggle-gloss: rgb(255 255 255 / 0.95);
   --toggle-shadow-light: rgb(255 255 255 / 1);
   --toggle-shade: rgb(133 121 106 / 0.42);

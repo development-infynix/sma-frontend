@@ -3,6 +3,7 @@ import { Button } from '@ui-sdk/react/button'
 import { FaUserPlus } from 'react-icons/fa'
 import type { UserRow } from '@/api/users'
 import { CreateUserDrawer } from './create-user-drawer'
+import { LogButton } from './log-button'
 import { UsersTable } from './users-table'
 
 type StaffPageProps = {
@@ -21,16 +22,19 @@ export function StaffPage({ staff, salonName, onStaffCreated, onStaffUpdated }: 
     <section className="settings-tabs" aria-label="Staff">
       <div className="settings-tabs__bar">
         <p className="muted">{salonName}</p>
-        <Button
-          className="btn settings-tabs__action"
-          data-variant="primary"
-          aria-label="Create staff"
-          title="Create staff"
-          onClick={() => setCreating(true)}
-        >
-          <FaUserPlus aria-hidden="true" size={16} />
-          <span className="settings-tabs__action-label">Create staff</span>
-        </Button>
+        <div className="settings-tabs__actions">
+          <Button
+            className="btn settings-tabs__action"
+            data-variant="primary"
+            aria-label="Create staff"
+            title="Create staff"
+            onClick={() => setCreating(true)}
+          >
+            <FaUserPlus aria-hidden="true" size={16} />
+            <span className="settings-tabs__action-label">Create staff</span>
+          </Button>
+          <LogButton />
+        </div>
       </div>
       <UsersTable viewer="manager" users={staff} onUserUpdated={onStaffUpdated} />
       <CreateUserDrawer

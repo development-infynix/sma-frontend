@@ -6,6 +6,7 @@ import type { SalonSummary } from '@/api/session'
 import type { UserRow } from '@/api/users'
 import { CreateSalonDrawer } from './create-salon-drawer'
 import { CreateUserDrawer } from './create-user-drawer'
+import { LogButton } from './log-button'
 import { SalonsTable } from './salons-table'
 import { UsersTable } from './users-table'
 import type { Viewer } from './viewer'
@@ -61,31 +62,34 @@ export function SettingsPage({
           <TabsTab value="users">Users</TabsTab>
           <TabsTab value="salons">Salons</TabsTab>
         </TabsList>
-        {section === 'users' && (
-          <Button
-            className="btn settings-tabs__action"
-            data-variant="primary"
-            aria-label="Create user"
-            title="Create user"
-            onClick={() => setCreatingUser(true)}
-          >
-            <FaUserPlus aria-hidden="true" size={16} />
-            <span className="settings-tabs__action-label">Create user</span>
-          </Button>
-        )}
-        {isAdmin && section === 'salons' && (
-          <Button
-            className="btn settings-tabs__action"
-            data-variant="primary"
-            aria-label="Create salon"
-            title="Create salon"
-            onClick={() => setCreatingSalon(true)}
-          >
-            {/* The client's store-with-plus glyph, kept as its own SVG in public/. */}
-            <img className="settings-tabs__action-icon" src="/store-create.svg" alt="" aria-hidden="true" />
-            <span className="settings-tabs__action-label">Create salon</span>
-          </Button>
-        )}
+        <div className="settings-tabs__actions">
+          {section === 'users' && (
+            <Button
+              className="btn settings-tabs__action"
+              data-variant="primary"
+              aria-label="Create user"
+              title="Create user"
+              onClick={() => setCreatingUser(true)}
+            >
+              <FaUserPlus aria-hidden="true" size={16} />
+              <span className="settings-tabs__action-label">Create user</span>
+            </Button>
+          )}
+          {isAdmin && section === 'salons' && (
+            <Button
+              className="btn settings-tabs__action"
+              data-variant="primary"
+              aria-label="Create salon"
+              title="Create salon"
+              onClick={() => setCreatingSalon(true)}
+            >
+              {/* The client's store-with-plus glyph, kept as its own SVG in public/. */}
+              <img className="settings-tabs__action-icon" src="/store-create.svg" alt="" aria-hidden="true" />
+              <span className="settings-tabs__action-label">Create salon</span>
+            </Button>
+          )}
+          <LogButton />
+        </div>
       </div>
       <TabsPanel value="users">
         <UsersTable viewer={viewer} users={users} salons={salons} onUserUpdated={onUserUpdated} />

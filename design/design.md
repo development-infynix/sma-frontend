@@ -196,6 +196,7 @@ Visual rules only. Behaviour, keyboard handling, focus management and ARIA come 
 | `primary` (default) | `--accent` Signal Coral | `--btn-label` | 3.19:1 — accepted deviation, below |
 | `danger` | `--danger-face` `#b8352a` in both themes (dark `--bad` is too light for white) | `--btn-label` | 5.77:1 |
 | `neutral` | `--neutral-face` Graphite (dark: 80% Graphite + white) | `--btn-label` | ≥ 6:1 |
+| `secondary` | `--secondary`: the theme switch face and depth (`--toggle-*`, `--clay-raised`). Used by the icon-only Logs button | `--secondary-ink` | not measured |
 
 - Hover: +4% brightness. Pressed: face moves down 1px, bottom shade becomes an inner shadow. Disabled: 45% opacity, depth removed.
 - `data-size="sm"`: 36px high, 0 12px padding, 13/600, pill radius — for compact chip actions.
