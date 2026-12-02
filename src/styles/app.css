@@ -1372,6 +1372,17 @@ input {
   overflow-y: auto;
 }
 
+.user-form__warning {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-md);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
 .user-form__error {
   margin: 0;
   padding: var(--space-3);
@@ -1521,6 +1532,10 @@ input {
 .user-form--compact [data-slot='select-trigger'] {
   min-height: 36px;
   font-size: var(--text-sm);
+}
+
+.user-form--compact .user-form__warning {
+  font-size: var(--text-xs);
 }
 
 .user-form--compact .user-form__error {
@@ -1896,4 +1911,16 @@ input {
   padding: 0 var(--space-3);
   gap: 6px;
   font-size: var(--text-xs);
+}
+
+/* Confirmation line at the top of a details drawer after a save (e.g. password set). */
+.drawer-notice {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--ok);
+  border-radius: var(--radius-md);
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }

@@ -2,13 +2,10 @@ import { useState } from 'react'
 import type { SalonSummary } from '@/api/session'
 import type { UserRow } from '@/api/users'
 import { SalonDetailsDrawer } from './salon-details-drawer'
+import { SalonPerson } from './salon-person'
 
 function plural(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`
-}
-
-function Person({ name }: { name: string | null }) {
-  return name ? <>{name}</> : <span className="pill pill--warn">Not allocated</span>
 }
 
 /**
@@ -19,12 +16,15 @@ function Person({ name }: { name: string | null }) {
 export function SalonsTable({
   salons,
   users = [],
+  readOnly = false,
   onSalonUpdated,
   onSalonArchived,
 }: {
   salons: SalonSummary[]
   /** Everyone in scope, used for the edit form's manager dropdowns. */
   users?: UserRow[]
+  /** View only: the details drawer has no Edit or Delete. */
+  readOnly?: boolean
   /** Called after an edit is saved, so the list reloads. */
   onSalonUpdated?: (salon: SalonSummary) => void
   onSalonArchived?: (salon: SalonSummary) => void
@@ -68,8 +68,8 @@ export function SalonsTable({
                   </td>
                   <td data-label="Code" className="data-table__num">{salon.code}</td>
                   <td data-label="Location">{salon.location}</td>
-                  <td data-label="Manager"><Person name={salon.managerName} /></td>
-                  <td data-label="Cluster manager"><Person name={salon.clusterName} /></td>
+                  <td data-label="Manager"><SalonPerson id={salon.managerId} name={salon.managerName} users={users} /></td>
+                  <td data-label="Cluster manager"><SalonPerson id={salon.clusterId} name={salon.clusterName} users={users} /></td>
                 </tr>
               ))}
             </tbody>
@@ -94,6 +94,7 @@ export function SalonsTable({
       <SalonDetailsDrawer
         salon={selected}
         users={users}
+        readOnly={readOnly}
         onClose={() => setSelected(null)}
         onSalonUpdated={(salon) => {
           setSelected(salon)

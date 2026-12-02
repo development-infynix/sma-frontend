@@ -8,7 +8,7 @@ export type UserRow = {
   email: string | null
   phone: string | null
   active: boolean
-  /** Salons they manage (manager) or supervise (cluster). */
+  /** Salons they manage (manager), supervise (cluster) or work at (staff). */
   salons: Array<{ id: string; name: string }>
 }
 
@@ -18,6 +18,8 @@ export type CreateUserInput = {
   username: string
   email?: string
   phone?: string
+  /** Staff only. */
+  salonId?: string
   password: string
 }
 
@@ -28,6 +30,8 @@ export type UpdateUserInput = {
   username?: string
   email?: string
   phone?: string
+  /** Staff only; null leaves them without a salon. */
+  salonId?: string | null
 }
 
 /** POST /users (admin). 409 CONFLICT with details.field when the username or email is taken. */
@@ -46,9 +50,20 @@ export function listUsers(): Promise<UserRow[]> {
 }
 
 /**
- * PATCH /users/:id/active (admin). Disabling blocks sign-in, ends their sessions and
- * frees their salons; the admin account cannot be disabled (400).
+ * PATCH /users/:id/active (admin). Disabling blocks sign-in and ends their sessions;
+ * everything assigned to them stays; the admin account cannot be disabled (400).
  */
 export function setUserActive(id: string, active: boolean): Promise<UserRow> {
   return requestData<UserRow>(`/users/${id}/active`, { method: 'PATCH', body: JSON.stringify({ active }) })
+}
+
+/**
+ * PATCH /users/:id/password (admin). Policy-checked on the server; signs the user out
+ * everywhere (the admin keeps their current session when it is their own password).
+ */
+export function setUserPassword(id: string, password: string): Promise<{ id: string }> {
+  return requestData<{ id: string }>(`/users/${id}/password`, {
+    method: 'PATCH',
+    body: JSON.stringify({ password }),
+  })
 }

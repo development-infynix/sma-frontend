@@ -1,14 +1,15 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { UserRow } from '@/api/users'
 import { UsersTable } from './users-table'
 
-const api = vi.hoisted(() => ({ updateUser: vi.fn(), setUserActive: vi.fn() }))
+const api = vi.hoisted(() => ({ updateUser: vi.fn(), setUserActive: vi.fn(), setUserPassword: vi.fn() }))
 vi.mock('@/api/users', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/users')>()),
   updateUser: api.updateUser,
   setUserActive: api.setUserActive,
+  setUserPassword: api.setUserPassword,
 }))
 
 afterEach(() => vi.clearAllMocks())
@@ -43,7 +44,7 @@ describe('UsersTable', () => {
     expect(within(admin!).getByText('admin@example.com')).toBeTruthy()
     expect(within(admin!).getByText('—')).toBeTruthy()
     expect(within(sneha!).getByText('—')).toBeTruthy()
-    expect(within(sneha!).getByText('Disabled')).toBeTruthy()
+    expect(within(sneha!).getByText('Deactivated')).toBeTruthy()
   })
 
   it('summarises the list in a footer: total, active, disabled', () => {
@@ -51,7 +52,7 @@ describe('UsersTable', () => {
     const foot = within(screen.getAllByRole('rowgroup')[2]!)
     expect(foot.getByText('3 users')).toBeTruthy()
     expect(foot.getByText('2 active')).toBeTruthy()
-    expect(foot.getByText('1 disabled')).toBeTruthy()
+    expect(foot.getByText('1 deactivated')).toBeTruthy()
     expect(foot.queryByText(/not allocated/)).toBeNull()
   })
 
@@ -140,7 +141,69 @@ describe('UsersTable', () => {
 
     const drawer = await screen.findByRole('dialog')
     expect(within(drawer).getByText('Not allocated to a salon yet.')).toBeTruthy()
-    expect(within(drawer).getByText('Disabled')).toBeTruthy()
+    expect(within(drawer).getByText('Deactivated')).toBeTruthy()
+  })
+
+  it('confirms in the drawer when a new password was set', async () => {
+    api.updateUser.mockResolvedValue(users[1]!)
+    api.setUserPassword.mockResolvedValue({ id: 'c1' })
+    const user = userEvent.setup()
+    render(<UsersTable users={users} />)
+    await user.click(within(bodyRows()[1]!).getByText('98470 11001'))
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.type(screen.getByLabelText('New password (optional)'), 'Rahul@2026!')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    const status = await within(screen.getByRole('dialog')).findByRole('status')
+    expect(status.textContent).toContain('signed out everywhere')
+  })
+
+  it('tells the admin their own session was kept when they change their password', async () => {
+    api.updateUser.mockResolvedValue(users[0]!)
+    api.setUserPassword.mockResolvedValue({ id: 'u_admin' })
+    const user = userEvent.setup()
+    render(<UsersTable users={users} />)
+    await user.click(within(bodyRows()[0]!).getByText('admin@example.com'))
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.type(screen.getByLabelText('New password (optional)'), 'Admin@2026!')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    const status = await within(screen.getByRole('dialog')).findByRole('status')
+    expect(status.textContent).toContain('everywhere except here')
+  })
+
+  it('shows and reloads saved details even when the password step fails', async () => {
+    api.updateUser.mockResolvedValue({ ...users[1]!, name: 'Rahul K Menon' })
+    api.setUserPassword.mockRejectedValue(new Error('Network down.'))
+    const onUserUpdated = vi.fn()
+    const user = userEvent.setup()
+    render(<UsersTable users={users} onUserUpdated={onUserUpdated} />)
+    await user.click(within(bodyRows()[1]!).getByText('98470 11001'))
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.type(screen.getByLabelText('New password (optional)'), 'Rahul@2026!')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await screen.findByText(/Details saved, but/)
+
+    expect(onUserUpdated).toHaveBeenCalledOnce()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('heading', { name: 'Rahul K Menon' })).toBeTruthy()
+  })
+
+  it('cannot be closed while a save runs, so it never reopens by itself', async () => {
+    let finish!: (saved: UserRow) => void
+    api.updateUser.mockReturnValue(new Promise<UserRow>((resolve) => { finish = resolve }))
+    const user = userEvent.setup()
+    render(<UsersTable users={users} />)
+    await user.click(within(bodyRows()[1]!).getByText('98470 11001'))
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('heading', { name: 'Edit user' })).toBeTruthy()
+
+    finish(users[1]!)
+    expect(await screen.findByRole('heading', { name: 'Rahul Menon' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Close details' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('Deactivate asks first, then disables the account and shows it', async () => {
@@ -158,7 +221,7 @@ describe('UsersTable', () => {
     expect(api.setUserActive).toHaveBeenCalledWith('c1', false)
     expect(onUserUpdated).toHaveBeenCalled()
     const drawer = within(screen.getByRole('dialog'))
-    expect(drawer.getByText('Disabled')).toBeTruthy()
+    expect(drawer.getByText('Deactivated')).toBeTruthy()
     expect(drawer.getByRole('button', { name: 'Activate' })).toBeTruthy()
   })
 

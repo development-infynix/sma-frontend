@@ -30,6 +30,14 @@ describe('SalonsTable', () => {
     expect(foot.getByText('1 without a manager')).toBeTruthy()
   })
 
+  it('BR-03 marks a deactivated manager, who keeps the salon', () => {
+    const anjali = { id: 'm1', name: 'Anjali Krishnan', role: 'manager' as const, username: 'anjali', email: null, phone: null, active: false, salons: [{ id: 's1', name: 'Edappally' }] }
+    render(<SalonsTable salons={salons} users={[anjali]} />)
+    const row = within(bodyRows()[0]!)
+    expect(row.getByText(/Anjali Krishnan/)).toBeTruthy()
+    expect(row.getAllByText('Deactivated')).toHaveLength(1)
+  })
+
   it('says so when there are no salons', () => {
     render(<SalonsTable salons={[]} />)
     expect(screen.getByText('No salons yet.')).toBeTruthy()

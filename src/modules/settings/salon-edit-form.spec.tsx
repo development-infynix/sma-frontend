@@ -21,7 +21,7 @@ const users: UserRow[] = [
   { id: 'm1', name: 'Anjali Krishnan', role: 'manager', username: 'anjali', email: null, phone: null, active: true, salons: [{ id: 's1', name: 'Edappally' }] },
   // Free to take a salon.
   { id: 'm6', name: 'Sneha Varghese', role: 'manager', username: 'sneha', email: null, phone: null, active: true, salons: [] },
-  // Runs a different salon, so not offered.
+  // Runs a different salon: choosing them moves them.
   { id: 'm2', name: 'Fathima Rasheed', role: 'manager', username: 'fathima', email: null, phone: null, active: true, salons: [{ id: 's2', name: 'Kakkanad' }] },
 ]
 
@@ -69,14 +69,31 @@ describe('SalonEditForm', () => {
     await user.click(screen.getByRole('option', { name: 'Sneha Varghese' }))
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 
-    expect(api.updateSalon).toHaveBeenCalledWith('s1', {
-      name: 'Edappally Main',
-      code: 'EDP',
-      location: 'Kochi',
-      managerId: 'm6',
-      clusterId: 'c1',
-    })
+    expect(api.updateSalon).toHaveBeenCalledWith('s1', { name: 'Edappally Main', managerId: 'm6' })
     expect(onSaved).toHaveBeenCalledWith(updated)
+  })
+
+  it('sends only what changed, so an old form cannot move the manager back', async () => {
+    api.updateSalon.mockResolvedValue({ ...salon, name: 'Edappally Main' })
+    const { user } = setup()
+
+    const name = screen.getByLabelText('Salon name')
+    await user.clear(name)
+    await user.type(name, 'Edappally Main')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(api.updateSalon).toHaveBeenCalledWith('s1', { name: 'Edappally Main' })
+  })
+
+  it('BR-03 keeps a deactivated current manager selected, and offers no other deactivated one', async () => {
+    const user = userEvent.setup()
+    const withInactive = users.map((u) => (u.id === 'm1' || u.id === 'm6' ? { ...u, active: false } : u))
+    render(<SalonEditForm salon={salon} users={withInactive} onCancel={vi.fn()} onSaved={vi.fn()} />)
+
+    const select = screen.getByLabelText('Salon manager (optional)')
+    expect(select.textContent).toContain('Anjali Krishnan (deactivated)')
+    await user.click(select)
+    expect(screen.queryByRole('option', { name: /Sneha Varghese/ })).toBeNull()
   })
 
   it('frees the allocations when both are set back to Unassigned', async () => {
@@ -95,13 +112,26 @@ describe('SalonEditForm', () => {
     )
   })
 
-  it('offers this salon’s own manager and free managers, not one who runs another salon', async () => {
+  it('offers every active manager, naming the other salon they run', async () => {
     const { user } = setup()
     await user.click(screen.getByLabelText('Salon manager (optional)'))
 
     expect(screen.getByRole('option', { name: 'Anjali Krishnan' })).toBeTruthy()
     expect(screen.getByRole('option', { name: 'Sneha Varghese' })).toBeTruthy()
-    expect(screen.queryByRole('option', { name: 'Fathima Rasheed' })).toBeNull()
+    expect(screen.getByRole('option', { name: 'Fathima Rasheed (runs Kakkanad)' })).toBeTruthy()
+  })
+
+  it('BR-02 warns before moving a manager off another salon', async () => {
+    api.updateSalon.mockResolvedValue({ ...salon, managerId: 'm2' })
+    const { user } = setup()
+    expect(screen.queryByText(/without a salon manager/)).toBeNull()
+
+    await user.click(screen.getByLabelText('Salon manager (optional)'))
+    await user.click(screen.getByRole('option', { name: 'Fathima Rasheed (runs Kakkanad)' }))
+    expect(screen.getByText(/leaves Kakkanad without a salon manager/)).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(api.updateSalon).toHaveBeenCalledWith('s1', expect.objectContaining({ managerId: 'm2' }))
   })
 
   it('shows a taken code under the code field', async () => {
@@ -119,7 +149,7 @@ describe('SalonEditForm', () => {
   it('shows a manager conflict under the dropdowns', async () => {
     api.updateSalon.mockRejectedValue(
       new ApiError(
-        'That manager already runs another salon. Pick someone else, or edit that salon.',
+        'That manager was just given another salon. Try again.',
         409,
         'CONFLICT',
         { field: 'managerId' },
@@ -129,7 +159,7 @@ describe('SalonEditForm', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 
-    expect(await screen.findByText(/already runs another salon/)).toBeTruthy()
+    expect(await screen.findByText(/was just given another salon/)).toBeTruthy()
   })
 
   it('shows the server message for a validation failure', async () => {

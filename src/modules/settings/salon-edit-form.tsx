@@ -4,38 +4,39 @@ import { Field, FieldError, FieldLabel } from '@ui-sdk/react/field'
 import { Input } from '@ui-sdk/react/input'
 import type { SalonSummary } from '@/api/session'
 import { ApiError } from '@/api/session'
-import { updateSalon } from '@/api/salons'
+import { updateSalon, type SavedSalon, type UpdateSalonInput } from '@/api/salons'
 import type { UserRow } from '@/api/users'
 import { AssignSelect, UNASSIGNED } from './assign-select'
+import { clusterOptions, managerOptions } from './manager-move'
+import { ManagerMoveWarning } from './manager-move-warning'
 
 type SalonEditFormProps = {
   salon: SalonSummary
   /** Everyone in the admin's scope, used for the manager dropdowns. */
   users: UserRow[]
   onCancel: () => void
-  onSaved: (salon: SalonSummary) => void
+  onSaved: (salon: SavedSalon) => void
+  /** True while a save runs; the drawer stays open until it settles. */
+  onBusyChange?: (busy: boolean) => void
 }
 
 /**
  * The edit half of the salon details drawer. A plain form, not a drawer of its own:
  * the details drawer swaps to it in place and back again.
  */
-export function SalonEditForm({ salon, users, onCancel, onSaved }: SalonEditFormProps) {
+export function SalonEditForm({ salon, users, onCancel, onSaved, onBusyChange }: SalonEditFormProps) {
+  // What the form opened with. Only fields that differ are sent, so a form left open on
+  // old data cannot undo a change made elsewhere (e.g. move a manager back).
+  const [initial] = useState(salon)
   const [managerId, setManagerId] = useState(salon.managerId ?? UNASSIGNED)
   const [clusterId, setClusterId] = useState(salon.clusterId ?? UNASSIGNED)
   const [pending, setPending] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<{ code?: string; managerId?: string }>({})
 
-  // A salon manager runs one salon, so only free managers and this salon's own are offered.
-  const managers = users.filter(
-    (user) =>
-      user.role === 'manager' &&
-      user.active &&
-      (user.salons.length === 0 || user.salons.some((s) => s.id === salon.id)),
-  )
+  const managers = managerOptions(users, salon.id, initial.managerId)
   // A cluster manager supervises many salons, so all of them are offered.
-  const clusters = users.filter((user) => user.role === 'cluster' && user.active)
+  const clusters = clusterOptions(users, initial.clusterId)
 
   function clearError(field: 'code' | 'managerId') {
     setFieldErrors((current) => ({ ...current, [field]: undefined }))
@@ -49,15 +50,23 @@ export function SalonEditForm({ salon, users, onCancel, onSaved }: SalonEditForm
     const text = (name: string) => String(data.get(name) ?? '').trim()
 
     setPending(true)
+    onBusyChange?.(true)
     setFormError(null)
     try {
-      const updated = await updateSalon(salon.id, {
+      const next = {
         name: text('name'),
         code: text('code').toUpperCase(),
         location: text('location'),
         managerId: managerId === UNASSIGNED ? null : managerId,
         clusterId: clusterId === UNASSIGNED ? null : clusterId,
-      })
+      }
+      const changes: UpdateSalonInput = {}
+      if (next.name !== initial.name) changes.name = next.name
+      if (next.code !== initial.code) changes.code = next.code
+      if (next.location !== initial.location) changes.location = next.location
+      if (next.managerId !== initial.managerId) changes.managerId = next.managerId
+      if (next.clusterId !== initial.clusterId) changes.clusterId = next.clusterId
+      const updated = await updateSalon(salon.id, changes)
       onSaved(updated)
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
@@ -73,6 +82,7 @@ export function SalonEditForm({ salon, users, onCancel, onSaved }: SalonEditForm
       }
     } finally {
       setPending(false)
+      onBusyChange?.(false)
     }
   }
 
@@ -129,8 +139,8 @@ export function SalonEditForm({ salon, users, onCancel, onSaved }: SalonEditForm
 
         <AssignSelect
           label="Salon manager (optional)"
-          hint="Only managers who run no other salon are listed; Unassigned frees this one."
-          options={managers.map((user) => ({ value: user.id, label: user.name }))}
+          hint="A manager runs one salon; choosing one who runs another moves them here."
+          options={managers}
           value={managerId}
           onChange={(value) => {
             setManagerId(value)
@@ -138,6 +148,7 @@ export function SalonEditForm({ salon, users, onCancel, onSaved }: SalonEditForm
           }}
           disabled={pending}
         />
+        <ManagerMoveWarning users={users} managerId={managerId} salonId={salon.id} />
         {fieldErrors.managerId && (
           <p className="user-form__error" role="alert">
             {fieldErrors.managerId}
@@ -147,7 +158,7 @@ export function SalonEditForm({ salon, users, onCancel, onSaved }: SalonEditForm
         <AssignSelect
           label="Cluster manager (optional)"
           hint="Supervises this salon; a cluster manager can have several salons."
-          options={clusters.map((user) => ({ value: user.id, label: user.name }))}
+          options={clusters}
           value={clusterId}
           onChange={setClusterId}
           disabled={pending}

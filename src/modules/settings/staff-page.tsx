@@ -1,0 +1,47 @@
+import { useState } from 'react'
+import { Button } from '@ui-sdk/react/button'
+import { FaUserPlus } from 'react-icons/fa'
+import type { UserRow } from '@/api/users'
+import { CreateUserDrawer } from './create-user-drawer'
+import { UsersTable } from './users-table'
+
+type StaffPageProps = {
+  staff: UserRow[]
+  /** The signed-in manager's salon. */
+  salonName: string
+  onStaffCreated?: (user: UserRow) => void
+  onStaffUpdated?: (user: UserRow) => void
+}
+
+/** A salon manager's own staff: create, edit, deactivate, reset password (BR-39). */
+export function StaffPage({ staff, salonName, onStaffCreated, onStaffUpdated }: StaffPageProps) {
+  const [creating, setCreating] = useState(false)
+
+  return (
+    <section className="settings-tabs" aria-label="Staff">
+      <div className="settings-tabs__bar">
+        <p className="muted">{salonName}</p>
+        <Button
+          className="btn settings-tabs__action"
+          data-variant="primary"
+          aria-label="Create staff"
+          title="Create staff"
+          onClick={() => setCreating(true)}
+        >
+          <FaUserPlus aria-hidden="true" size={16} />
+          <span className="settings-tabs__action-label">Create staff</span>
+        </Button>
+      </div>
+      <UsersTable viewer="manager" users={staff} onUserUpdated={onStaffUpdated} />
+      <CreateUserDrawer
+        viewer="manager"
+        open={creating}
+        onOpenChange={setCreating}
+        onCreated={(user) => {
+          setCreating(false)
+          onStaffCreated?.(user)
+        }}
+      />
+    </section>
+  )
+}

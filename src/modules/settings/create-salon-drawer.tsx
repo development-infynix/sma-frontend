@@ -15,6 +15,8 @@ import { ApiError } from '@/api/session'
 import { createSalon } from '@/api/salons'
 import type { UserRow } from '@/api/users'
 import { AssignSelect, UNASSIGNED } from './assign-select'
+import { clusterOptions, managerOptions } from './manager-move'
+import { ManagerMoveWarning } from './manager-move-warning'
 
 type CreateSalonDrawerProps = {
   open: boolean
@@ -25,19 +27,25 @@ type CreateSalonDrawerProps = {
 }
 
 export function CreateSalonDrawer({ open, users, onOpenChange, onCreated }: CreateSalonDrawerProps) {
+  const [busy, setBusy] = useState(false)
   return (
-    <Drawer side="right" open={open} onOpenChange={onOpenChange}>
+    <Drawer side="right" open={open} onOpenChange={(next) => { if (!busy) onOpenChange(next) }}>
       <DrawerBackdrop className="shell-drawer__backdrop" />
       <DrawerContent className="user-drawer">
         <div className="user-drawer__head">
           <DrawerTitle className="user-drawer__title">Create salon</DrawerTitle>
-          <DrawerClose className="shell-icon-button" aria-label="Close" title="Close">
+          <DrawerClose className="shell-icon-button" aria-label="Close" title="Close" disabled={busy}>
             <X aria-hidden="true" size={20} />
           </DrawerClose>
         </div>
         {/* Remounted on every open, so the form always starts empty. */}
         {open && (
-          <CreateSalonForm users={users} onCancel={() => onOpenChange(false)} onCreated={onCreated} />
+          <CreateSalonForm
+            users={users}
+            onCancel={() => onOpenChange(false)}
+            onCreated={onCreated}
+            onBusyChange={setBusy}
+          />
         )}
       </DrawerContent>
     </Drawer>
@@ -48,10 +56,13 @@ function CreateSalonForm({
   users,
   onCancel,
   onCreated,
+  onBusyChange,
 }: {
   users: UserRow[]
   onCancel: () => void
   onCreated: (salon: SalonSummary) => void
+  /** True while a save runs; the drawer stays open until it settles. */
+  onBusyChange?: (busy: boolean) => void
 }) {
   const [managerId, setManagerId] = useState(UNASSIGNED)
   const [clusterId, setClusterId] = useState(UNASSIGNED)
@@ -59,10 +70,9 @@ function CreateSalonForm({
   const [formError, setFormError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<{ code?: string; managerId?: string }>({})
 
-  // A salon manager runs one salon, so anyone already running one is not offered.
-  const managers = users.filter((user) => user.role === 'manager' && user.active && user.salons.length === 0)
+  const managers = managerOptions(users)
   // A cluster manager supervises many salons, so all of them are offered.
-  const clusters = users.filter((user) => user.role === 'cluster' && user.active)
+  const clusters = clusterOptions(users)
 
   function clearError(field: 'code' | 'managerId') {
     setFieldErrors((current) => ({ ...current, [field]: undefined }))
@@ -76,6 +86,7 @@ function CreateSalonForm({
     const text = (name: string) => String(data.get(name) ?? '').trim()
 
     setPending(true)
+    onBusyChange?.(true)
     setFormError(null)
     try {
       const salon = await createSalon({
@@ -100,6 +111,7 @@ function CreateSalonForm({
       }
     } finally {
       setPending(false)
+      onBusyChange?.(false)
     }
   }
 
@@ -143,12 +155,8 @@ function CreateSalonForm({
 
         <AssignSelect
           label="Salon manager (optional)"
-          hint={
-            managers.length === 0
-              ? 'Every salon manager already runs a salon. Create one first, or leave this unassigned.'
-              : 'Only managers who do not already run a salon are listed.'
-          }
-          options={managers.map((user) => ({ value: user.id, label: user.name }))}
+          hint="A manager runs one salon; choosing one who runs another moves them here."
+          options={managers}
           value={managerId}
           onChange={(value) => {
             setManagerId(value)
@@ -156,6 +164,7 @@ function CreateSalonForm({
           }}
           disabled={pending}
         />
+        <ManagerMoveWarning users={users} managerId={managerId} />
         {fieldErrors.managerId && (
           <p className="user-form__error" role="alert">
             {fieldErrors.managerId}
@@ -165,7 +174,7 @@ function CreateSalonForm({
         <AssignSelect
           label="Cluster manager (optional)"
           hint="Supervises this salon; a cluster manager can have several salons."
-          options={clusters.map((user) => ({ value: user.id, label: user.name }))}
+          options={clusters}
           value={clusterId}
           onChange={setClusterId}
           disabled={pending}

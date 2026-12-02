@@ -25,6 +25,7 @@ import { Route as AuthedRecordsRouteImport } from './routes/_authed/records'
 import { Route as AuthedSalesRouteImport } from './routes/_authed/sales'
 import { Route as AuthedSalonsRouteImport } from './routes/_authed/salons'
 import { Route as AuthedSettingsRouteImport } from './routes/_authed/settings'
+import { Route as AuthedStaffRouteImport } from './routes/_authed/staff'
 import { Route as AuthedTasksRouteImport } from './routes/_authed/tasks'
 import { Route as AuthedTodayRouteImport } from './routes/_authed/today'
 
@@ -107,6 +108,11 @@ const AuthedSettingsRoute = AuthedSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedStaffRoute = AuthedStaffRouteImport.update({
+  id: '/staff',
+  path: '/staff',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedTasksRoute = AuthedTasksRouteImport.update({
   id: '/tasks',
   path: '/tasks',
@@ -134,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/sales': typeof AuthedSalesRoute
   '/salons': typeof AuthedSalonsRoute
   '/settings': typeof AuthedSettingsRoute
+  '/staff': typeof AuthedStaffRoute
   '/tasks': typeof AuthedTasksRoute
   '/today': typeof AuthedTodayRoute
 }
@@ -153,6 +160,7 @@ export interface FileRoutesByTo {
   '/sales': typeof AuthedSalesRoute
   '/salons': typeof AuthedSalonsRoute
   '/settings': typeof AuthedSettingsRoute
+  '/staff': typeof AuthedStaffRoute
   '/tasks': typeof AuthedTasksRoute
   '/today': typeof AuthedTodayRoute
 }
@@ -174,6 +182,7 @@ export interface FileRoutesById {
   '/_authed/sales': typeof AuthedSalesRoute
   '/_authed/salons': typeof AuthedSalonsRoute
   '/_authed/settings': typeof AuthedSettingsRoute
+  '/_authed/staff': typeof AuthedStaffRoute
   '/_authed/tasks': typeof AuthedTasksRoute
   '/_authed/today': typeof AuthedTodayRoute
 }
@@ -195,6 +204,7 @@ export interface FileRouteTypes {
     | '/sales'
     | '/salons'
     | '/settings'
+    | '/staff'
     | '/tasks'
     | '/today'
   fileRoutesByTo: FileRoutesByTo
@@ -214,6 +224,7 @@ export interface FileRouteTypes {
     | '/sales'
     | '/salons'
     | '/settings'
+    | '/staff'
     | '/tasks'
     | '/today'
   id:
@@ -234,6 +245,7 @@ export interface FileRouteTypes {
     | '/_authed/sales'
     | '/_authed/salons'
     | '/_authed/settings'
+    | '/_authed/staff'
     | '/_authed/tasks'
     | '/_authed/today'
   fileRoutesById: FileRoutesById
@@ -358,6 +370,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedSettingsRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/staff': {
+      id: '/_authed/staff'
+      path: '/staff'
+      fullPath: '/staff'
+      preLoaderRoute: typeof AuthedStaffRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/tasks': {
       id: '/_authed/tasks'
       path: '/tasks'
@@ -389,6 +408,7 @@ interface AuthedRouteChildren {
   AuthedSalesRoute: typeof AuthedSalesRoute
   AuthedSalonsRoute: typeof AuthedSalonsRoute
   AuthedSettingsRoute: typeof AuthedSettingsRoute
+  AuthedStaffRoute: typeof AuthedStaffRoute
   AuthedTasksRoute: typeof AuthedTasksRoute
   AuthedTodayRoute: typeof AuthedTodayRoute
 }
@@ -407,6 +427,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedSalesRoute: AuthedSalesRoute,
   AuthedSalonsRoute: AuthedSalonsRoute,
   AuthedSettingsRoute: AuthedSettingsRoute,
+  AuthedStaffRoute: AuthedStaffRoute,
   AuthedTasksRoute: AuthedTasksRoute,
   AuthedTodayRoute: AuthedTodayRoute,
 }

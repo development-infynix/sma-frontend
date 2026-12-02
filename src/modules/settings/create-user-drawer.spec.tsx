@@ -45,6 +45,22 @@ describe('CreateUserDrawer', () => {
     expect(onCreated).toHaveBeenCalledWith(created)
   })
 
+  it('asks for a salon only when creating staff, and sends it', async () => {
+    api.createUser.mockResolvedValue({})
+    const user = userEvent.setup()
+    const salon = { id: 's1', name: 'Edappally', code: 'EDP', location: 'Kochi', managerId: null, clusterId: null, managerName: null, clusterName: null }
+    render(<CreateUserDrawer open salons={[salon]} onOpenChange={vi.fn()} onCreated={vi.fn()} />)
+    expect(screen.queryByLabelText('Salon (optional)')).toBeNull()
+
+    await user.click(screen.getByRole('radio', { name: /Staff/ }))
+    await user.click(screen.getByLabelText('Salon (optional)'))
+    await user.click(screen.getByRole('option', { name: 'Edappally' }))
+    await fill(user)
+    await user.click(screen.getByRole('button', { name: 'Create user' }))
+
+    expect(api.createUser).toHaveBeenCalledWith(expect.objectContaining({ role: 'staff', salonId: 's1' }))
+  })
+
   it('ticks off the password rules as you type and blocks a weak password', async () => {
     const { user } = setup()
     await fill(user, 'priya')

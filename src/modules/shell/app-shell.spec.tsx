@@ -14,12 +14,19 @@ const apiMocks = vi.hoisted(() => ({
   bootstrapQuery: vi.fn(),
 }))
 
+const usersApi = vi.hoisted(() => ({ listUsers: vi.fn() }))
+vi.mock('@/api/users', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/users')>()),
+  ...usersApi,
+}))
+
 vi.mock('@/api/session', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/session')>()
   return { ...actual, ...apiMocks }
 })
 
 const expectedNavigation: Record<Role, string[]> = {
+  staff: ['Tasks', 'Notifications'],
   manager: [
     'Today',
     'Sales',
@@ -28,6 +35,7 @@ const expectedNavigation: Record<Role, string[]> = {
     'Deep clean',
     'Contests',
     'History',
+    'Staff',
   ],
   cluster: [
     'Dashboard',
@@ -40,7 +48,7 @@ const expectedNavigation: Record<Role, string[]> = {
     'Records',
     'Contests',
     'Incentives',
-    'Salons',
+    'Salons & Users',
   ],
   admin: [
     'Dashboard',
@@ -90,7 +98,7 @@ afterEach(() => {
 })
 
 describe('authenticated routes', () => {
-  it.each(['manager', 'cluster', 'admin'] as const)(
+  it.each(['staff', 'manager', 'cluster', 'admin'] as const)(
     'shows only the %s navigation',
     async (role) => {
       await openRole(role)
@@ -102,12 +110,52 @@ describe('authenticated routes', () => {
     },
   )
 
-  it('shows the empty allocation state for an unallocated manager', async () => {
-    await openRole('manager', [])
+  it.each(['manager', 'staff'] as const)('shows the empty allocation state for an unallocated %s', async (role) => {
+    await openRole(role, [])
     expect(screen.getByRole('heading', { name: 'No salon allocated' })).toBeTruthy()
     expect(
       screen.getByText('You are not allocated to a salon yet. Ask your admin.'),
     ).toBeTruthy()
+  })
+
+  it('gives a cluster manager their salons and users, without admin controls', async () => {
+    usersApi.listUsers.mockResolvedValue([
+      { id: 'st1', name: 'Nisha Babu', role: 'staff', username: 'nisha', email: null, phone: null, active: true, salons: [] },
+    ])
+    const router = await openRole('cluster')
+    apiMocks.bootstrapQuery.mockResolvedValue({
+      user: actor('cluster'),
+      salons: [{ id: 's1', name: 'Edappally', code: 'EDP', location: 'Kochi', managerId: null, clusterId: 'cluster-1', managerName: null, clusterName: 'Test User' }],
+      settings: {},
+      checklists: {},
+      unreadCount: 0,
+    })
+    await router.navigate({ to: '/salons' })
+    expect(await screen.findByText('Nisha Babu')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Salons & Users' })).toBeTruthy()
+  })
+
+  it.each(['manager', 'staff'] as const)('sends a %s away from /salons', async (role) => {
+    const router = await openRole(role)
+    await router.navigate({ to: '/salons' })
+    expect(router.state.location.pathname).toBe(landingRoute(role))
+    expect(usersApi.listUsers).not.toHaveBeenCalled()
+  })
+
+  it('gives a salon manager their staff', async () => {
+    usersApi.listUsers.mockResolvedValue([
+      { id: 'st1', name: 'Nisha Babu', role: 'staff', username: 'nisha', email: null, phone: null, active: true, salons: [] },
+    ])
+    const router = await openRole('manager')
+    await router.navigate({ to: '/staff' })
+    expect(await screen.findByText('Nisha Babu')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Create staff' })).toBeTruthy()
+  })
+
+  it.each(['admin', 'cluster', 'staff'] as const)('sends %s away from /staff', async (role) => {
+    const router = await openRole(role)
+    await router.navigate({ to: '/staff' })
+    expect(router.state.location.pathname).toBe(landingRoute(role))
   })
 
   it('redirects protected routes without an authenticated actor', async () => {

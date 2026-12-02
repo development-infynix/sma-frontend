@@ -15,60 +15,86 @@ import {
   PasswordInputToggle,
 } from '@ui-sdk/react/password-input'
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio'
-import { Check, Eye, EyeOff, X } from 'lucide-react'
-import { ApiError, type Role } from '@/api/session'
+import { Eye, EyeOff, X } from 'lucide-react'
+import { ApiError, type Role, type SalonSummary } from '@/api/session'
 import { createUser, type UserRow } from '@/api/users'
-
-/** The server's password rule (backend/src/auth/password-policy.ts), checked as you type. */
-const PASSWORD_RULES: Array<{ label: string; test: (value: string) => boolean }> = [
-  { label: 'At least 8 characters', test: (v) => v.length >= 8 },
-  { label: 'A lowercase letter', test: (v) => /[a-z]/.test(v) },
-  { label: 'An uppercase letter', test: (v) => /[A-Z]/.test(v) },
-  { label: 'A number', test: (v) => /[0-9]/.test(v) },
-  { label: 'A special character', test: (v) => /[^A-Za-z0-9\s]/.test(v) },
-]
+import { AssignSelect, UNASSIGNED } from './assign-select'
+import { passwordError } from './password-policy'
+import { PasswordRules } from './password-rules'
+import { mayChooseSalon, type Viewer } from './viewer'
 
 /** Admin is shown but not selectable: there is one head-office admin account (the server enforces it too). */
 const ROLES: Array<{ value: Role; label: string; hint: string; disabled?: boolean }> = [
   { value: 'manager', label: 'Salon manager', hint: 'Runs one salon' },
   { value: 'cluster', label: 'Cluster manager', hint: 'Supervises a group of salons' },
+  { value: 'staff', label: 'Staff', hint: 'Works at one salon' },
   { value: 'admin', label: 'Admin', hint: 'Only one admin account', disabled: true },
 ]
 
 type FieldName = 'username' | 'email'
 
 type CreateUserDrawerProps = {
+  /** Who is looking; a cluster manager gets fewer controls (BR-39). */
+  viewer?: Viewer
   open: boolean
+  /** Where staff can be placed. */
+  salons?: SalonSummary[]
   onOpenChange: (open: boolean) => void
   onCreated: (user: UserRow) => void
 }
 
-export function CreateUserDrawer({ open, onOpenChange, onCreated }: CreateUserDrawerProps) {
+export function CreateUserDrawer({ viewer = 'admin', open, salons = [], onOpenChange, onCreated }: CreateUserDrawerProps) {
+  const [busy, setBusy] = useState(false)
   return (
-    <Drawer side="right" open={open} onOpenChange={onOpenChange}>
+    <Drawer side="right" open={open} onOpenChange={(next) => { if (!busy) onOpenChange(next) }}>
       <DrawerBackdrop className="shell-drawer__backdrop" />
       <DrawerContent className="user-drawer">
         <div className="user-drawer__head">
-          <DrawerTitle className="user-drawer__title">Create user</DrawerTitle>
-          <DrawerClose className="shell-icon-button" aria-label="Close" title="Close">
+          <DrawerTitle className="user-drawer__title">{viewer === 'manager' ? 'Create staff' : 'Create user'}</DrawerTitle>
+          <DrawerClose className="shell-icon-button" aria-label="Close" title="Close" disabled={busy}>
             <X aria-hidden="true" size={20} />
           </DrawerClose>
         </div>
         {/* Remounted on every open, so the form always starts empty. */}
-        {open && <CreateUserForm onCancel={() => onOpenChange(false)} onCreated={onCreated} />}
+        {open && (
+          <CreateUserForm
+            viewer={viewer}
+            salons={salons}
+            onCancel={() => onOpenChange(false)}
+            onCreated={onCreated}
+            onBusyChange={setBusy}
+          />
+        )}
       </DrawerContent>
     </Drawer>
   )
 }
 
-function CreateUserForm({ onCancel, onCreated }: { onCancel: () => void; onCreated: (user: UserRow) => void }) {
-  const [role, setRole] = useState<Role>('manager')
+function CreateUserForm({
+  viewer,
+  salons,
+  onCancel,
+  onCreated,
+  onBusyChange,
+}: {
+  viewer: Viewer
+  salons: SalonSummary[]
+  onCancel: () => void
+  onCreated: (user: UserRow) => void
+  /** True while a save runs; the drawer stays open until it settles. */
+  onBusyChange?: (busy: boolean) => void
+}) {
+  // Managers create staff only: a cluster manager in one of their salons, a salon manager
+  // in their own, which the server fills in (BR-39).
+  const staffOnly = viewer !== 'admin'
+  const [role, setRole] = useState<Role>(staffOnly ? 'staff' : 'manager')
+  const [salonId, setSalonId] = useState(
+    staffOnly && salons.length === 1 ? salons[0]!.id : UNASSIGNED,
+  )
   const [password, setPassword] = useState('')
   const [pending, setPending] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldName, string>>>({})
-
-  const passwordOk = PASSWORD_RULES.every((rule) => rule.test(password))
 
   function clearFieldError(field: FieldName) {
     setFieldErrors((current) => ({ ...current, [field]: undefined }))
@@ -77,8 +103,13 @@ function CreateUserForm({ onCancel, onCreated }: { onCancel: () => void; onCreat
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending) return
-    if (!passwordOk) {
-      setFormError('The password does not meet every rule yet.')
+    if (staffOnly && mayChooseSalon(viewer) && salonId === UNASSIGNED) {
+      setFormError('Choose a salon.')
+      return
+    }
+    const problem = passwordError(password)
+    if (problem) {
+      setFormError(problem)
       return
     }
 
@@ -86,6 +117,7 @@ function CreateUserForm({ onCancel, onCreated }: { onCancel: () => void; onCreat
     const text = (name: string) => String(data.get(name) ?? '').trim()
 
     setPending(true)
+    onBusyChange?.(true)
     setFormError(null)
     try {
       const user = await createUser({
@@ -94,6 +126,7 @@ function CreateUserForm({ onCancel, onCreated }: { onCancel: () => void; onCreat
         username: text('username').toLowerCase(),
         email: text('email') || undefined,
         phone: text('phone') || undefined,
+        ...(role === 'staff' && salonId !== UNASSIGNED && { salonId }),
         password,
       })
       onCreated(user)
@@ -109,6 +142,7 @@ function CreateUserForm({ onCancel, onCreated }: { onCancel: () => void; onCreat
       }
     } finally {
       setPending(false)
+      onBusyChange?.(false)
     }
   }
 
@@ -127,31 +161,54 @@ function CreateUserForm({ onCancel, onCreated }: { onCancel: () => void; onCreat
           <FieldError match="valueMissing">Enter a name.</FieldError>
         </Field>
 
-        <Field name="role">
-          <FieldLabel>Role</FieldLabel>
-          <RadioGroup
-            className="user-form__roles"
-            value={role}
-            onValueChange={(value) => setRole(value as Role)}
+        {staffOnly ? (
+          <p className="muted">
+            {viewer === 'manager'
+              ? 'They are added to your salon and can sign in straight away.'
+              : 'The new account is a staff account.'}
+          </p>
+        ) : (
+          <Field name="role">
+            <FieldLabel>Role</FieldLabel>
+            <RadioGroup
+              className="user-form__roles"
+              value={role}
+              onValueChange={(value) => setRole(value as Role)}
+              disabled={pending}
+            >
+              {ROLES.map((option) => (
+                <label
+                  key={option.value}
+                  className="user-form__role"
+                  data-disabled={option.disabled || undefined}
+                >
+                  <Radio value={option.value} disabled={option.disabled}>
+                    <RadioIndicator />
+                  </Radio>
+                  <span>
+                    <strong>{option.label}</strong>
+                    <small>{option.hint}</small>
+                  </span>
+                </label>
+              ))}
+            </RadioGroup>
+          </Field>
+        )}
+
+        {role === 'staff' && mayChooseSalon(viewer) && (
+          <AssignSelect
+            label={staffOnly ? 'Salon' : 'Salon (optional)'}
+            required={staffOnly}
+            hint="Where they work. Their salon manager approves what they submit."
+            options={salons.map((salon) => ({ value: salon.id, label: salon.name }))}
+            value={salonId}
+            onChange={(value) => {
+              setSalonId(value)
+              setFormError(null)
+            }}
             disabled={pending}
-          >
-            {ROLES.map((option) => (
-              <label
-                key={option.value}
-                className="user-form__role"
-                data-disabled={option.disabled || undefined}
-              >
-                <Radio value={option.value} disabled={option.disabled}>
-                  <RadioIndicator />
-                </Radio>
-                <span>
-                  <strong>{option.label}</strong>
-                  <small>{option.hint}</small>
-                </span>
-              </label>
-            ))}
-          </RadioGroup>
-        </Field>
+          />
+        )}
 
         <Field name="username" invalid={fieldErrors.username ? true : undefined}>
           <FieldLabel>Username</FieldLabel>
@@ -207,18 +264,7 @@ function CreateUserForm({ onCancel, onCreated }: { onCancel: () => void; onCreat
             </PasswordInputToggle>
           </PasswordInput>
           <FieldError match="valueMissing">Enter a password.</FieldError>
-          <ul className="user-form__rules" aria-label="Password rules">
-            {PASSWORD_RULES.map((rule) => {
-              const met = rule.test(password)
-              return (
-                <li key={rule.label} data-met={met || undefined}>
-                  <Check aria-hidden="true" size={14} />
-                  <span>{rule.label}</span>
-                  <span className="visually-hidden">{met ? ' (met)' : ' (not yet)'}</span>
-                </li>
-              )
-            })}
-          </ul>
+          <PasswordRules password={password} />
         </Field>
       </div>
 
@@ -233,7 +279,7 @@ function CreateUserForm({ onCancel, onCreated }: { onCancel: () => void; onCreat
           disabled={pending}
           pendingAnnouncement="Creating user"
         >
-          {pending ? 'Creating…' : 'Create user'}
+          {pending ? 'Creating…' : viewer === 'manager' ? 'Create staff' : 'Create user'}
         </Button>
       </div>
     </form>

@@ -16,6 +16,7 @@ import { GiBroom } from 'react-icons/gi'
 import {
   MdCampaign,
   MdEmojiEvents,
+  MdGroups,
   MdHistory,
   MdNotifications,
   MdRedeem,
@@ -41,12 +42,17 @@ type ScreenPath =
   | '/records'
   | '/incentives'
   | '/salons'
+  | '/staff'
   | '/checklists'
   | '/settings'
 
 type NavItem = { label: string; to: ScreenPath }
 
 const navigation = {
+  staff: [
+    { label: 'Tasks', to: '/tasks' },
+    { label: 'Notifications', to: '/notifications' },
+  ],
   manager: [
     { label: 'Today', to: '/today' },
     { label: 'Sales', to: '/sales' },
@@ -55,6 +61,7 @@ const navigation = {
     { label: 'Deep clean', to: '/deepclean' },
     { label: 'Contests', to: '/contests' },
     { label: 'History', to: '/history' },
+    { label: 'Staff', to: '/staff' },
   ],
   cluster: [
     { label: 'Dashboard', to: '/dashboard' },
@@ -67,7 +74,7 @@ const navigation = {
     { label: 'Records', to: '/records' },
     { label: 'Contests', to: '/contests' },
     { label: 'Incentives', to: '/incentives' },
-    { label: 'Salons', to: '/salons' },
+    { label: 'Salons & Users', to: '/salons' },
   ],
   admin: [
     { label: 'Dashboard', to: '/dashboard' },
@@ -113,6 +120,7 @@ const icons: Record<ScreenPath, NavIconSpec> = {
   '/records': { icon: FaFolderOpen, scale: 0.99 },
   '/incentives': { icon: MdRedeem, scale: 0.99 },
   '/salons': { icon: BiSolidStore, scale: 0.99 },
+  '/staff': { icon: MdGroups, scale: 1 },
   '/checklists': { icon: FaListUl, scale: 0.9 },
   '/settings': { icon: MdSettings, scale: 1.02 },
 }
@@ -128,6 +136,7 @@ const roleLabel: Record<Role, string> = {
   admin: 'Admin',
   cluster: 'Cluster',
   manager: 'Manager',
+  staff: 'Staff',
 }
 
 const ICON_SIZE = 18
@@ -219,8 +228,8 @@ export function AppShell({ actor, unreadCount }: AppShellProps) {
   const items: NavItem[] = navigation[actor.role]
   const current = items.find((item) => item.to === pathname)
   const pageTitle = current?.label ?? 'Salon Manager'
-  const unallocatedManager =
-    actor.role === 'manager' && actor.salonIds.length === 0
+  const unallocated =
+    (actor.role === 'manager' || actor.role === 'staff') && actor.salonIds.length === 0
 
   const account = (
     <div className="shell-account">
@@ -321,7 +330,7 @@ export function AppShell({ actor, unreadCount }: AppShellProps) {
         )}
 
         <main className="shell-content">
-          {unallocatedManager ? (
+          {unallocated ? (
             <section className="app-shell__empty" aria-labelledby="empty-title">
               <h2 id="empty-title">No salon allocated</h2>
               <p>You are not allocated to a salon yet. Ask your admin.</p>

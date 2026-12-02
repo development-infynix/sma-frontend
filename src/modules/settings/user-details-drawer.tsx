@@ -8,26 +8,40 @@ import {
 } from '@ui-sdk/react/drawer'
 import { Button } from '@ui-sdk/react/button'
 import { X } from 'lucide-react'
-import type { Role } from '@/api/session'
+import type { Role, SalonSummary } from '@/api/session'
 import { setUserActive, type UserRow } from '@/api/users'
 import { Alert } from '@/defaultcomponents/alert'
 import { UserEditForm } from './user-edit-form'
+import { mayManageUser, type Viewer } from './viewer'
 
 const roleLabel: Record<Role, string> = {
   admin: 'Admin',
   cluster: 'Cluster manager',
   manager: 'Salon manager',
+  staff: 'Staff',
 }
 
 const scopeLabel: Record<Role, string> = {
   admin: 'Every salon',
   cluster: 'Salons in their cluster',
   manager: 'Their own salon',
+  staff: 'Their own work',
+}
+
+const allocationLabel: Record<Role, string> = {
+  admin: '',
+  cluster: 'Supervises',
+  manager: 'Manages',
+  staff: 'Works at',
 }
 
 type UserDetailsDrawerProps = {
+  /** Who is looking; a cluster manager gets fewer controls (BR-39). */
+  viewer?: Viewer
   /** The user to show; null closes the drawer. */
   user: UserRow | null
+  /** For the edit form's salon dropdown (staff). */
+  salons?: SalonSummary[]
   onClose: () => void
   /** Called after an edit is saved, so the list can reload. */
   onUserUpdated?: (user: UserRow) => void
@@ -37,7 +51,7 @@ function Status({ active }: { active: boolean }) {
   return active ? (
     <span className="pill pill--ok">Active</span>
   ) : (
-    <span className="pill pill--none">Disabled</span>
+    <span className="pill pill--none">Deactivated</span>
   )
 }
 
@@ -45,7 +59,7 @@ function Status({ active }: { active: boolean }) {
  * One drawer per user, with two modes: read-only details, and an in-place edit form
  * (the Edit button in the footer swaps the body; saving returns to the details).
  */
-export function UserDetailsDrawer({ user, onClose, onUserUpdated }: UserDetailsDrawerProps) {
+export function UserDetailsDrawer({ viewer = 'admin', user, salons = [], onClose, onUserUpdated }: UserDetailsDrawerProps) {
   // Keep showing the last user while the drawer animates closed
   // (adjusting state while rendering, per React's "storing previous props" pattern).
   // Follows the prop only when the prop itself changes, so a just-saved user set by
@@ -58,23 +72,31 @@ export function UserDetailsDrawer({ user, onClose, onUserUpdated }: UserDetailsD
   }
 
   const [editing, setEditing] = useState(false)
+  // A save is running: the drawer stays open until it settles.
+  const [busy, setBusy] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  // Who the question is about, as they were when it was asked, so its wording does not
+  // flip to the opposite action while it closes.
+  const [asked, setAsked] = useState<UserRow | null>(null)
+  // Shown in the view after a save that also set a new password.
+  const [notice, setNotice] = useState<string | null>(null)
   // Opening a different person always starts in the read-only view.
   const [editingId, setEditingId] = useState<string | null>(null)
   if (user && user.id !== editingId) {
     setEditingId(user.id)
     setEditing(false)
+    setNotice(null)
   }
-
-  const [confirming, setConfirming] = useState(false)
 
   function close() {
     setEditing(false)
+    setNotice(null)
     onClose()
   }
 
   return (
     <>
-      <Drawer side="right" open={user !== null} onOpenChange={(open) => { if (!open) close() }}>
+      <Drawer side="right" open={user !== null} onOpenChange={(open) => { if (!open && !busy) close() }}>
         <DrawerBackdrop className="shell-drawer__backdrop" />
         <DrawerContent className="user-drawer">
           {shown && (
@@ -83,16 +105,30 @@ export function UserDetailsDrawer({ user, onClose, onUserUpdated }: UserDetailsD
                 <DrawerTitle className="user-drawer__title">
                   {editing ? 'Edit user' : shown.name}
                 </DrawerTitle>
-                <DrawerClose className="shell-icon-button" aria-label="Close details" title="Close">
+                <DrawerClose className="shell-icon-button" aria-label="Close details" title="Close" disabled={busy}>
                   <X aria-hidden="true" size={20} />
                 </DrawerClose>
               </div>
 
               {editing ? (
                 <UserEditForm
+                  viewer={viewer}
                   user={shown}
+                  salons={salons}
                   onCancel={() => setEditing(false)}
-                  onSaved={(updated) => {
+                  onBusyChange={setBusy}
+                  onDetailsSaved={(updated) => {
+                    setShown(updated)
+                    onUserUpdated?.(updated)
+                  }}
+                  onSaved={(updated, { passwordChanged }) => {
+                    setNotice(
+                      passwordChanged
+                        ? updated.role === 'admin'
+                          ? 'Saved. Your new password is set. You were signed out everywhere except here.'
+                          : 'Saved. The new password is set and they have been signed out everywhere.'
+                        : null,
+                    )
                     setEditing(false)
                     setShown(updated)
                     onUserUpdated?.(updated)
@@ -101,6 +137,11 @@ export function UserDetailsDrawer({ user, onClose, onUserUpdated }: UserDetailsD
               ) : (
                 <>
                   <div className="user-drawer__body">
+                    {notice && (
+                      <p className="drawer-notice" role="status">
+                        {notice}
+                      </p>
+                    )}
                     <section className="drawer-card" aria-labelledby="user-card-account">
                       <h3 id="user-card-account" className="drawer-card__title">Account</h3>
                       <dl className="drawer-card__rows">
@@ -144,7 +185,7 @@ export function UserDetailsDrawer({ user, onClose, onUserUpdated }: UserDetailsD
                         </div>
                         {shown.role !== 'admin' && (
                           <div className="drawer-row">
-                            <dt>{shown.role === 'cluster' ? 'Supervises' : 'Manages'}</dt>
+                            <dt>{allocationLabel[shown.role]}</dt>
                             <dd>
                               {shown.salons.length === 0 ? (
                                 <span className="muted">Not allocated to a salon yet.</span>
@@ -163,26 +204,31 @@ export function UserDetailsDrawer({ user, onClose, onUserUpdated }: UserDetailsD
                   </div>
 
                   {/* Footer actions. The one admin account cannot be deactivated. */}
-                  <div className="user-drawer__foot">
-                    <Button
-                      className="btn drawer-action"
-                      data-variant="primary"
-                      type="button"
-                      onClick={() => setEditing(true)}
-                    >
-                      Edit
-                    </Button>
-                    {shown.role !== 'admin' && (
+                  {mayManageUser(viewer, shown.role) && (
+                    <div className="user-drawer__foot">
                       <Button
                         className="btn drawer-action"
-                        data-variant={shown.active ? 'danger' : 'neutral'}
+                        data-variant="primary"
                         type="button"
-                        onClick={() => setConfirming(true)}
+                        onClick={() => setEditing(true)}
                       >
-                        {shown.active ? 'Deactivate' : 'Activate'}
+                        Edit
                       </Button>
-                    )}
-                  </div>
+                      {shown.role !== 'admin' && (
+                        <Button
+                          className="btn drawer-action"
+                          data-variant={shown.active ? 'danger' : 'neutral'}
+                          type="button"
+                          onClick={() => {
+                            setAsked(shown)
+                            setConfirming(true)
+                          }}
+                        >
+                          {shown.active ? 'Deactivate' : 'Activate'}
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 </>
               )}
             </>
@@ -191,21 +237,22 @@ export function UserDetailsDrawer({ user, onClose, onUserUpdated }: UserDetailsD
       </Drawer>
 
       {/* Outside the drawer so it stacks above it. */}
-      {shown && (
+      {asked && (
         <Alert
           open={confirming}
           onOpenChange={setConfirming}
-          title={shown.active ? `Deactivate ${shown.name}?` : `Activate ${shown.name}?`}
+          title={asked.active ? `Deactivate ${asked.name}?` : `Activate ${asked.name}?`}
           description={
-            shown.active
-              ? 'They are signed out now and cannot sign in until you activate them again. Any salon they run or supervise is left without them.'
-              : 'They can sign in again. Their salons are not given back automatically; allocate them from the Salons tab.'
+            asked.active
+              ? 'They are signed out now and cannot sign in until you activate them again. Everything assigned to them stays.' +
+                (asked.role === 'staff' ? '' : ' If they are not coming back, give their salons to someone else from the Salons tab.')
+              : 'They can sign in again, with everything currently assigned to them.'
           }
-          confirmLabel={shown.active ? 'Deactivate' : 'Activate'}
-          pendingLabel={shown.active ? 'Deactivating…' : 'Activating…'}
-          tone={shown.active ? 'danger' : 'primary'}
+          confirmLabel={asked.active ? 'Deactivate' : 'Activate'}
+          pendingLabel={asked.active ? 'Deactivating…' : 'Activating…'}
+          tone={asked.active ? 'danger' : 'primary'}
           onConfirm={async () => {
-            const updated = await setUserActive(shown.id, !shown.active)
+            const updated = await setUserActive(asked.id, !asked.active)
             setShown(updated)
             onUserUpdated?.(updated)
           }}

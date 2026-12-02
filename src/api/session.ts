@@ -1,4 +1,4 @@
-export type Role = 'admin' | 'cluster' | 'manager'
+export type Role = 'admin' | 'cluster' | 'manager' | 'staff'
 
 export type Actor = {
   id: string
@@ -178,6 +178,7 @@ export function logout(): Promise<{ ok: true }> {
   })
 }
 
-export function landingRoute(role: Role): '/dashboard' | '/today' {
+export function landingRoute(role: Role): '/dashboard' | '/today' | '/tasks' {
+  if (role === 'staff') return '/tasks'
   return role === 'manager' ? '/today' : '/dashboard'
 }

@@ -8,8 +8,11 @@ import { CreateSalonDrawer } from './create-salon-drawer'
 import { CreateUserDrawer } from './create-user-drawer'
 import { SalonsTable } from './salons-table'
 import { UsersTable } from './users-table'
+import type { Viewer } from './viewer'
 
 type SettingsPageProps = {
+  /** Who is looking; a cluster manager gets fewer controls (BR-39). */
+  viewer?: Viewer
   users: UserRow[]
   salons: SalonSummary[]
   /** Called after a user is created, so the page can reload the list. */
@@ -27,6 +30,7 @@ type SettingsPageProps = {
 type Section = 'users' | 'salons'
 
 export function SettingsPage({
+  viewer = 'admin',
   users,
   salons,
   onUserCreated,
@@ -38,12 +42,22 @@ export function SettingsPage({
   const [section, setSection] = useState<Section>('users')
   const [creatingUser, setCreatingUser] = useState(false)
   const [creatingSalon, setCreatingSalon] = useState(false)
+  const isAdmin = viewer === 'admin'
+
+  if (!isAdmin && salons.length === 0) {
+    return (
+      <section className="app-shell__empty" aria-labelledby="no-salons-title">
+        <h2 id="no-salons-title">No salons assigned</h2>
+        <p>You are not assigned to any salon yet. Ask your admin.</p>
+      </section>
+    )
+  }
 
   return (
     <Tabs className="settings-tabs" value={section} onValueChange={(value) => setSection(value as Section)}>
       {/* Tabs on the left, the section's action on the right; pinned under the top bar on phone/tablet. */}
       <div className="settings-tabs__bar">
-        <TabsList aria-label="Settings sections">
+        <TabsList aria-label={isAdmin ? 'Settings sections' : 'Salons and users sections'}>
           <TabsTab value="users">Users</TabsTab>
           <TabsTab value="salons">Salons</TabsTab>
         </TabsList>
@@ -59,7 +73,7 @@ export function SettingsPage({
             <span className="settings-tabs__action-label">Create user</span>
           </Button>
         )}
-        {section === 'salons' && (
+        {isAdmin && section === 'salons' && (
           <Button
             className="btn settings-tabs__action"
             data-variant="primary"
@@ -74,10 +88,11 @@ export function SettingsPage({
         )}
       </div>
       <TabsPanel value="users">
-        <UsersTable users={users} onUserUpdated={onUserUpdated} />
+        <UsersTable viewer={viewer} users={users} salons={salons} onUserUpdated={onUserUpdated} />
       </TabsPanel>
       <TabsPanel value="salons">
         <SalonsTable
+          readOnly={!isAdmin}
           salons={salons}
           users={users}
           onSalonUpdated={onSalonUpdated}
@@ -86,22 +101,26 @@ export function SettingsPage({
       </TabsPanel>
 
       <CreateUserDrawer
+        viewer={viewer}
         open={creatingUser}
+        salons={salons}
         onOpenChange={setCreatingUser}
         onCreated={(user) => {
           setCreatingUser(false)
           onUserCreated?.(user)
         }}
       />
-      <CreateSalonDrawer
-        open={creatingSalon}
-        users={users}
-        onOpenChange={setCreatingSalon}
-        onCreated={(salon) => {
-          setCreatingSalon(false)
-          onSalonCreated?.(salon)
-        }}
-      />
+      {isAdmin && (
+        <CreateSalonDrawer
+          open={creatingSalon}
+          users={users}
+          onOpenChange={setCreatingSalon}
+          onCreated={(salon) => {
+            setCreatingSalon(false)
+            onSalonCreated?.(salon)
+          }}
+        />
+      )}
     </Tabs>
   )
 }

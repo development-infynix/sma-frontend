@@ -13,16 +13,15 @@ import type { UserRow } from '@/api/users'
 import { archiveSalon } from '@/api/salons'
 import { Alert } from '@/defaultcomponents/alert'
 import { SalonEditForm } from './salon-edit-form'
-
-function Person({ name }: { name: string | null }) {
-  return name ? <>{name}</> : <span className="pill pill--warn">Not allocated</span>
-}
+import { SalonPerson } from './salon-person'
 
 type SalonDetailsDrawerProps = {
   /** The salon to show; null closes the drawer. */
   salon: SalonSummary | null
   /** Everyone in the admin's scope, for the edit form's manager dropdowns. */
   users?: UserRow[]
+  /** View only: no Edit or Delete. */
+  readOnly?: boolean
   onClose: () => void
   /** Called after an edit is saved, so the list can reload. */
   onSalonUpdated?: (salon: SalonSummary) => void
@@ -37,6 +36,7 @@ type SalonDetailsDrawerProps = {
 export function SalonDetailsDrawer({
   salon,
   users = [],
+  readOnly = false,
   onClose,
   onSalonUpdated,
   onSalonArchived,
@@ -53,23 +53,29 @@ export function SalonDetailsDrawer({
   }
 
   const [editing, setEditing] = useState(false)
+  // A save is running: the drawer stays open until it settles.
+  const [busy, setBusy] = useState(false)
+  // Shown in the view after a save that moved the manager off another salon (BR-02).
+  const [notice, setNotice] = useState<string | null>(null)
   // Opening a different salon always starts in the read-only view.
   const [editingId, setEditingId] = useState<string | null>(null)
   if (salon && salon.id !== editingId) {
     setEditingId(salon.id)
     setEditing(false)
+    setNotice(null)
   }
 
   const [confirming, setConfirming] = useState(false)
 
   function close() {
     setEditing(false)
+    setNotice(null)
     onClose()
   }
 
   return (
     <>
-      <Drawer side="right" open={salon !== null} onOpenChange={(open) => { if (!open) close() }}>
+      <Drawer side="right" open={salon !== null} onOpenChange={(open) => { if (!open && !busy) close() }}>
         <DrawerBackdrop className="shell-drawer__backdrop" />
         <DrawerContent className="user-drawer">
           {shown && (
@@ -78,7 +84,7 @@ export function SalonDetailsDrawer({
                 <DrawerTitle className="user-drawer__title">
                   {editing ? 'Edit salon' : shown.name}
                 </DrawerTitle>
-                <DrawerClose className="shell-icon-button" aria-label="Close details" title="Close">
+                <DrawerClose className="shell-icon-button" aria-label="Close details" title="Close" disabled={busy}>
                   <X aria-hidden="true" size={20} />
                 </DrawerClose>
               </div>
@@ -88,7 +94,13 @@ export function SalonDetailsDrawer({
                   salon={shown}
                   users={users}
                   onCancel={() => setEditing(false)}
-                  onSaved={(updated) => {
+                  onBusyChange={setBusy}
+                  onSaved={({ displaced, ...updated }) => {
+                    setNotice(
+                      displaced
+                        ? `Saved. ${updated.managerName} was moved from ${displaced.salonName}, which now has no salon manager.`
+                        : null,
+                    )
                     setEditing(false)
                     setShown(updated)
                     onSalonUpdated?.(updated)
@@ -97,6 +109,11 @@ export function SalonDetailsDrawer({
               ) : (
                 <>
                   <div className="user-drawer__body">
+                    {notice && (
+                      <p className="drawer-notice" role="status">
+                        {notice}
+                      </p>
+                    )}
                     <section className="drawer-card" aria-labelledby="salon-card-basics">
                       <h3 id="salon-card-basics" className="drawer-card__title">Salon</h3>
                       <dl className="drawer-card__rows">
@@ -117,13 +134,13 @@ export function SalonDetailsDrawer({
                         <div className="drawer-row">
                           <dt>Salon manager</dt>
                           <dd>
-                            <Person name={shown.managerName} />
+                            <SalonPerson id={shown.managerId} name={shown.managerName} users={users} />
                           </dd>
                         </div>
                         <div className="drawer-row">
                           <dt>Cluster manager</dt>
                           <dd>
-                            <Person name={shown.clusterName} />
+                            <SalonPerson id={shown.clusterId} name={shown.clusterName} users={users} />
                           </dd>
                         </div>
                       </dl>
@@ -145,24 +162,26 @@ export function SalonDetailsDrawer({
                   </div>
 
                   {/* Footer actions. Delete archives the salon (records are kept). */}
-                  <div className="user-drawer__foot">
-                    <Button
-                      className="btn drawer-action"
-                      data-variant="primary"
-                      type="button"
-                      onClick={() => setEditing(true)}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      className="btn drawer-action"
-                      data-variant="danger"
-                      type="button"
-                      onClick={() => setConfirming(true)}
-                    >
-                      Delete
-                    </Button>
-                  </div>
+                  {!readOnly && (
+                    <div className="user-drawer__foot">
+                      <Button
+                        className="btn drawer-action"
+                        data-variant="primary"
+                        type="button"
+                        onClick={() => setEditing(true)}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        className="btn drawer-action"
+                        data-variant="danger"
+                        type="button"
+                        onClick={() => setConfirming(true)}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  )}
                 </>
               )}
             </>

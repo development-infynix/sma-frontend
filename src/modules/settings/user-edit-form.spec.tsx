@@ -5,10 +5,11 @@ import { ApiError } from '@/api/session'
 import type { UserRow } from '@/api/users'
 import { UserEditForm } from './user-edit-form'
 
-const api = vi.hoisted(() => ({ updateUser: vi.fn() }))
+const api = vi.hoisted(() => ({ updateUser: vi.fn(), setUserPassword: vi.fn() }))
 vi.mock('@/api/users', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/users')>()),
   updateUser: api.updateUser,
+  setUserPassword: api.setUserPassword,
 }))
 
 afterEach(() => vi.clearAllMocks())
@@ -77,12 +78,11 @@ describe('UserEditForm', () => {
 
     expect(api.updateUser).toHaveBeenCalledWith('m6', {
       name: 'Sneha V.',
-      role: 'manager',
       username: 'sneha.v',
-      email: 'sneha@example.com',
       phone: '',
     })
-    expect(onSaved).toHaveBeenCalledWith(updated)
+    expect(onSaved).toHaveBeenCalledWith(updated, { passwordChanged: false })
+    expect(api.setUserPassword).not.toHaveBeenCalled()
   })
 
   it('sends the chosen role', async () => {
@@ -93,6 +93,36 @@ describe('UserEditForm', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 
     expect(api.updateUser).toHaveBeenCalledWith('m6', expect.objectContaining({ role: 'cluster' }))
+  })
+
+  describe('staff', () => {
+    const salonList = [
+      { id: 's1', name: 'Edappally', code: 'EDP', location: 'Kochi', managerId: null, clusterId: null, managerName: null, clusterName: null },
+      { id: 's2', name: 'Kakkanad', code: 'KKD', location: 'Kochi', managerId: null, clusterId: null, managerName: null, clusterName: null },
+    ]
+    const nisha: UserRow = { ...manager, id: 'st1', name: 'Nisha Babu', role: 'staff', salons: [{ id: 's1', name: 'Edappally' }] }
+
+    it('moves them to another salon, sending only that', async () => {
+      api.updateUser.mockResolvedValue(nisha)
+      const user = userEvent.setup()
+      render(<UserEditForm user={nisha} salons={salonList} onCancel={vi.fn()} onSaved={vi.fn()} />)
+      expect(screen.getByLabelText('Salon (optional)').textContent).toContain('Edappally')
+
+      await user.click(screen.getByLabelText('Salon (optional)'))
+      await user.click(screen.getByRole('option', { name: 'Kakkanad' }))
+      await user.click(screen.getByRole('button', { name: 'Save changes' }))
+      expect(api.updateUser).toHaveBeenCalledWith('st1', { salonId: 's2' })
+    })
+
+    it('sends no salon when staff become a manager', async () => {
+      api.updateUser.mockResolvedValue(nisha)
+      const user = userEvent.setup()
+      render(<UserEditForm user={nisha} salons={salonList} onCancel={vi.fn()} onSaved={vi.fn()} />)
+      await user.click(screen.getByRole('radio', { name: /Salon manager/ }))
+      expect(screen.queryByLabelText('Salon (optional)')).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Save changes' }))
+      expect(api.updateUser).toHaveBeenCalledWith('st1', { role: 'manager' })
+    })
   })
 
   it('shows a taken email under the email field', async () => {
@@ -141,5 +171,57 @@ describe('UserEditForm', () => {
 
     expect(onCancel).toHaveBeenCalled()
     expect(api.updateUser).not.toHaveBeenCalled()
+  })
+
+  describe('new password', () => {
+    it('sets a new password after saving the details, and reports it', async () => {
+      api.updateUser.mockResolvedValue(manager)
+      api.setUserPassword.mockResolvedValue({ id: 'm6' })
+      const { user, onSaved } = setup(manager)
+
+      await user.type(screen.getByLabelText('New password (optional)'), 'Sneha@2026!')
+      await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+      expect(api.updateUser).toHaveBeenCalled()
+      expect(api.setUserPassword).toHaveBeenCalledWith('m6', 'Sneha@2026!')
+      expect(onSaved).toHaveBeenCalledWith(manager, { passwordChanged: true })
+    })
+
+    it('shows the rule checklist while typing and blocks a weak password before any request', async () => {
+      const { user, onSaved } = setup(manager)
+      expect(screen.queryByRole('list', { name: 'Password rules' })).toBeNull()
+
+      await user.type(screen.getByLabelText('New password (optional)'), 'sneha')
+      expect(screen.getByRole('list', { name: 'Password rules' })).toBeTruthy()
+      await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+      expect(screen.getByRole('alert').textContent).toContain('does not meet every rule')
+      expect(api.updateUser).not.toHaveBeenCalled()
+      expect(api.setUserPassword).not.toHaveBeenCalled()
+      expect(onSaved).not.toHaveBeenCalled()
+    })
+
+    it('refuses a password longer than bcrypt can use', async () => {
+      const { user } = setup(manager)
+      await user.click(screen.getByLabelText('New password (optional)'))
+      await user.paste('Aa1@' + 'x'.repeat(69))
+      await user.click(screen.getByRole('button', { name: 'Save changes' }))
+      expect(screen.getByRole('alert').textContent).toContain('72 characters or fewer')
+      expect(api.updateUser).not.toHaveBeenCalled()
+    })
+
+    it('says the details saved but the password did not, and stays open', async () => {
+      api.updateUser.mockResolvedValue(manager)
+      api.setUserPassword.mockRejectedValue(new ApiError('Network down.', 0, 'NETWORK'))
+      const { user, onSaved } = setup(manager)
+
+      await user.type(screen.getByLabelText('New password (optional)'), 'Sneha@2026!')
+      await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Details saved, but the password was not changed. Network down.',
+      )
+      expect(onSaved).not.toHaveBeenCalled()
+    })
   })
 })

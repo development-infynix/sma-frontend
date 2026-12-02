@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import type { Role } from '@/api/session'
+import type { Role, SalonSummary } from '@/api/session'
 import type { UserRow } from '@/api/users'
 import { UserDetailsDrawer } from './user-details-drawer'
+import type { Viewer } from './viewer'
 
 const roleLabel: Record<Role, string> = {
   admin: 'Admin',
   cluster: 'Cluster manager',
   manager: 'Salon manager',
+  staff: 'Staff',
 }
 
 function plural(count: number, one: string, many: string) {
@@ -19,17 +21,23 @@ function plural(count: number, one: string, many: string) {
  * row (or card) opens the user's details; the name is a button for keyboard users.
  */
 export function UsersTable({
+  viewer = 'admin',
   users,
+  salons = [],
   onUserUpdated,
 }: {
+  /** Who is looking; a cluster manager gets fewer controls (BR-39). */
+  viewer?: Viewer
   users: UserRow[]
+  /** For the edit form's salon dropdown (staff). */
+  salons?: SalonSummary[]
   /** Called after an edit is saved, so the list reloads. */
   onUserUpdated?: (user: UserRow) => void
 }) {
   const [selected, setSelected] = useState<UserRow | null>(null)
 
   if (users.length === 0) {
-    return <p className="table-card table-card__empty">No users yet.</p>
+    return <p className="table-card table-card__empty">{viewer === 'manager' ? 'No staff yet.' : 'No users yet.'}</p>
   }
 
   const active = users.filter((u) => u.active).length
@@ -73,7 +81,7 @@ export function UsersTable({
                     {user.active ? (
                       <span className="pill pill--ok">Active</span>
                     ) : (
-                      <span className="pill pill--none">Disabled</span>
+                      <span className="pill pill--none">Deactivated</span>
                     )}
                   </td>
                 </tr>
@@ -83,10 +91,10 @@ export function UsersTable({
               <tr>
                 <td colSpan={6}>
                   <div className="data-table__foot">
-                    <span className="data-table__total">{plural(users.length, 'user', 'users')}</span>
+                    <span className="data-table__total">{viewer === 'manager' ? `${users.length} staff` : plural(users.length, 'user', 'users')}</span>
                     <span className="data-table__stats">
                       <span>{active} active</span>
-                      {users.length - active > 0 && <span>{users.length - active} disabled</span>}
+                      {users.length - active > 0 && <span>{users.length - active} deactivated</span>}
                     </span>
                   </div>
                 </td>
@@ -97,7 +105,9 @@ export function UsersTable({
       </div>
       {/* One drawer: it swaps itself into edit mode, then back. */}
       <UserDetailsDrawer
+        viewer={viewer}
         user={selected}
+        salons={salons}
         onClose={() => setSelected(null)}
         onUserUpdated={(user) => {
           setSelected(user)

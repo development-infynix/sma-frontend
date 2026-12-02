@@ -1,10 +1,13 @@
 import { requestData, type SalonSummary } from './session'
 
+/** A saved salon, plus the salon its new manager was moved off, if any (BR-02). */
+export type SavedSalon = SalonSummary & { displaced?: { salonId: string; salonName: string } }
+
 export type CreateSalonInput = {
   name: string
   code: string
   location: string
-  /** Optional: id of a salon manager who runs no salon yet. */
+  /** Optional: id of a salon manager; one who runs another salon is moved here. */
   managerId?: string
   /** Optional: id of a cluster manager. */
   clusterId?: string
@@ -25,19 +28,20 @@ export type UpdateSalonInput = {
 /**
  * POST /salons (admin). The manager and cluster manager are optional; when given,
  * the salon starts allocated and the table shows their names.
- * 409 CONFLICT with details.field = 'code' (code taken) or 'managerId'
- * (that manager already runs a salon).
+ * A manager who runs another salon is moved, and that salon comes back as `displaced`.
+ * 409 CONFLICT with details.field = 'code' (code taken).
  */
-export function createSalon(input: CreateSalonInput): Promise<SalonSummary> {
-  return requestData<SalonSummary>('/salons', { method: 'POST', body: JSON.stringify(input) })
+export function createSalon(input: CreateSalonInput): Promise<SavedSalon> {
+  return requestData<SavedSalon>('/salons', { method: 'POST', body: JSON.stringify(input) })
 }
 
 /**
- * PATCH /salons/:id (admin). 409 CONFLICT with details.field = 'code' or 'managerId';
+ * PATCH /salons/:id (admin). A manager who runs another salon is moved, and that salon
+ * comes back as `displaced`. 409 CONFLICT with details.field = 'code';
  * 400 VALIDATION when an allocation is unknown, the wrong role or disabled.
  */
-export function updateSalon(id: string, input: UpdateSalonInput): Promise<SalonSummary> {
-  return requestData<SalonSummary>(`/salons/${id}`, { method: 'PATCH', body: JSON.stringify(input) })
+export function updateSalon(id: string, input: UpdateSalonInput): Promise<SavedSalon> {
+  return requestData<SavedSalon>(`/salons/${id}`, { method: 'PATCH', body: JSON.stringify(input) })
 }
 
 /**

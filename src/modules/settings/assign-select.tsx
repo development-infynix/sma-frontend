@@ -28,6 +28,7 @@ export function AssignSelect({
   value,
   onChange,
   disabled,
+  required = false,
 }: {
   label: string
   hint: string
@@ -35,12 +36,15 @@ export function AssignSelect({
   value: string
   onChange: (value: string) => void
   disabled: boolean
+  /** Leaves out "Unassigned"; shows "Choose one" until something is picked. */
+  required?: boolean
 }) {
+  const empty = { value: UNASSIGNED, label: required ? 'Choose one' : 'Unassigned' }
   return (
     <Field>
       <FieldLabel>{label}</FieldLabel>
       <Select
-        items={[{ value: UNASSIGNED, label: 'Unassigned' }, ...options]}
+        items={[empty, ...options]}
         value={value}
         onValueChange={(next) => onChange(String(next ?? UNASSIGNED))}
         disabled={disabled}
@@ -50,7 +54,7 @@ export function AssignSelect({
           <ChevronDown aria-hidden="true" size={16} />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+          {!required && <SelectItem value={UNASSIGNED}>{empty.label}</SelectItem>}
           {options.map((option) => (
             <SelectItem key={option.value} value={option.value}>
               {option.label}

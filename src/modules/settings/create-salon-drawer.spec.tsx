@@ -19,7 +19,7 @@ const users: UserRow[] = [
   { id: 'c2', name: 'Divya Nair', role: 'cluster', username: 'divya', email: null, phone: null, active: false, salons: [] },
   // Free to take a salon.
   { id: 'm6', name: 'Sneha Varghese', role: 'manager', username: 'sneha', email: null, phone: null, active: true, salons: [] },
-  // Already runs one, so not offered.
+  // Already runs one: choosing them moves them.
   { id: 'm1', name: 'Anjali Krishnan', role: 'manager', username: 'anjali', email: null, phone: null, active: true, salons: [{ id: 's1', name: 'Edappally' }] },
   { id: 'm9', name: 'Disabled Manager', role: 'manager', username: 'dm', email: null, phone: null, active: false, salons: [] },
 ]
@@ -67,13 +67,14 @@ describe('CreateSalonDrawer', () => {
     expect(onCreated).toHaveBeenCalledWith(created)
   })
 
-  it('offers only active salon managers who run no salon yet', async () => {
+  it('BR-02 offers active managers and warns before moving one off another salon', async () => {
     const { user } = setup()
     await user.click(screen.getByLabelText('Salon manager (optional)'))
 
     expect(screen.getByRole('option', { name: 'Sneha Varghese' })).toBeTruthy()
-    expect(screen.queryByRole('option', { name: 'Anjali Krishnan' })).toBeNull()
     expect(screen.queryByRole('option', { name: 'Disabled Manager' })).toBeNull()
+    await user.click(screen.getByRole('option', { name: 'Anjali Krishnan (runs Edappally)' }))
+    expect(screen.getByText(/leaves Edappally without a salon manager/)).toBeTruthy()
   })
 
   it('assigns the chosen manager and cluster manager', async () => {
@@ -135,7 +136,7 @@ describe('CreateSalonDrawer', () => {
   it('shows a manager who already runs a salon under the dropdowns', async () => {
     api.createSalon.mockRejectedValue(
       new ApiError(
-        'That manager already runs another salon. Pick someone else, or edit that salon.',
+        'That manager was just given another salon. Try again.',
         409,
         'CONFLICT',
         { field: 'managerId' },
@@ -146,7 +147,7 @@ describe('CreateSalonDrawer', () => {
     await fill(user)
     await user.click(screen.getByRole('button', { name: 'Create salon' }))
 
-    expect(await screen.findByText(/already runs another salon/)).toBeTruthy()
+    expect(await screen.findByText(/was just given another salon/)).toBeTruthy()
     expect(onCreated).not.toHaveBeenCalled()
   })
 
