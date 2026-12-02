@@ -39,7 +39,7 @@ For this product the restraint matters more than the marketing flourish: the sal
 | --- | --- | --- | --- |
 | Bone | `#f7f2e8` | `--color-bone` | Light canvas (`--bg`) — the “white silence”, warmed |
 | Warm White | `#fffdf8` | `--color-warm-white` | Cards, inputs, sheets, popovers (`--surface`); sits just above Bone so surfaces separate without borders doing all the work |
-| Sand | `#ece4d5` | `--color-sand` | Section bands, table headers, hover surfaces (`--surface-2`); the app-shell canvas |
+| Sand | `#ece4d5` | `--color-sand` | Section bands, hover surfaces (`--surface-2`); the app-shell canvas |
 | Clay | `#85796a` | `--color-clay` | Control edges, dividers, muted-2 marks — the warm stand-in for Slate |
 | Warm Smoke | `#6b6355` | `--color-warm-smoke` | Secondary text at 14–16px — the warm stand-in for Smoke |
 
@@ -49,7 +49,9 @@ For this product the restraint matters more than the marketing flourish: the sal
 | --- | --- | --- |
 | `--bg` | Bone `#f7f2e8` | Light canvas; never pure white |
 | `--surface` | Warm White `#fffdf8` | Cards, sheets, inputs, popovers |
-| `--surface-2` | Sand `#ece4d5` | Section bands, table headers, hover surfaces; app-shell canvas |
+| `--surface-2` | Sand `#ece4d5` | Section bands, hover surfaces; app-shell canvas |
+| `--secondary` / `--secondary-ink` | The theme switch's face (`--toggle-face`) / `--ink`, in both themes | Secondary buttons, table header and footer bands. Rule in §9 |
+| `--secondary-band` | The switch's light top edge and bottom shade | Depth of a secondary band |
 | `--ink` | Carbon Ink | Primary text (17.20:1 on Bone, 18.87:1 on Warm White) |
 | `--muted` | Warm Smoke `#6b6355` | Secondary text at 12–15px (5.32:1 on Bone) |
 | `--muted-2` | Clay `#85796a` | Only at ≥18px or non-essential marks (4.18:1 — below AA for small text) |
@@ -280,7 +282,7 @@ Visual rules only. Behaviour, keyboard handling, focus management and ARIA come 
 ### Table
 
 - Cell text 13/500; header 12/600 `--muted`; row height 40; 1px `--line` dividers.
-- Header and footer are fixed bands (`--surface-2`); only the body scrolls. On desktop
+- **Every table's header and footer are fixed bands in the secondary colour** (`--secondary` with `--secondary-band`; client rule, 2026-12-02), never `--surface-2` or a new colour; the header bottom and footer top share the same 1px `--line`; only the body scrolls. On desktop
   the card is always 70% of the window height, so the table never collapses to two rows.
 - No zebra striping; hover uses `--surface-2`.
 - Clickable rows: the whole row is the target, the name is also a real `<button>` so
@@ -428,6 +430,7 @@ For behaviour detail, read the installed docs, not this file: `frontend/node_mod
 - No CDN fonts; Gilroy requires a licence.
 - No colour-only status; pair with text or an icon.
 - Dark mode must work without touching a component.
+- **Secondary colour = the theme switch** (client rule, 2026-12-02). Anything secondary (secondary buttons such as Logs, every table header and footer) uses `--secondary`, which is defined from the theme switch's face so both always match, in light and dark. Never give a secondary element its own colour; to change it, change the switch.
 
 ---
 

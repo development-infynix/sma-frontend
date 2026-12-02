@@ -53,6 +53,9 @@
   /* Secondary colour: the theme switch's face and ink, in both themes. */
   --secondary: var(--toggle-face);
   --secondary-ink: var(--ink);
+  /* Its light and shade along a wide band (table header and footer). */
+  --secondary-band:
+    inset 0 1px 0 var(--toggle-bevel-light), inset 0 -8px 12px -6px var(--toggle-shade);
   --toggle-gloss: rgb(255 255 255 / 0.95);
   --toggle-shadow-light: rgb(255 255 255 / 1);
   --toggle-shade: rgb(133 121 106 / 0.42);
