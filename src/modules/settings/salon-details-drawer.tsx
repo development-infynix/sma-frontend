@@ -13,7 +13,18 @@ import type { UserRow } from '@/api/users'
 import { archiveSalon } from '@/api/salons'
 import { Alert } from '@/defaultcomponents/alert'
 import { SalonEditForm } from './salon-edit-form'
+import { SalonHours } from './salon-hours'
 import { SalonPerson } from './salon-person'
+
+/** How many staff work at the salon; deactivated ones are still theirs (BR-03). */
+function staffSummary(users: UserRow[], salonId: string): string {
+  const staff = users.filter(
+    (user) => user.role === 'staff' && user.salons.some((salon) => salon.id === salonId),
+  )
+  if (staff.length === 0) return 'No staff yet'
+  const off = staff.filter((user) => !user.active).length
+  return off > 0 ? `${staff.length} (${off} deactivated)` : String(staff.length)
+}
 
 type SalonDetailsDrawerProps = {
   /** The salon to show; null closes the drawer. */
@@ -125,6 +136,12 @@ export function SalonDetailsDrawer({
                           <dt>Location</dt>
                           <dd>{shown.location}</dd>
                         </div>
+                        <div className="drawer-row">
+                          <dt>Hours</dt>
+                          <dd>
+                            <SalonHours openTime={shown.openTime} closeTime={shown.closeTime} />
+                          </dd>
+                        </div>
                       </dl>
                     </section>
 
@@ -142,6 +159,10 @@ export function SalonDetailsDrawer({
                           <dd>
                             <SalonPerson id={shown.clusterId} name={shown.clusterName} users={users} />
                           </dd>
+                        </div>
+                        <div className="drawer-row">
+                          <dt>Staff</dt>
+                          <dd>{staffSummary(users, shown.id)}</dd>
                         </div>
                       </dl>
                     </section>

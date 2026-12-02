@@ -48,6 +48,18 @@ describe('SalonDetailsDrawer', () => {
     expect(drawer.queryByText('Not allocated')).toBeNull()
   })
 
+  it('counts staff of the salon in the Allocation container', () => {
+    const person = (id: string, role: 'staff' | 'manager', salonId: string, active = true) => ({
+      id, name: id, role, username: id, email: null, phone: null, active, salons: [{ id: salonId, name: salonId }],
+    })
+    const users = [person('a', 'staff', 's1'), person('b', 'staff', 's1', false), person('c', 'staff', 's2'), person('m1', 'manager', 's1')]
+    const { rerender } = render(<SalonDetailsDrawer salon={allocated} users={users} onClose={vi.fn()} />)
+    expect(within(screen.getByRole('region', { name: 'Allocation' })).getByText('2 (1 deactivated)')).toBeTruthy()
+
+    rerender(<SalonDetailsDrawer salon={empty} users={users} onClose={vi.fn()} />)
+    expect(within(screen.getByRole('region', { name: 'Allocation' })).getByText('No staff yet')).toBeTruthy()
+  })
+
   it('marks a salon nobody is allocated to', () => {
     render(<SalonDetailsDrawer salon={empty} onClose={vi.fn()} />)
     const drawer = within(screen.getByRole('dialog'))

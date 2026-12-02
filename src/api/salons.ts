@@ -11,6 +11,9 @@ export type CreateSalonInput = {
   managerId?: string
   /** Optional: id of a cluster manager. */
   clusterId?: string
+  /** HH:MM; closing must be after opening. */
+  openTime?: string
+  closeTime?: string
 }
 
 /**
@@ -23,6 +26,8 @@ export type UpdateSalonInput = {
   location?: string
   managerId?: string | null
   clusterId?: string | null
+  openTime?: string | null
+  closeTime?: string | null
 }
 
 /**

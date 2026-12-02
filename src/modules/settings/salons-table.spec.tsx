@@ -38,6 +38,13 @@ describe('SalonsTable', () => {
     expect(row.getAllByText('Deactivated')).toHaveLength(1)
   })
 
+  it('shows the hours in words, or that they are not set', () => {
+    render(<SalonsTable salons={[{ ...salons[0]!, openTime: '09:30', closeTime: '20:00' }, { ...salons[1]!, openTime: '12:00' }, { ...salons[1]!, id: 's8' }]} />)
+    expect(bodyRows()[0]!.textContent).toContain('9:30 am – 8:00 pm')
+    expect(bodyRows()[1]!.textContent).toContain('12:00 pm – Not set')
+    expect(within(bodyRows()[2]!).getByText('Not set')).toBeTruthy()
+  })
+
   it('says so when there are no salons', () => {
     render(<SalonsTable salons={[]} />)
     expect(screen.getByText('No salons yet.')).toBeTruthy()

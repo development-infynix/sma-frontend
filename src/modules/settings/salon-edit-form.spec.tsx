@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/session'
@@ -94,6 +94,20 @@ describe('SalonEditForm', () => {
     expect(select.textContent).toContain('Anjali Krishnan (deactivated)')
     await user.click(select)
     expect(screen.queryByRole('option', { name: /Sneha Varghese/ })).toBeNull()
+  })
+
+  it('sends only the opening hour that changed, and null when cleared', async () => {
+    api.updateSalon.mockResolvedValue(salon)
+    const user = userEvent.setup()
+    const open = { ...salon, openTime: '09:30', closeTime: '20:00' }
+    render(<SalonEditForm salon={open} users={users} onCancel={vi.fn()} onSaved={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText('Closing time (optional)'), { target: { value: '21:00' } })
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(api.updateSalon).toHaveBeenLastCalledWith('s1', { closeTime: '21:00' })
+
+    fireEvent.change(screen.getByLabelText('Closing time (optional)'), { target: { value: '' } })
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(api.updateSalon).toHaveBeenLastCalledWith('s1', { closeTime: null })
   })
 
   it('frees the allocations when both are set back to Unassigned', async () => {

@@ -7,6 +7,8 @@ import { ApiError } from '@/api/session'
 import { updateSalon, type SavedSalon, type UpdateSalonInput } from '@/api/salons'
 import type { UserRow } from '@/api/users'
 import { AssignSelect, UNASSIGNED } from './assign-select'
+import { hoursError } from './hours'
+import { HoursFields } from './hours-fields'
 import { clusterOptions, managerOptions } from './manager-move'
 import { ManagerMoveWarning } from './manager-move-warning'
 
@@ -49,6 +51,12 @@ export function SalonEditForm({ salon, users, onCancel, onSaved, onBusyChange }:
     const data = new FormData(event.currentTarget)
     const text = (name: string) => String(data.get(name) ?? '').trim()
 
+    const hoursProblem = hoursError(text('openTime'), text('closeTime'))
+    if (hoursProblem) {
+      setFormError(hoursProblem)
+      return
+    }
+
     setPending(true)
     onBusyChange?.(true)
     setFormError(null)
@@ -59,6 +67,8 @@ export function SalonEditForm({ salon, users, onCancel, onSaved, onBusyChange }:
         location: text('location'),
         managerId: managerId === UNASSIGNED ? null : managerId,
         clusterId: clusterId === UNASSIGNED ? null : clusterId,
+        openTime: text('openTime') || null,
+        closeTime: text('closeTime') || null,
       }
       const changes: UpdateSalonInput = {}
       if (next.name !== initial.name) changes.name = next.name
@@ -66,6 +76,8 @@ export function SalonEditForm({ salon, users, onCancel, onSaved, onBusyChange }:
       if (next.location !== initial.location) changes.location = next.location
       if (next.managerId !== initial.managerId) changes.managerId = next.managerId
       if (next.clusterId !== initial.clusterId) changes.clusterId = next.clusterId
+      if (next.openTime !== (initial.openTime ?? null)) changes.openTime = next.openTime
+      if (next.closeTime !== (initial.closeTime ?? null)) changes.closeTime = next.closeTime
       const updated = await updateSalon(salon.id, changes)
       onSaved(updated)
     } catch (error) {
@@ -136,6 +148,12 @@ export function SalonEditForm({ salon, users, onCancel, onSaved, onBusyChange }:
           />
           <FieldError match="valueMissing">Enter a location.</FieldError>
         </Field>
+
+        <HoursFields
+          openTime={initial.openTime ?? ''}
+          closeTime={initial.closeTime ?? ''}
+          disabled={pending}
+        />
 
         <AssignSelect
           label="Salon manager (optional)"

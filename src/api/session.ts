@@ -23,6 +23,9 @@ export type SalonSummary = {
   clusterId: string | null
   managerName: string | null
   clusterName: string | null
+  /** Opening hours, HH:MM; null or missing until set. */
+  openTime?: string | null
+  closeTime?: string | null
 }
 
 export type BootstrapData = {

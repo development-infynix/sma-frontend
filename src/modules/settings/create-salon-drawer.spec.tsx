@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/session'
@@ -63,6 +63,8 @@ describe('CreateSalonDrawer', () => {
       location: 'Kochi',
       managerId: undefined,
       clusterId: undefined,
+      openTime: undefined,
+      closeTime: undefined,
     })
     expect(onCreated).toHaveBeenCalledWith(created)
   })
@@ -103,6 +105,23 @@ describe('CreateSalonDrawer', () => {
     })
     expect(onCreated).toHaveBeenCalledWith(
       expect.objectContaining({ managerName: 'Sneha Varghese', clusterName: 'Rahul Menon' }),
+    )
+  })
+
+  it('sends the opening hours, and refuses closing before opening', async () => {
+    api.createSalon.mockResolvedValue(created)
+    const { user } = setup()
+    await fill(user)
+    fireEvent.change(screen.getByLabelText('Opening time (optional)'), { target: { value: '10:00' } })
+    fireEvent.change(screen.getByLabelText('Closing time (optional)'), { target: { value: '09:00' } })
+    await user.click(screen.getByRole('button', { name: 'Create salon' }))
+    expect(screen.getByRole('alert').textContent).toContain('after opening time')
+    expect(api.createSalon).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText('Closing time (optional)'), { target: { value: '20:30' } })
+    await user.click(screen.getByRole('button', { name: 'Create salon' }))
+    expect(api.createSalon).toHaveBeenCalledWith(
+      expect.objectContaining({ openTime: '10:00', closeTime: '20:30' }),
     )
   })
 

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { SalonSummary } from '@/api/session'
 import type { UserRow } from '@/api/users'
 import { SalonDetailsDrawer } from './salon-details-drawer'
+import { SalonHours } from './salon-hours'
 import { SalonPerson } from './salon-person'
 
 function plural(count: number, one: string, many: string) {
@@ -47,6 +48,7 @@ export function SalonsTable({
                 <th scope="col">Name</th>
                 <th scope="col">Code</th>
                 <th scope="col">Location</th>
+                <th scope="col">Hours</th>
                 <th scope="col">Manager</th>
                 <th scope="col">Cluster manager</th>
               </tr>
@@ -68,6 +70,7 @@ export function SalonsTable({
                   </td>
                   <td data-label="Code" className="data-table__num">{salon.code}</td>
                   <td data-label="Location">{salon.location}</td>
+                  <td data-label="Hours"><SalonHours openTime={salon.openTime} closeTime={salon.closeTime} /></td>
                   <td data-label="Manager"><SalonPerson id={salon.managerId} name={salon.managerName} users={users} /></td>
                   <td data-label="Cluster manager"><SalonPerson id={salon.clusterId} name={salon.clusterName} users={users} /></td>
                 </tr>
@@ -75,7 +78,7 @@ export function SalonsTable({
             </tbody>
             <tfoot>
               <tr>
-                <td colSpan={5}>
+                <td colSpan={6}>
                   <div className="data-table__foot">
                     <span className="data-table__total">{plural(salons.length, 'salon', 'salons')}</span>
                     {withoutManager > 0 && (

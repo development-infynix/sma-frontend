@@ -15,6 +15,8 @@ import { ApiError } from '@/api/session'
 import { createSalon } from '@/api/salons'
 import type { UserRow } from '@/api/users'
 import { AssignSelect, UNASSIGNED } from './assign-select'
+import { hoursError } from './hours'
+import { HoursFields } from './hours-fields'
 import { clusterOptions, managerOptions } from './manager-move'
 import { ManagerMoveWarning } from './manager-move-warning'
 
@@ -85,6 +87,12 @@ function CreateSalonForm({
     const data = new FormData(event.currentTarget)
     const text = (name: string) => String(data.get(name) ?? '').trim()
 
+    const hoursProblem = hoursError(text('openTime'), text('closeTime'))
+    if (hoursProblem) {
+      setFormError(hoursProblem)
+      return
+    }
+
     setPending(true)
     onBusyChange?.(true)
     setFormError(null)
@@ -95,6 +103,8 @@ function CreateSalonForm({
         location: text('location'),
         managerId: managerId === UNASSIGNED ? undefined : managerId,
         clusterId: clusterId === UNASSIGNED ? undefined : clusterId,
+        openTime: text('openTime') || undefined,
+        closeTime: text('closeTime') || undefined,
       })
       onCreated(salon)
     } catch (error) {
@@ -152,6 +162,10 @@ function CreateSalonForm({
           <Input autoComplete="off" disabled={pending} maxLength={120} required />
           <FieldError match="valueMissing">Enter a location.</FieldError>
         </Field>
+
+        <HoursFields
+          disabled={pending}
+        />
 
         <AssignSelect
           label="Salon manager (optional)"

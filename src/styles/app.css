@@ -1005,11 +1005,12 @@ input {
 .users-table tfoot td { width: auto; }
 
 /* Salons table column widths. */
-.salons-table th:nth-child(1), .salons-table td:nth-child(1) { width: 24%; }
-.salons-table th:nth-child(2), .salons-table td:nth-child(2) { width: 11%; }
-.salons-table th:nth-child(3), .salons-table td:nth-child(3) { width: 21%; }
-.salons-table th:nth-child(4), .salons-table td:nth-child(4) { width: 22%; }
-.salons-table th:nth-child(5), .salons-table td:nth-child(5) { width: 22%; }
+.salons-table th:nth-child(1), .salons-table td:nth-child(1) { width: 22%; }
+.salons-table th:nth-child(2), .salons-table td:nth-child(2) { width: 8%; }
+.salons-table th:nth-child(3), .salons-table td:nth-child(3) { width: 14%; }
+.salons-table th:nth-child(4), .salons-table td:nth-child(4) { width: 20%; }
+.salons-table th:nth-child(5), .salons-table td:nth-child(5) { width: 18%; }
+.salons-table th:nth-child(6), .salons-table td:nth-child(6) { width: 18%; }
 .salons-table tfoot td { width: auto; }
 
 .muted {
@@ -1370,6 +1371,13 @@ input {
   min-height: 0;
   padding: var(--space-6);
   overflow-y: auto;
+}
+
+.user-form__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--space-3);
 }
 
 .user-form__warning {
