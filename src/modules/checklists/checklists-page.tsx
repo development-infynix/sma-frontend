@@ -16,9 +16,10 @@ import { MdChecklist, MdSettings } from 'react-icons/md'
 import { listDays, submitDay, type Day, type DaySummary } from '@/api/checklists'
 import type { Role, SalonSummary } from '@/api/session'
 import { Alert } from '@/defaultcomponents/alert'
+import { toast } from '@/lib/toast'
 import { DateRangeButton, type DateRange } from '@/defaultcomponents/date-range-button'
 import { Loader } from '@/defaultcomponents/loader'
-import { monthRange, todayInKolkata } from '@/lib/dates'
+import { formatTime, monthRange, todayInKolkata } from '@/lib/dates'
 import { useLoad } from '@/lib/use-load'
 import { NoSalons } from '@/modules/settings/no-salons'
 import { DayStatusPill } from './day-status'
@@ -167,7 +168,6 @@ function SalonDays({ role, salons, initial }: { role: Role; salons: SalonSummary
 function ManagerChecklist({ initial }: { initial: Day }) {
   const [section, setSection] = useState('today')
   const [day, setDay] = useState(initial)
-  const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const view = useMonthView()
   const days = useDays(null, section === 'past' ? view.month : null, view.narrow)
@@ -198,7 +198,7 @@ function ManagerChecklist({ initial }: { initial: Day }) {
                   data-variant="primary"
                   aria-label="Submit checklist"
                   title={done < items.length ? 'Tick every item first' : 'Submit checklist'}
-                  disabled={done < items.length || items.length === 0 || busy}
+                  disabled={done < items.length || items.length === 0}
                   onClick={() => setConfirming(true)}
                 >
                   <MdChecklist aria-hidden="true" size={18} />
@@ -212,7 +212,7 @@ function ManagerChecklist({ initial }: { initial: Day }) {
         </div>
       </div>
       <TabsPanel value="today">
-        <TodayChecklist day={day} onDay={setDay} onBusyChange={setBusy} />
+        <TodayChecklist day={day} onDay={setDay} />
       </TabsPanel>
       <TabsPanel value="past">
         {days.data ? <DaysTable days={days.data} showSalon={false} pager={view.pager} /> : <DaysBody days={days} />}
@@ -225,7 +225,13 @@ function ManagerChecklist({ initial }: { initial: Day }) {
         confirmLabel="Submit"
         pendingLabel="Submitting…"
         tone="primary"
-        onConfirm={async () => setDay(await submitDay(day.salonId, day.date))}
+        onConfirm={async () => {
+          const saved = await submitDay(day.salonId, day.date)
+          setDay(saved)
+          toast.success('Checklist submitted', {
+            description: `Submitted at ${saved.submittedAt ? formatTime(saved.submittedAt) : 'now'}${saved.submittedByName ? ` by ${saved.submittedByName}` : ''}. It can no longer be changed.`,
+          })
+        }}
       />
     </Tabs>
   )

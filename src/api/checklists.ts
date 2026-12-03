@@ -42,6 +42,11 @@ export function tickItem(salonId: string, date: string, itemId: string, checked:
   return requestData<Day>(`/records/${salonId}/${date}/items/${itemId}`, json('PATCH', { checked }))
 }
 
+/** One list's Save: several ticks together. */
+export function tickItems(salonId: string, date: string, items: Array<{ id: string; checked: boolean }>): Promise<Day> {
+  return requestData<Day>(`/records/${salonId}/${date}/items`, json('PATCH', { items }))
+}
+
 export function submitDay(salonId: string, date: string): Promise<Day> {
   return requestData<Day>(`/records/${salonId}/${date}/submit`, json('POST'))
 }

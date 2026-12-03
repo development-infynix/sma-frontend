@@ -1,6 +1,7 @@
 import { Outlet, useRouterState } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { ThemeToggle } from '@/defaultcomponents/theme-toggle'
+import { Toaster } from '@/defaultcomponents/toast'
 import { applyTheme, useTheme } from '@/lib/theme'
 
 export function RootLayout() {
@@ -27,6 +28,7 @@ export function RootLayout() {
     <>
       {!inAppShell && <ThemeToggle />}
       <Outlet />
+      <Toaster />
     </>
   )
 }

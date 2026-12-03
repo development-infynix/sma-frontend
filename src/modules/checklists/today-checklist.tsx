@@ -1,61 +1,45 @@
 import { useState } from 'react'
-import { tickItem, type Day } from '@/api/checklists'
-import { ApiError } from '@/api/session'
-import { formatTime } from '@/lib/dates'
-import { DayLists } from './day-lists'
+import { MdCheckCircle, MdChecklist } from 'react-icons/md'
+import type { Day } from '@/api/checklists'
+import { ListTickDrawer } from './list-tick-drawer'
+
+type DayList = Day['lists'][number]
 
 /**
- * The salon manager's checklist for today. The page holds the day, so its Submit button can
- * sit in the tab row; this saves each tick and reports the saved day back.
+ * The salon manager's checklist for today: a card per list; a card opens its drawer to tick
+ * and save. The page holds the day, so Submit can sit in the tab row.
  */
-export function TodayChecklist({
-  day,
-  onDay,
-  onBusyChange,
-}: {
-  day: Day
-  onDay: (day: Day) => void
-  onBusyChange?: (busy: boolean) => void
-}) {
-  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
-  const [error, setError] = useState<string | null>(null)
+export function TodayChecklist({ day, onDay }: { day: Day; onDay: (day: Day) => void }) {
+  const [openId, setOpenId] = useState<string | null>(null)
   const submitted = day.status === 'submitted'
-
-  function mark(itemId: string, on: boolean) {
-    setBusy((current) => {
-      const next = new Set(current)
-      if (on) next.add(itemId)
-      else next.delete(itemId)
-      onBusyChange?.(next.size > 0)
-      return next
-    })
-  }
-
-  async function tick(itemId: string, checked: boolean) {
-    mark(itemId, true)
-    setError(null)
-    try {
-      onDay(await tickItem(day.salonId, day.date, itemId, checked))
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Could not save that tick. Try again.')
-    } finally {
-      mark(itemId, false)
-    }
-  }
+  const open = day.lists.find((list) => list.id === openId) ?? null
 
   return (
     <div className="today-checklist">
-      {submitted && day.submittedAt && (
-        <p className="drawer-notice" role="status">
-          Submitted at {formatTime(day.submittedAt)}{day.submittedByName ? ` by ${day.submittedByName}` : ''}. It can no longer be changed.
-        </p>
-      )}
-      {error && (
-        <p className="user-form__error" role="alert">
-          {error}
-        </p>
-      )}
-      <DayLists day={day} onTick={submitted ? undefined : (itemId, checked) => void tick(itemId, checked)} busy={busy} />
+      <ul className="role-cards list-cards">
+        {day.lists.map((list: DayList) => {
+          const done = list.items.filter((item) => item.checked).length
+          const complete = done === list.items.length
+          return (
+            <li key={list.id}>
+              <button type="button" className="role-card list-card" data-complete={complete || undefined} onClick={() => setOpenId(list.id)}>
+                <span className="role-card__icon" aria-hidden="true">
+                  {complete ? <MdCheckCircle size={22} /> : <MdChecklist size={22} />}
+                </span>
+                <span className="role-card__name">{list.name}</span>
+                <span className="role-card__meta">{complete ? 'All ticked' : `${list.items.length - done} left`}</span>
+                <span className="list-card__progress" aria-hidden="true">
+                  <span style={{ width: `${Math.round((done / Math.max(list.items.length, 1)) * 100)}%` }} />
+                </span>
+                <span className="role-card__count">
+                  {done} of {list.items.length} ticked
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      <ListTickDrawer day={day} list={open} readOnly={submitted} onClose={() => setOpenId(null)} onSaved={onDay} />
     </div>
   )
 }

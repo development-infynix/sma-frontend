@@ -2161,6 +2161,37 @@ input {
   font-weight: 500;
 }
 
+/* Today's lists as cards (today-checklist.tsx); each opens its drawer to tick and save. */
+.list-cards {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+
+/* Done = the primary colour (client rule, 2026-12-03), never green. */
+.list-card[data-complete] .role-card__icon {
+  color: var(--accent);
+}
+
+.list-card__progress {
+  display: block;
+  height: 6px;
+  margin-top: var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+
+.list-card__progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.day-item--all {
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+}
+
 /* Month pager in the days table footer (month-pager.tsx). */
 .month-pager {
   display: inline-flex;
@@ -2360,7 +2391,7 @@ input {
 }
 
 .day-progress__bar > span[data-full] {
-  background: var(--ok);
+  background: var(--accent);
 }
 
 .today-checklist {
@@ -2846,4 +2877,154 @@ div.list-editor__head {
   color: var(--ok);
   font-size: var(--text-sm);
   font-weight: 600;
+}
+
+/* Toasts (defaultcomponents/toast.tsx, ui-sdk Toast; design.md §5 Dialog, toast, popup):
+   a stack at the bottom right, across the bottom on phones. Success uses the primary colour. */
+.toast-region {
+  position: fixed;
+  right: var(--space-6);
+  bottom: var(--space-6);
+  z-index: 80;
+  width: min(380px, calc(100vw - 2 * var(--space-4)));
+  height: var(--toast-front-height);
+}
+
+.toast-region[data-expanded] {
+  height: calc(var(--toast-stack-height) + (var(--toast-count) - 1) * 10px);
+}
+
+.toast {
+  --y: calc(var(--toast-index) * -10px);
+
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: calc(100 - var(--toast-index));
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  overflow: hidden;
+  height: var(--toast-height);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink);
+  translate: var(--toast-swipe-x, 0px) calc(var(--y) + var(--toast-swipe-y, 0px));
+  scale: calc(1 - var(--toast-index) * 0.05);
+  transition-property: translate, scale, opacity, height;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  user-select: none;
+}
+
+.toast:not([data-front], [data-expanded]) {
+  height: var(--toast-front-height);
+}
+
+.toast[data-expanded] {
+  --y: calc(-1 * (var(--toast-offset) + var(--toast-index) * 10px));
+  scale: 1;
+}
+
+.toast[data-starting-style] {
+  transition: none;
+}
+
+.toast[data-starting-style][data-front] {
+  --y: 120%;
+}
+
+.toast:is([data-starting-style]:not([data-front]), [data-ending-style]) {
+  opacity: 0;
+}
+
+.toast[data-ending-style] {
+  transition-duration: 140ms;
+}
+
+.toast[data-swiping] {
+  transition: none;
+}
+
+.toast__icon {
+  display: grid;
+  flex: none;
+  padding-top: 1px;
+}
+
+.toast__icon > svg {
+  display: none;
+}
+
+.toast[data-type='success'] [data-show='success'] {
+  display: block;
+  color: var(--accent);
+}
+
+.toast[data-type='error'] [data-show='error'] {
+  display: block;
+  color: var(--bad);
+}
+
+.toast[data-type='warning'] [data-show='warning'] {
+  display: block;
+  color: var(--warn);
+}
+
+.toast[data-type='info'] [data-show='info'] {
+  display: block;
+  color: var(--muted);
+}
+
+.toast__text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.toast__title {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.toast__description {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.toast__close {
+  display: grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.toast__close:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+@media (max-width: 640px) {
+  .toast-region {
+    right: var(--space-4);
+    bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transition-property: opacity;
+  }
 }

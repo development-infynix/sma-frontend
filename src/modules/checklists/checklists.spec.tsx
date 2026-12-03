@@ -3,12 +3,14 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Day, DaySummary } from '@/api/checklists'
 import { ApiError, type SalonSummary } from '@/api/session'
+import { Toaster } from '@/defaultcomponents/toast'
 import { ChecklistsPage } from './checklists-page'
 
 const api = vi.hoisted(() => ({
   listDays: vi.fn(),
   getDay: vi.fn(),
   tickItem: vi.fn(),
+  tickItems: vi.fn(),
   submitDay: vi.fn(),
   listChecklists: vi.fn(),
   editChecklists: { addItem: vi.fn(), deleteItem: vi.fn(), createList: vi.fn(), renameList: vi.fn(), renameItem: vi.fn(), deleteList: vi.fn(), orderLists: vi.fn(), orderItems: vi.fn() },
@@ -27,33 +29,53 @@ const summary = (status: DaySummary['status'], date = '2026-12-03'): DaySummary 
 })
 
 describe('salon manager', () => {
-  it('ticks items and submits once everything is ticked', async () => {
+  it('a card per list opens a drawer; Save sends the ticks; then submit', async () => {
     const user = userEvent.setup()
-    api.tickItem.mockResolvedValue(day([true, true]))
+    api.tickItems.mockResolvedValue(day([true, true]))
     api.submitDay.mockResolvedValue(day([true, true], 'submitted'))
-    render(<ChecklistsPage role="manager" salons={[salon]} today={day([true, false])} />)
+    render(
+      <>
+        <ChecklistsPage role="manager" salons={[salon]} today={day([true, false])} />
+        <Toaster />
+      </>,
+    )
 
     const submit = screen.getByRole('button', { name: 'Submit checklist' })
     expect(submit.hasAttribute('disabled')).toBe(true)
-    expect(screen.getByText('1 of 2 ticked')).toBeTruthy()
-    await user.click(screen.getByRole('checkbox', { name: 'Item 1' }))
-    expect(api.tickItem).toHaveBeenCalledWith('s1', '2026-12-03', 'i1', true)
-    await waitFor(() => expect(submit.hasAttribute('disabled')).toBe(false))
+    const card = screen.getByRole('button', { name: /Hygiene/ })
+    expect(card.textContent).toContain('1 of 2 ticked')
+    await user.click(card)
+    const drawer = within(await screen.findByRole('dialog'))
+    expect(drawer.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true)
+    await user.click(drawer.getByRole('checkbox', { name: 'Item 1' }))
+    await user.click(drawer.getByRole('button', { name: 'Save' }))
+    expect(api.tickItems).toHaveBeenCalledWith('s1', '2026-12-03', [{ id: 'i1', checked: true }])
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('button', { name: /Hygiene/ }).textContent).toContain('All ticked')
 
     await user.click(submit)
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Submit' }))
-    expect(await screen.findByText(/Submitted at .* by Anjali/)).toBeTruthy()
+    expect(await screen.findByText('Checklist submitted')).toBeTruthy()
+    expect(screen.getByText(/Submitted at .* by Anjali\. It can no longer be changed\./)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Submit checklist' })).toBeNull()
-    for (const box of screen.getAllByRole('checkbox')) expect(box.getAttribute('aria-readonly') === 'true' || box.hasAttribute('data-readonly') || box.hasAttribute('disabled') || box.getAttribute('aria-disabled') === 'true').toBe(true)
   })
 
-  it('shows a failed tick and keeps the item as it was', async () => {
+  it('a failed save keeps the drawer and the ticks; cancel forgets them', async () => {
     const user = userEvent.setup()
-    api.tickItem.mockRejectedValue(new ApiError("Only today's checklist can be changed.", 409))
-    render(<ChecklistsPage role="manager" salons={[salon]} today={day([false])} />)
-    await user.click(screen.getByRole('checkbox', { name: 'Item 0' }))
-    expect((await screen.findByRole('alert')).textContent).toBe("Only today's checklist can be changed.")
-    expect(screen.getByRole('checkbox', { name: 'Item 0' }).getAttribute('aria-checked')).toBe('false')
+    api.tickItems.mockRejectedValue(new ApiError("Only today's checklist can be changed.", 409))
+    render(<ChecklistsPage role="manager" salons={[salon]} today={day([false, false])} />)
+    await user.click(screen.getByRole('button', { name: /Hygiene/ }))
+    let drawer = within(await screen.findByRole('dialog'))
+    await user.click(drawer.getByRole('checkbox', { name: 'Tick all' }))
+    expect(drawer.getByRole('checkbox', { name: 'Item 1' }).getAttribute('aria-checked')).toBe('true')
+    await user.click(drawer.getByRole('button', { name: 'Save' }))
+    expect((await drawer.findByRole('alert')).textContent).toBe("Only today's checklist can be changed.")
+    expect(drawer.getByRole('checkbox', { name: 'Item 0' }).getAttribute('aria-checked')).toBe('true')
+    await user.click(drawer.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await user.click(screen.getByRole('button', { name: /Hygiene/ }))
+    drawer = within(await screen.findByRole('dialog'))
+    expect(drawer.getByRole('checkbox', { name: 'Item 0' }).getAttribute('aria-checked')).toBe('false')
   })
 
   it('past days load only when opened', async () => {
