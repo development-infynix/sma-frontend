@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { ApiError, landingRoute, sessionQuery } from '@/api/session'
+import { ApiError, sessionQuery } from '@/api/session'
+import { landingRoute } from '@/lib/menus'
 import { LoginPage } from '@/modules/auth/authpages/login'
 
 export const Route = createFileRoute('/login')({
@@ -13,7 +14,7 @@ export const Route = createFileRoute('/login')({
       }
       throw error
     }
-    if (actor) throw redirect({ to: landingRoute(actor.role) })
+    if (actor) throw redirect({ to: landingRoute(actor) })
   },
   component: LoginPage,
 })

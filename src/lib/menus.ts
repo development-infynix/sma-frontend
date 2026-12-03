@@ -1,0 +1,92 @@
+import type { Actor, Role } from '@/api/session'
+
+/** Every sidebar menu the admin can give a role (BR-42), in display order. */
+export const MENU_KEYS = [
+  'dashboard',
+  'today',
+  'sales',
+  'notifications',
+  'tasks',
+  'deepclean',
+  'contests',
+  'history',
+  'staff',
+  'approvals',
+  'notices',
+  'records',
+  'incentives',
+  'salons',
+  'checklists',
+] as const
+export type MenuKey = (typeof MENU_KEYS)[number]
+/** Settings is the admin's alone, so it is not a permission. */
+export type ScreenKey = MenuKey | 'settings'
+export type ScreenPath = `/${ScreenKey}`
+
+/** The roles whose menus can be changed. */
+export const MENU_ROLES = ['cluster', 'manager', 'staff'] as const
+export type MenuRole = (typeof MENU_ROLES)[number]
+
+const labels: Record<ScreenKey, string> = {
+  dashboard: 'Dashboard',
+  today: 'Today',
+  sales: 'Sales',
+  notifications: 'Notifications',
+  tasks: 'Tasks',
+  deepclean: 'Deep clean',
+  contests: 'Contests',
+  history: 'History',
+  staff: 'Staff',
+  approvals: 'Approvals',
+  notices: 'Notices',
+  records: 'Records',
+  incentives: 'Incentives',
+  salons: 'Salons & Users',
+  checklists: 'Checklists',
+  settings: 'Settings',
+}
+
+export function menuLabel(key: ScreenKey, role?: Role): string {
+  return key === 'salons' && role === 'admin' ? 'Salons' : labels[key]
+}
+
+/** Menus a role may never have: staff cannot manage accounts (BR-39). */
+export function isLocked(role: MenuRole, key: MenuKey): boolean {
+  return role === 'staff' && (key === 'staff' || key === 'salons')
+}
+
+const adminScreens: ScreenKey[] = [
+  'dashboard', 'sales', 'approvals', 'records', 'tasks', 'notices', 'deepclean', 'contests',
+  'incentives', 'salons', 'checklists', 'settings',
+]
+
+/** The order each role's usual menus appear in; any others they are given follow. */
+const usualOrder: Record<MenuRole, MenuKey[]> = {
+  cluster: [
+    'dashboard', 'sales', 'notifications', 'approvals', 'tasks', 'deepclean', 'notices', 'records',
+    'contests', 'incentives', 'salons',
+  ],
+  manager: ['today', 'sales', 'notifications', 'tasks', 'deepclean', 'contests', 'history', 'staff'],
+  staff: ['tasks', 'notifications'],
+}
+
+/** What the signed-in person's sidebar shows, in order. */
+export function screensFor(actor: Actor): ScreenKey[] {
+  if (actor.role === 'admin') return adminScreens
+  const usual = usualOrder[actor.role]
+  return [...new Set([...usual, ...MENU_KEYS])].filter((key) => actor.menus.includes(key))
+}
+
+/** Their usual starting screen, or the first one they still have. */
+export function landingRoute(actor: Actor): ScreenPath {
+  const screens = screensFor(actor)
+  const usual = actor.role === 'staff' ? 'tasks' : actor.role === 'manager' ? 'today' : 'dashboard'
+  return `/${screens.includes(usual) ? usual : (screens[0] ?? usual)}`
+}
+
+/** False only for a known screen the person does not have; the server enforces it too. */
+export function mayOpen(actor: Actor, pathname: string): boolean {
+  const key = pathname.replace(/^\/|\/+$/g, '')
+  if (!(key in labels)) return true
+  return screensFor(actor).includes(key as ScreenKey)
+}

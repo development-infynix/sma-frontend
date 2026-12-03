@@ -24,6 +24,8 @@ describe('BR-41 log sentences', () => {
     [{ ...about, action: 'user_created', toSalon: 'Edappally' }, 'Rahul Menon created staff Nisha Babu at Edappally'],
     [{ ...about, action: 'user_edited', byMe: true, aboutMe: true }, 'You edited your own account'],
     [{ ...about, action: 'user_deactivated' }, 'Rahul Menon deactivated Nisha Babu'],
+    [{ ...about, action: 'user_deactivated', aboutMe: true }, 'Rahul Menon deactivated your account'],
+    [{ ...about, action: 'user_activated', aboutMe: true }, 'Rahul Menon activated your account'],
     [{ ...about, action: 'password_changed' }, 'Rahul Menon changed the password of Nisha Babu'],
     [{ ...about, action: 'password_changed', aboutMe: true }, 'Rahul Menon changed your password'],
     [{ ...about, action: 'salon_assigned', fromSalon: 'A', toSalon: 'B' }, 'Rahul Menon transferred staff Nisha Babu from A to B'],

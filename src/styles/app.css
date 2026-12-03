@@ -902,6 +902,8 @@ input {
   display: grid;
   flex: 1 1 auto;
   align-content: start;
+  /* Cards clip their overflow, so without this a tall one shrinks instead of scrolling. */
+  grid-auto-rows: max-content;
   gap: var(--space-4);
   min-height: 0;
   padding: var(--space-4) var(--space-4) var(--space-6);
@@ -1944,6 +1946,164 @@ input {
   padding: 0 var(--space-3);
   gap: 6px;
   font-size: var(--text-xs);
+}
+
+/* Permissions (permissions-tab.tsx, permissions-drawer.tsx): a raised card per role. */
+.role-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.role-card {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-6);
+  border: 1px solid var(--toggle-rim);
+  border-radius: var(--radius-2xl);
+  background: var(--secondary);
+  box-shadow: var(--clay-card);
+  color: var(--secondary-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.role-card:hover {
+  transform: translateY(-1px);
+}
+
+.role-card:active {
+  transform: translateY(1px);
+}
+
+.role-card__icon {
+  margin-bottom: var(--space-2);
+  color: var(--muted);
+}
+
+.role-card__name {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.role-card__meta {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.role-card__count {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.menu-switches__intro {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.menu-switches {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-switch {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.menu-switch + .menu-switch {
+  border-top: 1px solid var(--line);
+}
+
+.menu-switch__icon {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.menu-switch__text {
+  display: grid;
+}
+
+.menu-switch__why {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.menu-switches__note {
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--line);
+  color: var(--warn);
+  font-size: var(--text-xs);
+}
+
+.menu-switches__note p {
+  margin: 0;
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.switch[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.switch[aria-checked='true'] .switch__thumb {
+  background: var(--btn-label);
+  transform: translateX(16px);
+}
+
+.switch:disabled,
+.switch[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.switch:focus-visible {
+  outline-offset: 2px;
+}
+
+@media (max-width: 800px) {
+  .role-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Settings activity log (settings-log-drawer.tsx): one raised card per entry. */

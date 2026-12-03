@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import {
   MdDelete,
   MdEdit,
+  MdLockOpen,
   MdLogin,
   MdLogout,
   MdPersonAdd,
@@ -28,6 +29,7 @@ const icons: Record<LogAction, [Icon, Tone]> = {
   salon_edited: [MdEdit, 'plain'],
   salon_deleted: [MdDelete, 'bad'],
   salon_assigned: [MdSwapHoriz, 'warn'],
+  permissions_changed: [MdLockOpen, 'warn'],
 }
 
 /** The icon at the start of a log card; its sentence says the same in words. */

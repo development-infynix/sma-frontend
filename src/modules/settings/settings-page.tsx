@@ -7,6 +7,8 @@ import type { UserRow } from '@/api/users'
 import { CreateSalonDrawer } from './create-salon-drawer'
 import { CreateUserDrawer } from './create-user-drawer'
 import { LogButton } from './log-button'
+import { NoSalons } from './no-salons'
+import { PermissionsTab } from './permissions-tab'
 import { SalonsTable } from './salons-table'
 import { UsersTable } from './users-table'
 import type { Viewer } from './viewer'
@@ -28,7 +30,7 @@ type SettingsPageProps = {
   onSalonArchived?: (salon: SalonSummary) => void
 }
 
-type Section = 'users' | 'salons'
+type Section = 'users' | 'salons' | 'permissions'
 
 export function SettingsPage({
   viewer = 'admin',
@@ -45,14 +47,9 @@ export function SettingsPage({
   const [creatingSalon, setCreatingSalon] = useState(false)
   const isAdmin = viewer === 'admin'
 
-  if (!isAdmin && salons.length === 0) {
-    return (
-      <section className="app-shell__empty" aria-labelledby="no-salons-title">
-        <h2 id="no-salons-title">No salons assigned</h2>
-        <p>You are not assigned to any salon yet. Ask your admin.</p>
-      </section>
-    )
-  }
+  const createUserLabel = viewer === 'manager' ? 'Create staff' : 'Create user'
+
+  if (!isAdmin && salons.length === 0) return <NoSalons />
 
   return (
     <Tabs className="settings-tabs" value={section} onValueChange={(value) => setSection(value as Section)}>
@@ -61,18 +58,19 @@ export function SettingsPage({
         <TabsList aria-label={isAdmin ? 'Settings sections' : 'Salons and users sections'}>
           <TabsTab value="users">Users</TabsTab>
           <TabsTab value="salons">Salons</TabsTab>
+          {isAdmin && <TabsTab value="permissions">Permissions</TabsTab>}
         </TabsList>
         <div className="settings-tabs__actions">
           {section === 'users' && (
             <Button
               className="btn settings-tabs__action"
               data-variant="primary"
-              aria-label="Create user"
-              title="Create user"
+              aria-label={createUserLabel}
+              title={createUserLabel}
               onClick={() => setCreatingUser(true)}
             >
               <FaUserPlus aria-hidden="true" size={16} />
-              <span className="settings-tabs__action-label">Create user</span>
+              <span className="settings-tabs__action-label">{createUserLabel}</span>
             </Button>
           )}
           {isAdmin && section === 'salons' && (
@@ -103,6 +101,12 @@ export function SettingsPage({
           onSalonArchived={onSalonArchived}
         />
       </TabsPanel>
+
+      {isAdmin && (
+        <TabsPanel value="permissions">
+          <PermissionsTab users={users} />
+        </TabsPanel>
+      )}
 
       <CreateUserDrawer
         viewer={viewer}

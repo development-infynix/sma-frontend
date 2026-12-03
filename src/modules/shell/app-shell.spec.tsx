@@ -1,17 +1,19 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createRouter, RouterProvider } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   ApiError,
-  landingRoute,
   type Actor,
   type Role,
 } from '@/api/session'
+import { landingRoute, type MenuKey } from '@/lib/menus'
 import { routeTree } from '@/routeTree.gen'
 
 const apiMocks = vi.hoisted(() => ({
   sessionQuery: vi.fn(),
   bootstrapQuery: vi.fn(),
+  logout: vi.fn(),
 }))
 
 const usersApi = vi.hoisted(() => ({ listUsers: vi.fn() }))
@@ -66,18 +68,26 @@ const expectedNavigation: Record<Role, string[]> = {
   ],
 }
 
-function actor(role: Role, salonIds: string[] = ['salon-1']): Actor {
+const defaultMenus: Record<Role, MenuKey[]> = {
+  admin: [],
+  staff: ['notifications', 'tasks'],
+  manager: ['today', 'sales', 'notifications', 'tasks', 'deepclean', 'contests', 'history', 'staff'],
+  cluster: ['dashboard', 'sales', 'notifications', 'tasks', 'deepclean', 'contests', 'approvals', 'notices', 'records', 'incentives', 'salons'],
+}
+
+function actor(role: Role, salonIds: string[] = ['salon-1'], menus = defaultMenus[role]): Actor {
   return {
     id: `${role}-1`,
     name: 'Test User',
     role,
     salonIds,
     clusterSalonIds: role === 'cluster' ? salonIds : [],
+    menus,
   }
 }
 
-async function openRole(role: Role, salonIds?: string[]) {
-  const currentActor = actor(role, salonIds)
+async function openRole(role: Role, salonIds?: string[], menus?: MenuKey[]) {
+  const currentActor = actor(role, salonIds, menus)
   apiMocks.sessionQuery.mockResolvedValue(currentActor)
   apiMocks.bootstrapQuery.mockResolvedValue({
     user: currentActor,
@@ -88,7 +98,7 @@ async function openRole(role: Role, salonIds?: string[]) {
   })
 
   const router = createRouter({ routeTree })
-  await router.navigate({ to: landingRoute(role) })
+  await router.navigate({ to: landingRoute(currentActor) })
   render(<RouterProvider router={router} />)
   return router
 }
@@ -138,7 +148,7 @@ describe('authenticated routes', () => {
   it.each(['manager', 'staff'] as const)('sends a %s away from /salons', async (role) => {
     const router = await openRole(role)
     await router.navigate({ to: '/salons' })
-    expect(router.state.location.pathname).toBe(landingRoute(role))
+    expect(router.state.location.pathname).toBe(landingRoute(actor(role)))
     expect(usersApi.listUsers).not.toHaveBeenCalled()
   })
 
@@ -155,7 +165,75 @@ describe('authenticated routes', () => {
   it.each(['admin', 'cluster', 'staff'] as const)('sends %s away from /staff', async (role) => {
     const router = await openRole(role)
     await router.navigate({ to: '/staff' })
-    expect(router.state.location.pathname).toBe(landingRoute(role))
+    expect(router.state.location.pathname).toBe(landingRoute(actor(role)))
+  })
+
+  it('shows only the menus turned on, and sends other screens away', async () => {
+    const router = await openRole('manager', ['salon-1'], ['sales', 'records'])
+    expect(router.state.location.pathname).toBe('/sales')
+    const links = Array.from(screen.getByRole('navigation', { name: 'Primary navigation' }).querySelectorAll('a'))
+    expect(links.map((link) => link.textContent)).toEqual(['Sales', 'Records'])
+    for (const to of ['/today', '/staff', '/settings'] as const) {
+      await router.navigate({ to })
+      expect(router.state.location.pathname).toBe('/sales')
+    }
+  })
+
+  it('a menu turned off while signed in is gone on the next screen', async () => {
+    const router = await openRole('manager')
+    apiMocks.sessionQuery.mockResolvedValue(actor('manager', ['salon-1'], ['tasks']))
+    await router.navigate({ to: '/sales' })
+    expect(router.state.location.pathname).toBe('/tasks')
+  })
+
+  it('says so when no menu is on', async () => {
+    await openRole('staff', ['salon-1'], [])
+    expect(screen.getByRole('heading', { name: 'No menus' })).toBeTruthy()
+  })
+
+  it.each([
+    ['manager', '/salons', 'Create staff'],
+    ['cluster', '/staff', 'Create staff'],
+  ] as const)('gives a %s %s when it is turned on', async (role, to, action) => {
+    usersApi.listUsers.mockResolvedValue([
+      { id: 'st1', name: 'Nisha Babu', role: 'staff', username: 'nisha', email: null, phone: null, active: true, salons: [] },
+    ])
+    const router = await openRole(role, ['salon-1'], ['tasks', 'staff', 'salons'])
+    apiMocks.bootstrapQuery.mockResolvedValue({
+      user: actor(role), settings: {}, checklists: {}, unreadCount: 0,
+      salons: [{ id: 's1', name: 'Edappally', code: 'EDP', location: 'Kochi', managerId: null, clusterId: null, managerName: null, clusterName: null }],
+    })
+    await router.navigate({ to })
+    expect(await screen.findByText('Nisha Babu')).toBeTruthy()
+    expect(screen.getByRole('button', { name: action })).toBeTruthy()
+    expect(screen.queryByRole('tab', { name: 'Permissions' })).toBeNull()
+  })
+
+  it('asks before signing out, and Cancel keeps the session', async () => {
+    const user = userEvent.setup()
+    const router = await openRole('manager')
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    const alert = within(screen.getByRole('alertdialog', { name: 'Sign out?' }))
+    expect(apiMocks.logout).not.toHaveBeenCalled()
+    await user.click(alert.getByRole('button', { name: 'Cancel' }))
+    expect(apiMocks.logout).not.toHaveBeenCalled()
+    expect(router.state.location.pathname).toBe('/today')
+  })
+
+  it('shows a failed sign-out in the confirmation, then signs out', async () => {
+    apiMocks.logout.mockRejectedValueOnce(new ApiError('Server is down.', 503)).mockResolvedValueOnce({ ok: true })
+    const user = userEvent.setup()
+    const router = await openRole('manager')
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    const alert = within(screen.getByRole('alertdialog'))
+    await user.click(alert.getByRole('button', { name: 'Sign out' }))
+    expect((await alert.findByRole('alert')).textContent).toBe('Server is down.')
+    expect(router.state.location.pathname).toBe('/today')
+
+    apiMocks.sessionQuery.mockResolvedValue(null)
+    await user.click(alert.getByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+    expect(apiMocks.logout).toHaveBeenCalledTimes(2)
   })
 
   it('redirects protected routes without an authenticated actor', async () => {

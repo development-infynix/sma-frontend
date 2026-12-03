@@ -1,5 +1,6 @@
 import type { LogChange, LogEntry } from '@/api/settings-log'
 import type { Role } from '@/api/session'
+import { menuLabel, type MenuKey } from '@/lib/menus'
 import { formatTime } from './hours'
 
 const roleNames: Record<Role, string> = {
@@ -19,6 +20,8 @@ const fieldNames: Record<string, string> = {
   location: 'Location',
   openTime: 'Opening time',
   closeTime: 'Closing time',
+  menusOn: 'Turned on',
+  menusOff: 'Turned off',
 }
 
 /** What happened, as one sentence. */
@@ -39,9 +42,9 @@ export function logText(entry: LogEntry): string {
     case 'user_edited':
       return `${actor} edited ${them}`
     case 'user_activated':
-      return `${actor} activated ${about}`
+      return `${actor} activated ${them}`
     case 'user_deactivated':
-      return `${actor} deactivated ${about}`
+      return `${actor} deactivated ${them}`
     case 'password_changed':
       if (entry.aboutMe) return entry.byMe ? 'You changed your password' : `${actor} changed your password`
       return `${actor} changed the password of ${about}`
@@ -53,6 +56,8 @@ export function logText(entry: LogEntry): string {
       return `${actor} deleted salon ${about}`
     case 'salon_assigned':
       return assignment(entry, actor, about)
+    case 'permissions_changed':
+      return `${actor} changed ${roleNames[about as Role] ?? about} menus`
     default:
       return `${actor} made a change`
   }
@@ -72,6 +77,9 @@ function assignment(entry: LogEntry, actor: string, about: string): string {
 /** One changed field: "Name: Asha → Asha K". */
 export function changeText({ field, from, to }: LogChange): string {
   const label = fieldNames[field] ?? field
+  if (field === 'menusOn' || field === 'menusOff') {
+    return `${label}: ${(to ?? '').split(',').map((key) => menuLabel(key as MenuKey) ?? key).join(', ')}`
+  }
   if (from === undefined && to === undefined) return `${label} changed`
   const show = (value: string | null | undefined) => {
     if (!value) return 'not set'

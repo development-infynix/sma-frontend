@@ -1,17 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { landingRoute, login, sessionQuery } from './session'
+import { login, sessionQuery } from './session'
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
 describe('session API', () => {
-  it('lands each role on its intended starting screen', () => {
-    expect(landingRoute('admin')).toBe('/dashboard')
-    expect(landingRoute('cluster')).toBe('/dashboard')
-    expect(landingRoute('manager')).toBe('/today')
-  })
-
   it('sends credentials to the login endpoint and unwraps the actor', async () => {
     const actor = {
       id: 'manager-1',

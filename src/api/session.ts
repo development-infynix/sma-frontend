@@ -1,3 +1,5 @@
+import type { MenuKey } from '@/lib/menus'
+
 export type Role = 'admin' | 'cluster' | 'manager' | 'staff'
 
 export type Actor = {
@@ -6,6 +8,8 @@ export type Actor = {
   role: Role
   salonIds: string[]
   clusterSalonIds: string[]
+  /** The menus their role has (BR-42); empty for admin, who has them all. */
+  menus: MenuKey[]
 }
 
 export type LoginCredentials = {
@@ -179,9 +183,4 @@ export function logout(): Promise<{ ok: true }> {
     method: 'POST',
     body: JSON.stringify({}),
   })
-}
-
-export function landingRoute(role: Role): '/dashboard' | '/today' | '/tasks' {
-  if (role === 'staff') return '/tasks'
-  return role === 'manager' ? '/today' : '/dashboard'
 }

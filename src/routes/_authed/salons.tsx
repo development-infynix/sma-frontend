@@ -1,25 +1,21 @@
-import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
-import { ApiError, landingRoute } from '@/api/session'
+import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { ApiError } from '@/api/session'
 import { listUsers } from '@/api/users'
 import { Loader } from '@/defaultcomponents/loader'
 import { SettingsError, SettingsPage } from '@/modules/settings/settings-page'
 import { AuthenticatedScreen } from '@/modules/shell/authenticated-screen'
 
-/** Cluster managers: "Salons & Users", their own salons and the people in them (BR-39). */
+/** "Salons & Users" for either manager: their own salons and the people in them (BR-39). */
 export const Route = createFileRoute('/_authed/salons')({
-  beforeLoad: ({ context }) => {
-    const { role } = context.actor
-    if (role !== 'admin' && role !== 'cluster') throw redirect({ to: landingRoute(role) })
-  },
-  loader: ({ context }) => (context.actor.role === 'cluster' ? listUsers() : []),
+  loader: ({ context }) => (context.actor.role === 'cluster' || context.actor.role === 'manager' ? listUsers() : []),
   component: function SalonsRoute() {
     const { actor, bootstrap } = Route.useRouteContext()
     const users = Route.useLoaderData()
     const router = useRouter()
-    if (actor.role !== 'cluster') return <AuthenticatedScreen title="Salons" />
+    if (actor.role !== 'cluster' && actor.role !== 'manager') return <AuthenticatedScreen title="Salons" />
     return (
       <SettingsPage
-        viewer="cluster"
+        viewer={actor.role}
         users={users}
         salons={bootstrap.salons}
         onUserCreated={() => void router.invalidate()}
@@ -27,8 +23,8 @@ export const Route = createFileRoute('/_authed/salons')({
       />
     )
   },
-  pendingMs: 200,
-  pendingMinMs: 300,
+  pendingMs: 60,
+  pendingMinMs: 280,
   pendingComponent: () => <Loader fill label="Loading users…" />,
   errorComponent: ({ error }) => (
     <SettingsError

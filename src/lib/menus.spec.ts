@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest'
+import type { Actor, Role } from '@/api/session'
+import { landingRoute, mayOpen, screensFor, type MenuKey } from './menus'
+
+const who = (role: Role, menus: MenuKey[] = []): Actor => ({
+  id: 'x', name: 'X', role, salonIds: ['s1'], clusterSalonIds: [], menus,
+})
+
+describe('BR-42 menus', () => {
+  it('lands on the usual screen, or the first one still allowed', () => {
+    expect(landingRoute(who('admin'))).toBe('/dashboard')
+    expect(landingRoute(who('cluster', ['sales', 'dashboard']))).toBe('/dashboard')
+    expect(landingRoute(who('manager', ['today', 'sales']))).toBe('/today')
+    expect(landingRoute(who('staff', ['tasks']))).toBe('/tasks')
+    expect(landingRoute(who('manager', ['history', 'tasks']))).toBe('/tasks')
+    expect(landingRoute(who('staff', ['contests']))).toBe('/contests')
+  })
+
+  it('keeps the usual order, with other menus after', () => {
+    expect(screensFor(who('manager', ['dashboard', 'staff', 'today', 'records']))).toEqual(['today', 'staff', 'dashboard', 'records'])
+  })
+
+  it('opens only allowed screens; Settings is admin only', () => {
+    const manager = who('manager', ['today'])
+    expect(mayOpen(manager, '/today/')).toBe(true)
+    expect(mayOpen(manager, '/sales')).toBe(false)
+    expect(mayOpen(manager, '/settings')).toBe(false)
+    expect(mayOpen(manager, '/unknown')).toBe(true)
+    expect(mayOpen(who('admin'), '/settings')).toBe(true)
+    expect(mayOpen(who('admin'), '/staff')).toBe(false)
+  })
+})

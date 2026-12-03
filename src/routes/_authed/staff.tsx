@@ -1,30 +1,29 @@
-import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
-import { ApiError, landingRoute } from '@/api/session'
+import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { ApiError } from '@/api/session'
 import { listUsers } from '@/api/users'
 import { Loader } from '@/defaultcomponents/loader'
 import { SettingsError } from '@/modules/settings/settings-page'
 import { StaffPage } from '@/modules/settings/staff-page'
 
-/** Salon managers only: admin and cluster managers manage staff from their Users tab. */
+/** Staff of the salon manager's salon, or of the cluster manager's salons (BR-39). */
 export const Route = createFileRoute('/_authed/staff')({
-  beforeLoad: ({ context }) => {
-    if (context.actor.role !== 'manager') throw redirect({ to: landingRoute(context.actor.role) })
-  },
   loader: () => listUsers(),
   component: function StaffRoute() {
-    const { bootstrap } = Route.useRouteContext()
+    const { actor, bootstrap } = Route.useRouteContext()
     const router = useRouter()
     return (
       <StaffPage
-        staff={Route.useLoaderData()}
-        salonName={bootstrap.salons[0]?.name ?? ''}
+        viewer={actor.role === 'cluster' ? 'cluster' : 'manager'}
+        staff={Route.useLoaderData().filter((user) => user.role === 'staff')}
+        salons={bootstrap.salons}
+        salonName={actor.role === 'cluster' ? 'Your salons' : (bootstrap.salons[0]?.name ?? '')}
         onStaffCreated={() => void router.invalidate()}
         onStaffUpdated={() => void router.invalidate()}
       />
     )
   },
-  pendingMs: 200,
-  pendingMinMs: 300,
+  pendingMs: 60,
+  pendingMinMs: 280,
   pendingComponent: () => <Loader fill label="Loading staff…" />,
   errorComponent: ({ error }) => (
     <SettingsError

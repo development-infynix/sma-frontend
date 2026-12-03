@@ -216,7 +216,7 @@ export function SalonDetailsDrawer({
           open={confirming}
           onOpenChange={setConfirming}
           title={`Delete ${shown.name}?`}
-          description="It disappears from the Salons list and from everyone's view, and its manager and cluster manager are freed. Its records and history are kept."
+          description="It disappears from the Salons list and from everyone's view, and its manager and cluster manager are freed, and its staff are left without a salon. Its records and history are kept."
           confirmLabel="Delete salon"
           pendingLabel="Deleting…"
           onConfirm={async () => {

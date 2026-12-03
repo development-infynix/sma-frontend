@@ -1,12 +1,13 @@
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
-import { ApiError, landingRoute } from '@/api/session'
+import { ApiError } from '@/api/session'
+import { landingRoute } from '@/lib/menus'
 import { Loader } from '@/defaultcomponents/loader'
 import { listUsers } from '@/api/users'
 import { SettingsError, SettingsPage } from '@/modules/settings/settings-page'
 
 export const Route = createFileRoute('/_authed/settings')({
   beforeLoad: ({ context }) => {
-    if (context.actor.role !== 'admin') throw redirect({ to: landingRoute(context.actor.role) })
+    if (context.actor.role !== 'admin') throw redirect({ to: landingRoute(context.actor) })
   },
   loader: () => listUsers(),
   component: function SettingsRoute() {
@@ -30,9 +31,9 @@ export const Route = createFileRoute('/_authed/settings')({
       />
     )
   },
-  // Show the loader quickly (200ms) and keep it at least 300ms so it never flashes.
-  pendingMs: 200,
-  pendingMinMs: 300,
+  // Loader shows almost immediately on menu switch; kept at least 280ms to avoid flicker.
+  pendingMs: 60,
+  pendingMinMs: 280,
   pendingComponent: () => <Loader fill label="Loading users…" />,
   errorComponent: ({ error }) => (
     <SettingsError

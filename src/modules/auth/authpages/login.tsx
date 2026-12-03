@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
-import { landingRoute, login } from '@/api/session'
+import { login } from '@/api/session'
+import { landingRoute } from '@/lib/menus'
 import { LoginForm } from '@/modules/auth/authcomponents/loginform'
 
 export function LoginPage() {
@@ -7,7 +8,7 @@ export function LoginPage() {
 
   async function handleLogin(credentials: { username: string; password: string }) {
     const actor = await login(credentials)
-    await navigate({ to: landingRoute(actor.role), replace: true })
+    await navigate({ to: landingRoute(actor), replace: true })
   }
 
   return (

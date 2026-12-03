@@ -333,6 +333,11 @@ behaviour; the visual contract below is ours.
   Alert (§5 Dialog) above the drawer; the drawer stays put underneath. A disabled user's
   footer shows Activate (`neutral`) instead, also confirmed. The admin has no Deactivate.
 
+### Permission cards and switches
+
+- One raised card per role in the secondary colour (`--secondary`, `--toggle-rim`, `--clay-card`); the whole card is the button. Icon `--muted`, no coral. Three columns, one on phone.
+- Switch: 40 x 24 pill. Off `--surface-2` with a `--line-strong` thumb; on `--accent` (primary, client rule, 2026-12-03) with a `--btn-label` thumb moved right. Locked: disabled with the reason in text.
+
 ### Navigation
 
 - Sidebar ≥960px: `--surface`, 1px right border `--line`, 240px wide.
@@ -359,7 +364,7 @@ This replaces the flat `--shadow-card` on shell cards and supersedes "shadows at
 
 - Dialog: `--surface`, radius 20, `--shadow-pop`, backdrop `rgb(14 15 16 / 0.45)`, max width 480.
 - **Alert** (`src/defaultcomponents/alert.tsx`, ui-sdk `AlertDialog`): the confirmation for
-  destructive actions. Centered, 420px wide, 24px padding, radius 20, 1px `--line`; title
+  destructive actions and signing out. Centered, 420px wide, 24px padding, radius 20, 1px `--line`; title
   17/700, consequence text 13 `--muted`; buttons right-aligned at the `.drawer-action`
   size (32px, 12/600): Cancel `neutral`, then the action (`danger`, or `primary` for a
   reversible one like Activate). It stays open while the request runs and shows a failure

@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { ApiError, landingRoute, sessionQuery } from '@/api/session'
+import { ApiError, sessionQuery } from '@/api/session'
+import { landingRoute } from '@/lib/menus'
 
 export const Route = createFileRoute('/')({
   beforeLoad: async () => {
@@ -12,6 +13,6 @@ export const Route = createFileRoute('/')({
       }
       throw error
     }
-    throw redirect({ to: actor ? landingRoute(actor.role) : '/login' })
+    throw redirect({ to: actor ? landingRoute(actor) : '/login' })
   },
 })

@@ -22,12 +22,15 @@ function plural(count: number, one: string, many: string) {
  */
 export function UsersTable({
   viewer = 'admin',
+  staffOnly = viewer === 'manager',
   users,
   salons = [],
   onUserUpdated,
 }: {
   /** Who is looking; a cluster manager gets fewer controls (BR-39). */
   viewer?: Viewer
+  /** The list holds staff only, so it says staff instead of users. */
+  staffOnly?: boolean
   users: UserRow[]
   /** For the edit form's salon dropdown (staff). */
   salons?: SalonSummary[]
@@ -37,7 +40,7 @@ export function UsersTable({
   const [selected, setSelected] = useState<UserRow | null>(null)
 
   if (users.length === 0) {
-    return <p className="table-card table-card__empty">{viewer === 'manager' ? 'No staff yet.' : 'No users yet.'}</p>
+    return <p className="table-card table-card__empty">{staffOnly ? 'No staff yet.' : 'No users yet.'}</p>
   }
 
   const active = users.filter((u) => u.active).length
@@ -91,7 +94,7 @@ export function UsersTable({
               <tr>
                 <td colSpan={6}>
                   <div className="data-table__foot">
-                    <span className="data-table__total">{viewer === 'manager' ? `${users.length} staff` : plural(users.length, 'user', 'users')}</span>
+                    <span className="data-table__total">{staffOnly ? `${users.length} staff` : plural(users.length, 'user', 'users')}</span>
                     <span className="data-table__stats">
                       <span>{active} active</span>
                       {users.length - active > 0 && <span>{users.length - active} deactivated</span>}
