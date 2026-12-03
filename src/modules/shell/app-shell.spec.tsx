@@ -209,6 +209,12 @@ describe('authenticated routes', () => {
     expect(screen.queryByRole('tab', { name: 'Permissions' })).toBeNull()
   })
 
+  it.each(['staff', 'manager', 'cluster', 'admin'] as const)('lets a %s change their own password', async (role) => {
+    await openRole(role)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Change password' }))
+    expect(screen.getByRole('dialog', { name: 'Change password' })).toBeTruthy()
+  })
+
   it('asks before signing out, and Cancel keeps the session', async () => {
     const user = userEvent.setup()
     const router = await openRole('manager')

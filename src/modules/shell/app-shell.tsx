@@ -10,10 +10,12 @@ import {
   DrawerTrigger,
 } from '@ui-sdk/react/drawer'
 import { LogOut, Menu as MenuIcon, PanelLeft, X } from 'lucide-react'
+import { FaRegPenToSquare } from 'react-icons/fa6'
 import { Alert } from '@/defaultcomponents/alert'
 import { ThemeToggle } from '@/defaultcomponents/theme-toggle'
 import { menuLabel, screensFor, type ScreenPath } from '@/lib/menus'
 import { ApiError, logout, type Actor, type Role } from '@/api/session'
+import { ChangePasswordDrawer } from './change-password-drawer'
 import { MenuGlyph } from './menu-glyph'
 
 const roleLabel: Record<Role, string> = {
@@ -87,6 +89,7 @@ export function AppShell({ actor, unreadCount }: AppShellProps) {
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const [confirmingLogout, setConfirmingLogout] = useState(false)
+  const [changingPassword, setChangingPassword] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(
     () => typeof window !== 'undefined' && localStorage.getItem(COLLAPSE_KEY) === '1',
@@ -133,15 +136,29 @@ export function AppShell({ actor, unreadCount }: AppShellProps) {
           </span>
         </span>
       </div>
-      <Button
-        className="btn shell-account__logout"
-        data-variant="danger"
-        onClick={() => setConfirmingLogout(true)}
-        title="Sign out"
-      >
-        <LogOut aria-hidden="true" size={ICON_SIZE} />
-        <span className="shell-account__logout-label">Sign out</span>
-      </Button>
+      <div className="shell-account__actions">
+        <Button
+          className="btn shell-account__action shell-account__password"
+          data-variant="secondary"
+          aria-label="Change password"
+          onClick={() => {
+            setDrawerOpen(false)
+            setChangingPassword(true)
+          }}
+          title="Change password"
+        >
+          <FaRegPenToSquare aria-hidden="true" size={ICON_SIZE} />
+        </Button>
+        <Button
+          className="btn shell-account__action shell-account__logout"
+          data-variant="danger"
+          onClick={() => setConfirmingLogout(true)}
+          title="Sign out"
+        >
+          <LogOut aria-hidden="true" size={ICON_SIZE} />
+          <span className="shell-account__action-label">Sign out</span>
+        </Button>
+      </div>
     </div>
   )
 
@@ -223,6 +240,8 @@ export function AppShell({ actor, unreadCount }: AppShellProps) {
           )}
         </main>
       </div>
+
+      <ChangePasswordDrawer open={changingPassword} onOpenChange={setChangingPassword} />
 
       {/* Outside the menu drawer so it stacks above it. */}
       <Alert

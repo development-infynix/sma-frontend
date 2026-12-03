@@ -184,3 +184,11 @@ export function logout(): Promise<{ ok: true }> {
     body: JSON.stringify({}),
   })
 }
+
+/** The signed-in person changes their own password; their other sessions end. */
+export function changeOwnPassword(currentPassword: string, newPassword: string): Promise<{ ok: true }> {
+  return requestData('/auth/password', {
+    method: 'POST',
+    body: JSON.stringify({ currentPassword, newPassword }),
+  })
+}

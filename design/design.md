@@ -333,6 +333,16 @@ behaviour; the visual contract below is ours.
   Alert (§5 Dialog) above the drawer; the drawer stays put underneath. A disabled user's
   footer shows Activate (`neutral`) instead, also confirmed. The admin has no Deactivate.
 
+### Checklists (2026-12-03)
+
+- Same page layout as Settings: one bar, tabs on the left, then on the right the filters and the action in this order: **salon select → date range button → Edit checklists** (or Submit on Today). The date range button and Edit checklists are icon-only 40px primary buttons (settings icon, name and tooltip "Edit checklists") on every screen size; the salon select shows only how many salons are chosen, "Salons (3)", on desktop and only its icon below 960px. It picks several salons at once: "All salons" (tick, dash when some) then a tick box per salon; all are chosen at first. Then the fixed-height table or the content.
+- **Filters are primary buttons** like the page action beside them (coral `.btn` primary, pressed while open), never flat inputs. Each has an icon (store for the salon, calendar for dates), its value and a chevron; **on phone and tablet (< 960px) they shrink to the icon only**, like Edit checklists, with the name kept for screen readers and as a tooltip.
+- **Days are paged by month** (server side, `GET /records?month=YYYY-MM`): the table footer holds the count on the left and **‹ November 2026 ›** on the right, with no submitted/missed stats (the pills already show them). The table keeps its 70dvh body even when empty; the empty state sits in its middle: `EmptyState` (`src/defaultcomponents/empty-state.tsx`), a 160×120 line illustration in tokens (clipboard with one coral tick, a calendar page) above a centred 13/500 `--muted` message; Next is off on the current month. The calendar only offers that month's days and narrows the page to some of them ("Show the whole month" undoes it); changing the month shows the whole month again.
+- **Dates are chosen with the date range button** (`src/defaultcomponents/date-range-button.tsx`, ui-sdk Date Picker in range mode), never with "last N days" choices: an **icon-only** 40px primary button (calendar icon) on desktop and phone, its name and tooltip giving the chosen days ("Days: 27 Nov – 3 Dec"). It opens a 296px calendar popup (ui-sdk Calendar in a Popover). **One press shows that day at once** and the calendar stays open; pressing a second day shows every day between and closes it. The popup (`--surface`, radius 12, `--shadow-pop`) that also states the days shown. Range ends coral with white numbers, days between `--accent-soft`, today outlined in coral, days after today disabled. Up to 92 days.
+- Salon day: one drawer card per list, title band with the list's ticked count, items as 48px rows with a 24px tick box (coral when ticked). Two columns on desktop, one on phone and in drawers.
+- Status pills: Submitted `--ok`, In progress `--warn`, Not started neutral, Missed `--bad`.
+- List editor: a drawer card per list, quiet 28px icon tools (move, edit, delete), "Add item" as an accent text button; New checklist in the drawer footer.
+
 ### Permission cards and switches
 
 - One raised card per role in the secondary colour (`--secondary`, `--toggle-rim`, `--clay-card`); the whole card is the button. Icon `--muted`, no coral. Three columns, one on phone.
@@ -345,7 +355,7 @@ behaviour; the visual contract below is ours.
 - Active item: the coral key from the Sign in button: face gradient `--bevel-light` → `--accent`, `--key-bevel`, white label and icon (`--btn-label`). Same 3.19:1 white-on-coral deviation as §5 Button. The phone bottom tab uses the same key for the current tab.
 - Nav rows are 40px high (44 before the density pass); 13/600 label.
 - Sidebar collapse button: flat ghost icon button (client request, 2026-11-28): transparent, `--muted` icon, `--surface-2` wash on hover, no shadow or bevel.
-- Account: three levels, no badges. Coral-key avatar with white initials is the only visual anchor; name 14/600 `--ink` on its own line; one meta line 13/500 `--muted` reading "Role · scope" (e.g. "Admin · All salons"), with the role set apart by weight (700) only.
+- Account: three levels, no badges. Coral-key avatar with white initials is the only visual anchor; name 14/600 `--ink` on its own line; one meta line 13/500 `--muted` reading "Role · scope" (e.g. "Admin · All salons"), with the role set apart by weight (700) only. A ghost key icon button at its right opens Change password (2026-12-03); on the collapsed rail it stands alone.
 
 ### Depth (DERIVED, client request 2026-11-28)
 

@@ -73,6 +73,7 @@ describe('BR-42 Permissions tab', () => {
     await user.click(locked)
     expect(locked.getAttribute('aria-checked')).toBe('false')
     expect(drawer.getAllByText('Staff cannot manage accounts.')).toHaveLength(2)
+    expect(drawer.getByText('The salon manager fills in the checklist.')).toBeTruthy()
   })
 
   it('shows a failed save and keeps the choices', async () => {

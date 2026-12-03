@@ -50,9 +50,14 @@ export function menuLabel(key: ScreenKey, role?: Role): string {
   return key === 'salons' && role === 'admin' ? 'Salons' : labels[key]
 }
 
-/** Menus a role may never have: staff cannot manage accounts (BR-39). */
+/** Menus a role may never have: staff cannot manage accounts (BR-39) or fill in the salon checklist. */
 export function isLocked(role: MenuRole, key: MenuKey): boolean {
-  return role === 'staff' && (key === 'staff' || key === 'salons')
+  return role === 'staff' && (key === 'staff' || key === 'salons' || key === 'checklists')
+}
+
+/** Why a menu is locked for staff. */
+export function lockedReason(key: MenuKey): string {
+  return key === 'checklists' ? 'The salon manager fills in the checklist.' : 'Staff cannot manage accounts.'
 }
 
 const adminScreens: ScreenKey[] = [
@@ -64,9 +69,9 @@ const adminScreens: ScreenKey[] = [
 const usualOrder: Record<MenuRole, MenuKey[]> = {
   cluster: [
     'dashboard', 'sales', 'notifications', 'approvals', 'tasks', 'deepclean', 'notices', 'records',
-    'contests', 'incentives', 'salons',
+    'contests', 'incentives', 'salons', 'checklists',
   ],
-  manager: ['today', 'sales', 'notifications', 'tasks', 'deepclean', 'contests', 'history', 'staff'],
+  manager: ['today', 'checklists', 'sales', 'notifications', 'tasks', 'deepclean', 'contests', 'history', 'staff'],
   staff: ['tasks', 'notifications'],
 }
 

@@ -476,7 +476,7 @@ input {
 .shell-account__card {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
   padding: var(--space-1);
 }
@@ -527,9 +527,48 @@ input {
   white-space: nowrap;
 }
 
-.shell-account__logout {
+.shell-account__actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+/* The password action is a compact pen-only square; Sign out takes the rest
+   of the row. */
+.shell-account__action {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 var(--space-1);
+  font-size: var(--text-xs);
+}
+
+.shell-account__password {
+  flex: 0 0 auto;
+  width: 40px;
+  padding: 0;
+}
+
+.password-with-rules {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.app-shell[data-collapsed] .shell-account__card {
+  justify-content: center;
+  padding: 0;
+}
+
+.app-shell[data-collapsed] .shell-account__actions {
+  flex-direction: column;
+}
+
+.app-shell[data-collapsed] .shell-account__action {
+  min-height: 40px;
+  padding: 0;
+}
+
+.app-shell[data-collapsed] .shell-account__password {
   width: 100%;
-  font-size: var(--text-sm);
 }
 
 /* Collapsed rail: icons only; labels stay in the accessibility tree */
@@ -539,7 +578,8 @@ input {
 }
 
 .app-shell[data-collapsed] .shell-brand,
-.app-shell[data-collapsed] .shell-account__card {
+.app-shell[data-collapsed] .shell-account__avatar,
+.app-shell[data-collapsed] .shell-account__text {
   display: none;
 }
 
@@ -549,7 +589,7 @@ input {
 }
 
 .app-shell[data-collapsed] .shell-nav__label,
-.app-shell[data-collapsed] .shell-account__logout-label {
+.app-shell[data-collapsed] .shell-account__action-label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -565,10 +605,6 @@ input {
   min-width: 18px;
   height: 18px;
   padding: 0 4px;
-}
-
-.app-shell[data-collapsed] .shell-account__logout {
-  padding: 0;
 }
 
 .shell-main {
@@ -1028,6 +1064,16 @@ input {
 .salons-table th:nth-child(6), .salons-table td:nth-child(6) { width: 18%; }
 .salons-table tfoot td { width: auto; }
 
+/* Checklist days (days-table.tsx). */
+.days-table th:nth-child(1), .days-table td:nth-child(1) { width: 16%; }
+.days-table th:nth-child(2), .days-table td:nth-child(2) { width: 22%; }
+.days-table th:nth-child(3), .days-table td:nth-child(3) { width: 20%; }
+.days-table th:nth-child(4), .days-table td:nth-child(4) { width: 16%; }
+.days-table th:nth-child(5), .days-table td:nth-child(5) { width: 14%; }
+.days-table th:nth-child(6), .days-table td:nth-child(6) { width: 12%; }
+.days-table--own th, .days-table--own td { width: auto; }
+.days-table tfoot td { width: auto; }
+
 .muted {
   color: var(--muted);
 }
@@ -1222,7 +1268,9 @@ input {
   }
 
   .users-table td:nth-child(n),
-  .salons-table td:nth-child(n) {
+  .salons-table td:nth-child(n),
+  .days-table td:nth-child(n),
+  .days-table tfoot td {
     width: auto;
   }
 
@@ -1324,7 +1372,8 @@ input {
 
   /* Room under the last card so the docked footer never covers it. */
   .users-table,
-  .salons-table {
+  .salons-table,
+  .days-table {
     margin-bottom: calc(52px + env(safe-area-inset-bottom));
   }
 }
@@ -1842,6 +1891,16 @@ input {
      The bar spans the content gutter and is painted with the canvas so cards
      scrolling underneath never show through. */
   /* Phone/tablet: the action is an icon-only key (its name stays for screen readers). */
+  .filter-chevron {
+    display: none;
+  }
+
+  .checklists-actions .btn.checklists-filter[data-slot='select-trigger'] {
+    width: 40px;
+    justify-content: center;
+    padding: 0;
+  }
+
   .settings-tabs__action {
     width: 40px;
     min-height: 40px;
@@ -1946,6 +2005,581 @@ input {
   padding: 0 var(--space-3);
   gap: 6px;
   font-size: var(--text-xs);
+}
+
+.pill--bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+/* Checklists (modules/checklists): the salon day. */
+/* Filters sit right, before the page action: salon, then dates, then Edit checklists. */
+.checklists-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.checklists-filter {
+  width: 200px;
+}
+
+/* The salon select and the date button are primary buttons like Edit checklists (.btn
+   primary). The select trigger's own field look is undone here. On phone and tablet they
+   shrink to their icon, as .settings-tabs__action does. */
+.checklists-actions .btn[data-slot='select-trigger'] {
+  width: auto;
+  font-size: var(--text-sm);
+  border: 0;
+  background-color: var(--btn-face);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--btn-face) 86%, var(--color-pure-white)) 0%,
+    var(--btn-face) 100%
+  );
+  color: var(--btn-label);
+  font-weight: 600;
+}
+
+.checklists-actions .btn[data-open] {
+  transform: translateY(1px);
+  filter: brightness(0.97);
+  box-shadow:
+    inset 0 1px 0 var(--bevel-highlight),
+    inset 0 2px 4px var(--bevel-shade);
+}
+
+.filter-chevron {
+  opacity: 0.85;
+}
+
+.checklists-filter {
+  max-width: 220px;
+}
+
+.checklists-filter .settings-tabs__action-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Salon picker (checklists-page.tsx): several salons, a tick box per row. */
+.salon-picker {
+  min-width: 240px;
+}
+
+.salon-picker__all,
+.salon-picker [data-slot='select-item'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.salon-picker__all {
+  font-weight: 600;
+}
+
+.salon-picker__all[data-highlighted] {
+  background: var(--accent-soft);
+}
+
+.salon-picker [data-slot='select-item'][data-selected] {
+  font-weight: 500;
+}
+
+.salon-picker__box {
+  display: grid;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--btn-label);
+}
+
+.salon-picker__box[data-checked],
+[data-selected] > .salon-picker__box {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.salon-picker__separator {
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--line);
+}
+
+/* An empty days table keeps its 70dvh body; the illustration and message sit in its middle. */
+/* Stronger than the table's own cell rules (column widths on desktop, card cells on phone),
+   so the one empty cell spans the whole body and centres its content both ways. */
+.data-table tbody tr.days-table__empty td:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: max(228px, calc(70dvh - 85px));
+  padding: var(--space-6);
+  border-bottom: 0;
+}
+
+.data-table tbody tr.days-table__empty td:first-child::before {
+  content: none;
+}
+
+@media (max-width: 640px) {
+  .data-table tbody tr.days-table__empty td:first-child {
+    height: max(228px, calc(70dvh - 120px));
+  }
+}
+
+.days-table__empty:hover td {
+  background: transparent;
+}
+
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.empty-state__art {
+  width: 160px;
+  height: 120px;
+}
+
+.empty-state__text {
+  max-width: 320px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+/* Month pager in the days table footer (month-pager.tsx). */
+.month-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.month-pager__label {
+  min-width: 120px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+}
+
+.month-pager__step {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--secondary-ink);
+  cursor: pointer;
+}
+
+.month-pager__step:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.month-pager__step:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.date-range__reset {
+  margin-top: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Date range popup (defaultcomponents/date-range-button.tsx). */
+.date-range__popup {
+  z-index: 60;
+  width: 296px;
+  padding: var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  transition:
+    opacity 180ms cubic-bezier(0.2, 0, 0, 1),
+    transform 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.date-range__popup[data-starting-style],
+.date-range__popup[data-ending-style] {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.date-range__popup[data-ending-style] {
+  transition-duration: 140ms;
+}
+
+.date-range__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+
+.date-range__heading {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.date-range__nav {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.date-range__nav:hover:not([data-disabled]) {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.date-range__nav[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.date-range__grid {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.date-range__grid [data-slot='calendar-weekday'] {
+  padding-bottom: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  text-align: center;
+}
+
+/* The calendar is a table: days are cells, so no display change here. */
+.date-range__grid [data-slot='calendar-day'] {
+  width: 38px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  text-align: center;
+  vertical-align: middle;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.date-range__grid [data-slot='calendar-day']:hover:not([data-disabled]) {
+  background: var(--surface-2);
+}
+
+.date-range__grid [data-slot='calendar-day'][data-outside] {
+  color: var(--muted);
+}
+
+.date-range__grid [data-slot='calendar-day'][data-today] {
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.date-range__grid [data-slot='calendar-day'][data-range-middle],
+.date-range__grid [data-slot='calendar-day'][data-preview] {
+  border-radius: 0;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.date-range__grid [data-slot='calendar-day'][data-range-start],
+.date-range__grid [data-slot='calendar-day'][data-range-end] {
+  background: var(--accent);
+  color: var(--btn-label);
+  font-weight: 700;
+}
+
+.date-range__grid [data-slot='calendar-day'][data-disabled] {
+  color: var(--muted);
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.date-range__hint {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.day-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.day-progress__bar {
+  display: block;
+  width: 72px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+
+.day-progress__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--warn);
+}
+
+.day-progress__bar > span[data-full] {
+  background: var(--ok);
+}
+
+.today-checklist {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.day-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.day-lists__title {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.day-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-items li + li {
+  border-top: 1px solid var(--line);
+}
+
+/* Large tick targets for phones. */
+.day-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.day-item[data-checked] > span:last-child {
+  color: var(--muted);
+}
+
+.day-item__box {
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  place-items: center;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--btn-label);
+  cursor: pointer;
+}
+
+.day-item__box[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.day-item__box:disabled,
+.day-item__box[data-disabled] {
+  cursor: default;
+}
+
+.day-item__box[data-readonly],
+.day-item__box[aria-readonly='true'] {
+  cursor: default;
+}
+
+
+/* Checklist editor: drawer cards, a title band per list, quiet tools on each row. */
+.list-editor__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.drawer-card__title.list-editor__head {
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
+  color: var(--ink);
+  font-size: var(--text-sm);
+}
+
+div.list-editor__head {
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--card-head-bg);
+}
+
+.list-editor__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.list-editor__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list-editor__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+}
+
+.list-editor__item + .list-editor__item {
+  border-top: 1px solid var(--line);
+}
+
+.list-editor__text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.list-editor__tools {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.list-editor__tool {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.list-editor__tool:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.list-editor__tool:disabled {
+  cursor: not-allowed;
+  opacity: 0.3;
+}
+
+.list-editor__add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.list-editor__add:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.list-editor__form {
+  display: grid;
+  flex: 1;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-2) 0;
+}
+
+.list-editor__form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.day-lists--stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.checklists-today {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-right: var(--space-2);
+}
+
+.settings-tabs [data-slot='tabs-tab'] {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .checklists-today .pill {
+    display: none;
+  }
+
+
+  /* Still on the right, as on desktop. */
+  .checklists-actions {
+    flex-wrap: nowrap;
+  }
+}
+
+@media (max-width: 800px) {
+  .day-lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Permissions (permissions-tab.tsx, permissions-drawer.tsx): a raised card per role. */

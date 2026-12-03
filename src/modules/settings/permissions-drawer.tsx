@@ -11,7 +11,7 @@ import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
 import { X } from 'lucide-react'
 import { savePermissions } from '@/api/permissions'
 import { ApiError } from '@/api/session'
-import { isLocked, MENU_KEYS, menuLabel, type MenuKey, type MenuRole } from '@/lib/menus'
+import { isLocked, lockedReason, MENU_KEYS, menuLabel, type MenuKey, type MenuRole } from '@/lib/menus'
 import { MenuGlyph } from '@/modules/shell/menu-glyph'
 
 type FormProps = {
@@ -72,7 +72,7 @@ function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormP
                     <span id={`menu-${key}`}>{menuLabel(key)}</span>
                     {locked && (
                       <span id={`menu-${key}-why`} className="menu-switch__why">
-                        Staff cannot manage accounts.
+                        {lockedReason(key)}
                       </span>
                     )}
                   </span>
