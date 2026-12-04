@@ -5,6 +5,7 @@ const labels: Record<DayStatus, [string, string]> = {
   in_progress: ['In progress', 'pill--warn'],
   not_started: ['Not started', 'pill--none'],
   missed: ['Missed', 'pill--bad'],
+  exempt: ['Off day', 'pill--off'],
 }
 
 export function DayStatusPill({ status }: { status: DayStatus }) {

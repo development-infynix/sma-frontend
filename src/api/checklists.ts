@@ -1,6 +1,6 @@
 import { requestData } from './session'
 
-export type DayStatus = 'not_started' | 'in_progress' | 'submitted' | 'missed'
+export type DayStatus = 'not_started' | 'in_progress' | 'submitted' | 'missed' | 'exempt'
 
 export type DaySummary = {
   salonId: string
@@ -11,6 +11,19 @@ export type DaySummary = {
   submittedAt: string | null
   done: number
   total: number
+  /** Where a submitted day is in its approvals: cluster manager, then admin. */
+  approval: 'waiting_cluster' | 'waiting_admin' | 'approved' | 'expired' | null
+  /** Deadlines in force (India time, HH:MM): ticking and submitting, then approving; null: none. */
+  submitBy: string | null
+  approveBy: string | null
+  /** False until the day's checklists close: approving opens then. */
+  approvalOpen: boolean
+  /** False when the salon has no cluster manager: admin approves alone. */
+  needsCluster: boolean
+  clusterApprovedAt: string | null
+  clusterApprovedBy: string | null
+  adminApprovedAt: string | null
+  adminApprovedBy: string | null
 }
 
 export type DayItem = { id: string; text: string; checked: boolean }
@@ -24,6 +37,8 @@ export type DayList = {
 }
 export type Day = DaySummary & {
   submittedByName: string | null
+  /** Ticking and submitting is over for this day (past day, or after the deadline). */
+  fillClosed: boolean
   lists: DayList[]
 }
 
@@ -51,6 +66,23 @@ export function getDay(salonId: string, date: string): Promise<Day> {
 
 export function tickItem(salonId: string, date: string, itemId: string, checked: boolean): Promise<Day> {
   return requestData<Day>(`/records/${salonId}/${date}/items/${itemId}`, json('PATCH', { checked }))
+}
+
+/** Checklist config: deadlines (India time, null for no limit) and weekdays off (0 Sunday … 6 Saturday). */
+export type Deadlines = { submitBy: string | null; approveBy: string | null; exemptDays: number[] }
+
+export function getDeadlines(): Promise<Deadlines> {
+  return requestData<Deadlines>('/checklists/config')
+}
+
+/** Admin: the whole config at once. */
+export function saveDeadlines(deadlines: Deadlines): Promise<Deadlines> {
+  return requestData<Deadlines>('/checklists/config', json('PUT', deadlines))
+}
+
+/** The cluster manager (first) or admin (after) approves a submitted day. */
+export function approveDay(salonId: string, date: string): Promise<Day> {
+  return requestData<Day>(`/records/${salonId}/${date}/approve`, json('POST'))
 }
 
 /** One list's Save: several ticks together. */

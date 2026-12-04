@@ -1,3 +1,4 @@
+import offDayArt from '@/assets/illustrations/off-day.svg?raw'
 /**
  * The illustration for an empty list: a clipboard with a checklist and a calendar page.
  * Drawn with design tokens, so it follows the theme (design.md §2).
@@ -35,12 +36,30 @@ function EmptyIllustration() {
   )
 }
 
-/** An empty list's message, centred under its illustration. */
-export function EmptyState({ message }: { message: string }) {
+/**
+ * A day off: the client's "Closed sign" illustration (Storyset by Freepik). It keeps its own colours,
+ * which read on both themes; only its pink is the primary colour. Checked: shapes only, no scripts or links.
+ */
+function OffDayIllustration() {
+  return <span className="empty-state__art empty-state__art--scene" aria-hidden="true" dangerouslySetInnerHTML={{ __html: offDayArt }} />
+}
+
+/** An empty state: a message (and an optional line under it), centred under its illustration. */
+export function EmptyState({
+  message,
+  detail,
+  art = 'checklist',
+}: {
+  message: string
+  detail?: string
+  /** Which illustration: an empty checklist (default) or a day off. */
+  art?: 'checklist' | 'off-day'
+}) {
   return (
     <div className="empty-state">
-      <EmptyIllustration />
-      <p className="empty-state__text">{message}</p>
+      {art === 'off-day' ? <OffDayIllustration /> : <EmptyIllustration />}
+      <p className={detail ? 'empty-state__title' : 'empty-state__text'}>{message}</p>
+      {detail && <p className="empty-state__text">{detail}</p>}
     </div>
   )
 }

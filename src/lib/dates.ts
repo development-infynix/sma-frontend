@@ -25,3 +25,9 @@ export function formatDay(date: string): string {
 export function formatTime(iso: string): string {
   return new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date(iso))
 }
+
+/** "16:00" → "4:00 pm". */
+export function clockLabel(time: string): string {
+  const [hours, minutes] = time.split(':').map(Number) as [number, number]
+  return `${hours % 12 === 0 ? 12 : hours % 12}:${String(minutes).padStart(2, '0')} ${hours < 12 ? 'am' : 'pm'}`
+}

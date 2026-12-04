@@ -13,6 +13,9 @@ const api = vi.hoisted(() => ({
   tickItem: vi.fn(),
   tickItems: vi.fn(),
   submitList: vi.fn(),
+  approveDay: vi.fn(),
+  getDeadlines: vi.fn(),
+  saveDeadlines: vi.fn(),
   listChecklists: vi.fn(),
   editChecklists: { addItem: vi.fn(), deleteItem: vi.fn(), createList: vi.fn(), renameList: vi.fn(), renameItem: vi.fn(), deleteList: vi.fn(), orderLists: vi.fn(), orderItems: vi.fn() },
 }))
@@ -20,12 +23,16 @@ vi.mock('@/api/checklists', () => api)
 afterEach(() => vi.clearAllMocks())
 
 const salon: SalonSummary = { id: 's1', name: 'Edappally', code: 'EDP', location: 'Kochi', managerId: 'm1', clusterId: null, managerName: 'Anjali', clusterName: null }
+const approvals = { approval: null, submitBy: null, approveBy: null, approvalOpen: true, needsCluster: true, clusterApprovedAt: null, clusterApprovedBy: null, adminApprovedAt: null, adminApprovedBy: null } as const
 const day = (checked: boolean[], status: Day['status'] = 'in_progress'): Day => ({
+  ...approvals,
+  fillClosed: status === 'submitted',
   salonId: 's1', salonName: 'Edappally', date: '2026-12-03', status, managerName: 'Anjali', submittedAt: status === 'submitted' ? '2026-12-03T04:12:00Z' : null,
   submittedByName: status === 'submitted' ? 'Anjali' : null, done: checked.filter(Boolean).length, total: checked.length,
   lists: [{ id: 'l1', name: 'Hygiene', submittedAt: status === 'submitted' ? '2026-12-03T04:12:00Z' : null, submittedByName: status === 'submitted' ? 'Anjali' : null, items: checked.map((c, i) => ({ id: `i${i}`, text: `Item ${i}`, checked: c })) }],
 })
 const summary = (status: DaySummary['status'], date = '2026-12-03'): DaySummary => ({
+  ...approvals,
   salonId: 's1', salonName: 'Edappally', date, status, managerName: null, submittedAt: null, done: 0, total: 0,
 })
 
@@ -169,8 +176,102 @@ describe('cluster manager and admin', () => {
     render(<ChecklistsPage role="cluster" salons={[salon]} days={{ items: [summary('in_progress')], nextBefore: null }} />)
     await user.click(screen.getByRole('button', { name: /Edappally/ }))
     const drawer = within(await screen.findByRole('dialog'))
+    expect(drawer.getByRole('tab', { name: 'Checklists' })).toBeTruthy()
     expect(await drawer.findByText(/Submitted at .* by Anjali/)).toBeTruthy()
     expect(drawer.getByText('Not submitted yet')).toBeTruthy()
+  })
+
+  it('the Approval tab: the cluster manager approves when it is their turn, then admin', async () => {
+    const user = userEvent.setup()
+    const waiting = { ...day([true], 'submitted'), approval: 'waiting_cluster' as const, submittedByName: 'Anjali' }
+    api.getDay.mockResolvedValue(waiting)
+    api.approveDay.mockResolvedValue({ ...waiting, approval: 'waiting_admin', clusterApprovedAt: '2026-12-03T05:00:00Z', clusterApprovedBy: 'Rahul' })
+    render(
+      <>
+        <ChecklistsPage role="cluster" salons={[salon]} days={{ items: [{ ...summary('submitted'), approval: 'waiting_cluster' }], nextBefore: null }} />
+        <Toaster />
+      </>,
+    )
+    expect(screen.getByRole('button', { name: /Edappally/ }).textContent).toContain('Waiting for you to approve')
+    await user.click(screen.getByRole('button', { name: /Edappally/ }))
+    const drawer = within(await screen.findByRole('dialog'))
+    await user.click(drawer.getByRole('tab', { name: 'Approval' }))
+    await user.click(await drawer.findByRole('button', { name: 'Approve' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Approve' }))
+    expect(api.approveDay).toHaveBeenCalledWith('s1', '2026-12-03')
+    expect(await drawer.findByText(/Approved by Rahul/)).toBeTruthy()
+    expect(drawer.getByText('Waiting for admin.')).toBeTruthy()
+    expect(drawer.queryByRole('button', { name: 'Approve' })).toBeNull()
+    expect(screen.getByText('Checklist approved')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Edappally/ }).textContent).toContain('Waiting for admin')
+  })
+
+  it('admin sets deadlines in the editor; approvals must close after checklists', async () => {
+    const user = userEvent.setup()
+    api.listChecklists.mockResolvedValue([])
+    api.getDeadlines.mockResolvedValue({ submitBy: null, approveBy: null, exemptDays: [] })
+    api.saveDeadlines.mockResolvedValue({ submitBy: '16:00', approveBy: '18:00', exemptDays: [0] })
+    render(<ChecklistsPage role="admin" salons={[salon]} days={{ items: [], nextBefore: null }} />)
+    await user.click(screen.getByRole('button', { name: 'Edit checklists' }))
+    const drawer = within(await screen.findByRole('dialog'))
+    await user.click(drawer.getByRole('tab', { name: 'Config' }))
+    await user.click(await drawer.findByRole('checkbox', { name: 'Sunday' }))
+    const close = await drawer.findByLabelText('Checklists close at')
+    const approve = drawer.getByLabelText('Approvals close at')
+    await user.type(close, '18:00')
+    await user.type(approve, '16:00')
+    expect(drawer.getByRole('alert').textContent).toBe('Approvals must close after the checklists close.')
+    await user.clear(close)
+    await user.type(close, '16:00')
+    await user.clear(approve)
+    await user.type(approve, '18:00')
+    await user.click(drawer.getByRole('button', { name: 'Save' }))
+    expect(api.saveDeadlines).toHaveBeenCalledWith({ submitBy: '16:00', approveBy: '18:00', exemptDays: [0] })
+  })
+
+  it('after the deadline the lists are closed for the salon manager', async () => {
+    const user = userEvent.setup()
+    render(<ChecklistsPage role="manager" salons={[salon]} today={{ ...day([true, false]), submitBy: '16:00', fillClosed: true, status: 'missed' }} />)
+    expect(screen.getByText('Closed at 4:00 pm')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Hygiene/ }).textContent).toContain('Closed, not submitted')
+    await user.click(screen.getByRole('button', { name: /Hygiene/ }))
+    const drawer = within(await screen.findByRole('dialog'))
+    expect(drawer.queryByRole('button', { name: 'Submit' })).toBeNull()
+  })
+
+  it('a day off shows an off-day screen instead of lists', () => {
+    render(<ChecklistsPage role="manager" salons={[salon]} today={{ ...day([false]), status: 'exempt', fillClosed: true }} />)
+    expect(screen.getByText("It's an off day")).toBeTruthy()
+    expect(screen.getByText('No checklists today. Enjoy the break.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Hygiene/ })).toBeNull()
+  })
+
+  it('an off day keeps its card; its drawer shows the off-day picture', async () => {
+    const user = userEvent.setup()
+    const off = { ...summary('exempt', '2026-12-04'), status: 'exempt' as const }
+    api.getDay.mockResolvedValue({ ...day([false]), date: '2026-12-04', status: 'exempt', fillClosed: true })
+    render(<ChecklistsPage role="cluster" salons={[salon]} days={{ items: [off], nextBefore: null }} />)
+    expect(screen.getByText('Off day', { selector: '.pill' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: /Edappally/ }))
+    const drawer = within(await screen.findByRole('dialog'))
+    expect(drawer.getByText("It's an off day")).toBeTruthy()
+    expect(drawer.getByText(/No checklists and nothing to approve for Edappally on/)).toBeTruthy()
+    expect(drawer.queryByRole('tab')).toBeNull()
+    expect(drawer.getByRole('heading', { name: /Edappally · / })).toBeTruthy()
+  })
+
+  it('the Approval tab is off until the checklists close', async () => {
+    const user = userEvent.setup()
+    const waiting = { ...day([true], 'submitted'), approval: 'waiting_cluster' as const, approvalOpen: false, submitBy: '16:00' }
+    api.getDay.mockResolvedValue(waiting)
+    render(<ChecklistsPage role="cluster" salons={[salon]} days={{ items: [{ ...summary('submitted'), approval: 'waiting_cluster', approvalOpen: false, submitBy: '16:00' }], nextBefore: null }} />)
+    expect(screen.getByRole('button', { name: /Edappally/ }).textContent).toContain('Approval opens at 4:00 pm')
+    await user.click(screen.getByRole('button', { name: /Edappally/ }))
+    const drawer = within(await screen.findByRole('dialog'))
+    const tab = drawer.getByRole('tab', { name: 'Approval' })
+    expect(tab.getAttribute('aria-disabled') === 'true' || tab.hasAttribute('disabled') || tab.hasAttribute('data-disabled')).toBe(true)
+    await user.click(tab)
+    expect(drawer.queryByRole('button', { name: 'Approve' })).toBeNull()
   })
 
   it('says when a salon-less manager has nothing', () => {

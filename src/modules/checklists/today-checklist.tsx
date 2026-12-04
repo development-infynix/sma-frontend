@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { MdCheckCircle, MdChecklist } from 'react-icons/md'
 import type { Day } from '@/api/checklists'
+import { EmptyState } from '@/defaultcomponents/empty-state'
 import { ListTickDrawer } from './list-tick-drawer'
 
 type DayList = Day['lists'][number]
@@ -14,6 +15,15 @@ export function TodayChecklist({ day, onDay }: { day: Day; onDay: (day: Day) => 
   const submitted = day.status === 'submitted'
   const open = day.lists.find((list) => list.id === openId) ?? null
 
+  // A day off (admin's config): no lists to fill in today.
+  if (day.status === 'exempt') {
+    return (
+      <div className="day-cards__empty">
+        <EmptyState art="off-day" message="It's an off day" detail="No checklists today. Enjoy the break." />
+      </div>
+    )
+  }
+
   return (
     <div className="today-checklist">
       <ul className="role-cards list-cards">
@@ -21,6 +31,7 @@ export function TodayChecklist({ day, onDay }: { day: Day; onDay: (day: Day) => 
           const done = list.items.filter((item) => item.checked).length
           const complete = done === list.items.length
           const sent = Boolean(list.submittedAt) || submitted
+          const closed = day.fillClosed && !sent
           return (
             <li key={list.id}>
               <button
@@ -35,7 +46,7 @@ export function TodayChecklist({ day, onDay }: { day: Day; onDay: (day: Day) => 
                 </span>
                 <span className="role-card__name">{list.name}</span>
                 <span className="role-card__meta">
-                  {sent ? 'Submitted' : complete ? 'All ticked, ready to submit' : `${list.items.length - done} left`}
+                  {sent ? 'Submitted' : day.status === 'exempt' ? 'Off day' : closed ? 'Closed, not submitted' : complete ? 'All ticked, ready to submit' : `${list.items.length - done} left`}
                 </span>
                 <span className="list-card__progress" aria-hidden="true">
                   <span style={{ width: `${Math.round((done / Math.max(list.items.length, 1)) * 100)}%` }} />
@@ -48,7 +59,7 @@ export function TodayChecklist({ day, onDay }: { day: Day; onDay: (day: Day) => 
           )
         })}
       </ul>
-      <ListTickDrawer day={day} list={open} readOnly={submitted} onClose={() => setOpenId(null)} onSaved={onDay} />
+      <ListTickDrawer day={day} list={open} readOnly={submitted || day.fillClosed} onClose={() => setOpenId(null)} onSaved={onDay} />
     </div>
   )
 }

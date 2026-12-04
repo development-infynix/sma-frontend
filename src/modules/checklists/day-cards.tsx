@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react'
-import type { DaySummary } from '@/api/checklists'
+import type { Day, DaySummary } from '@/api/checklists'
+import type { Role } from '@/api/session'
 import { EmptyState } from '@/defaultcomponents/empty-state'
-import { formatDay, formatTime } from '@/lib/dates'
+import { clockLabel, formatDay, formatTime } from '@/lib/dates'
 import { DayDrawer } from './day-drawer'
 import { DayStatusPill } from './day-status'
 
@@ -13,12 +14,18 @@ export function DayCards({
   days,
   showSalon = true,
   footer,
+  role,
+  onDayChanged,
   empty = 'No days here: the salons were not in the app yet.',
 }: {
   days: DaySummary[]
   showSalon?: boolean
   /** Under the cards: Load earlier days. */
   footer?: ReactNode
+  /** Who is looking: whose turn it is to approve. */
+  role: Role
+  /** A day changed in its drawer (approved). */
+  onDayChanged?: (day: Day) => void
   empty?: string
 }) {
   const [selected, setSelected] = useState<DaySummary | null>(null)
@@ -49,6 +56,21 @@ export function DayCards({
             <span className="role-card__count">{day.total === 0 ? 'Nothing ticked' : `${day.done} of ${day.total} ticked`}</span>
             {day.submittedAt && <span className="role-card__meta">Submitted {formatTime(day.submittedAt)}</span>}
           </span>
+          {day.approval && (
+            <span className="day-card__approval" data-approval={day.approval}>
+              {!day.approvalOpen && day.submitBy && day.approval !== 'approved'
+                ? `Approval opens at ${clockLabel(day.submitBy)}`
+                : day.approval === 'approved'
+                ? 'Approved'
+                : day.approval === 'expired'
+                  ? 'Not approved in time'
+                : (role === 'cluster' && day.approval === 'waiting_cluster') || (role === 'admin' && day.approval === 'waiting_admin')
+                  ? 'Waiting for you to approve'
+                  : day.approval === 'waiting_cluster'
+                    ? 'Waiting for the cluster manager'
+                    : 'Waiting for admin'}
+            </span>
+          )}
         </button>
       </li>
     )
@@ -73,7 +95,12 @@ export function DayCards({
         )}
       </div>
       {footer}
-      <DayDrawer summary={selected} onClose={() => setSelected(null)} />
+      <DayDrawer
+        summary={selected}
+        role={role}
+        onClose={() => setSelected(null)}
+        onChanged={(changed) => onDayChanged?.(changed)}
+      />
     </div>
   )
 }

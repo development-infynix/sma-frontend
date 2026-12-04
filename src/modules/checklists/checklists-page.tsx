@@ -18,7 +18,7 @@ import { ApiError } from '@/api/session'
 import type { Role, SalonSummary } from '@/api/session'
 import { DateButton } from '@/defaultcomponents/date-button'
 import { Loader } from '@/defaultcomponents/loader'
-import { addDays, todayInKolkata } from '@/lib/dates'
+import { addDays, clockLabel, todayInKolkata } from '@/lib/dates'
 import { NoSalons } from '@/modules/settings/no-salons'
 import { DayStatusPill } from './day-status'
 import { DayCards } from './day-cards'
@@ -84,8 +84,26 @@ function useDayView(salonIds: string[] | null, active: boolean, initial?: Pages)
     }
   }
 
+  /** Puts a changed day (an approval) back into the cards shown. */
+  function replace(changed: Day) {
+    setPages((shown) =>
+      shown.data
+        ? {
+            ...shown,
+            data: {
+              ...shown.data,
+              items: shown.data.items.map((item) =>
+                item.salonId === changed.salonId && item.date === changed.date ? { ...item, ...changed } : item,
+              ),
+            },
+          }
+        : shown,
+    )
+  }
+
   const data = pages.key === key ? pages.data : undefined
   return {
+    replace,
     data: data?.items,
     error: pages.key === key ? pages.error : undefined,
     calendar: <DateButton value={start} onChange={setStart} max={today} label="Days from" />,
@@ -155,7 +173,7 @@ function SalonPicker({ salons, value, onChange }: { salons: SalonSummary[]; valu
 }
 
 function DaysBody({ view, noSalon = false }: { view: ReturnType<typeof useDayView>; noSalon?: boolean }) {
-  if (noSalon) return <DayCards days={[]} empty="Choose at least one salon." />
+  if (noSalon) return <DayCards days={[]} role="admin" empty="Choose at least one salon." />
   if (view.error) return <p className="user-form__error" role="alert">{view.error}</p>
   if (!view.data) return <Loader fill label="Loading days…" />
   return null
@@ -171,8 +189,8 @@ function SalonDays({ role, salons, initial }: { role: Role; salons: SalonSummary
   const view = useDayView(everySalon ? null : chosen, true, initial)
 
   return (
-    <section className="settings-tabs" aria-label="Salon checklists">
-      <div className="settings-tabs__bar">
+    <section className="settings-tabs checklists-page" aria-label="Salon checklists">
+      <div className="settings-tabs__bar checklists-bar">
         <div className="settings-tabs__actions checklists-actions">
           {salons.length > 1 && <SalonPicker salons={salons} value={chosen} onChange={setChosen} />}
           {view.calendar}
@@ -189,7 +207,11 @@ function SalonDays({ role, salons, initial }: { role: Role; salons: SalonSummary
           )}
         </div>
       </div>
-      {view.data ? <DayCards days={view.data} footer={view.footer} /> : <DaysBody view={view} noSalon={chosen.length === 0} />}
+      {view.data ? (
+        <DayCards days={view.data} footer={view.footer} role={role} onDayChanged={view.replace} />
+      ) : (
+        <DaysBody view={view} noSalon={chosen.length === 0} />
+      )}
       {role === 'admin' && <ListEditorDrawer open={editing} onOpenChange={setEditing} />}
     </section>
   )
@@ -203,8 +225,8 @@ function ManagerChecklist({ initial }: { initial: Day }) {
 
 
   return (
-    <Tabs className="settings-tabs" value={section} onValueChange={(value) => setSection(String(value))}>
-      <div className="settings-tabs__bar">
+    <Tabs className="settings-tabs checklists-page" value={section} onValueChange={(value) => setSection(String(value))}>
+      <div className="settings-tabs__bar checklists-bar">
         <TabsList aria-label="Checklist sections">
           <TabsTab value="today">Today</TabsTab>
           <TabsTab value="past">Past days</TabsTab>
@@ -213,6 +235,11 @@ function ManagerChecklist({ initial }: { initial: Day }) {
           {section === 'today' ? (
             <>
               <span className="checklists-today">
+                {day.submitBy && day.status !== 'submitted' && day.status !== 'exempt' && (
+                  <span className="checklists-today__deadline">
+                    {day.fillClosed ? `Closed at ${clockLabel(day.submitBy)}` : `Submit by ${clockLabel(day.submitBy)}`}
+                  </span>
+                )}
                 <DayStatusPill status={day.status} />
               </span>
             </>
@@ -225,7 +252,7 @@ function ManagerChecklist({ initial }: { initial: Day }) {
         <TodayChecklist day={day} onDay={setDay} />
       </TabsPanel>
       <TabsPanel value="past">
-        {view.data ? <DayCards days={view.data} showSalon={false} footer={view.footer} /> : <DaysBody view={view} />}
+        {view.data ? <DayCards days={view.data} showSalon={false} footer={view.footer} role="manager" /> : <DaysBody view={view} />}
       </TabsPanel>
     </Tabs>
   )
@@ -240,7 +267,7 @@ type ChecklistsPageProps = {
   days?: Pages
 }
 
-/** Checklists (checklist-plan.md). Same layout as Settings: tabs or filters left, action right. */
+/** Checklists (checklist-module.md). Same layout as Settings: tabs or filters left, action right. */
 export function ChecklistsPage({ role, salons, today, days }: ChecklistsPageProps) {
   if (role !== 'admin' && salons.length === 0) return <NoSalons />
   if (role === 'manager' && today) return <ManagerChecklist initial={today} />
