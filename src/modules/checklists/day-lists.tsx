@@ -1,6 +1,7 @@
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
 import { Check } from 'lucide-react'
 import type { Day } from '@/api/checklists'
+import { formatTime } from '@/lib/dates'
 
 type DayListsProps = {
   day: Day
@@ -12,7 +13,10 @@ type DayListsProps = {
   stacked?: boolean
 }
 
-/** The day's lists as cards; each item a large tick target. */
+/**
+ * The day's lists as cards; each item a large tick target. Each card says when its list was
+ * submitted and by whom (days submitted before lists were submitted one by one use the day's time).
+ */
 export function DayLists({ day, onTick, busy, stacked = false }: DayListsProps) {
   if (day.lists.length === 0) {
     return <p className="table-card table-card__empty">Nothing was ticked on this day.</p>
@@ -21,6 +25,8 @@ export function DayLists({ day, onTick, busy, stacked = false }: DayListsProps) 
     <div className={stacked ? 'day-lists day-lists--stacked' : 'day-lists'}>
       {day.lists.map((list) => {
         const done = list.items.filter((item) => item.checked).length
+        const at = list.submittedAt ?? (day.status === 'submitted' ? day.submittedAt : null)
+        const by = list.submittedAt ? list.submittedByName : day.submittedByName
         return (
           <section key={list.id} className="drawer-card" aria-labelledby={`list-${list.id}`}>
             <h3 id={`list-${list.id}`} className="drawer-card__title day-lists__title">
@@ -29,6 +35,9 @@ export function DayLists({ day, onTick, busy, stacked = false }: DayListsProps) 
                 {done}/{list.items.length}
               </span>
             </h3>
+            <p className="day-lists__sent" data-sent={at ? true : undefined}>
+              {at ? `Submitted at ${formatTime(at)}${by ? ` by ${by}` : ''}` : 'Not submitted yet'}
+            </p>
             <ul className="day-items">
               {list.items.map((item) => (
                 <li key={item.id}>

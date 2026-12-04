@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { getDay, listDays } from '@/api/checklists'
+import { getDay, listDayPage } from '@/api/checklists'
 import { ApiError } from '@/api/session'
 import { Loader } from '@/defaultcomponents/loader'
 import { todayInKolkata } from '@/lib/dates'
@@ -14,8 +14,8 @@ export const Route = createFileRoute('/_authed/checklists')({
       return salon ? { today: await getDay(salon.id, todayInKolkata()) } : {}
     }
     if (actor.role !== 'admin' && bootstrap.salons.length === 0) return {}
-    // The first page: this month, every salon.
-    return { days: await listDays({ month: todayInKolkata().slice(0, 7) }) }
+    // The first page: about 100 cards, every salon.
+    return { days: await listDayPage() }
   },
   component: function ChecklistsRoute() {
     const { actor, bootstrap } = Route.useRouteContext()

@@ -14,25 +14,36 @@ export type DaySummary = {
 }
 
 export type DayItem = { id: string; text: string; checked: boolean }
+export type DayList = {
+  id: string
+  name: string
+  /** Set once its manager submitted the list; it is then locked. */
+  submittedAt: string | null
+  submittedByName: string | null
+  items: DayItem[]
+}
 export type Day = DaySummary & {
   submittedByName: string | null
-  lists: Array<{ id: string; name: string; items: DayItem[] }>
+  lists: DayList[]
 }
 
 export type Checklist = { id: string; name: string; items: Array<{ id: string; text: string }> }
 
 const json = (method: string, body: unknown = {}) => ({ method, body: JSON.stringify(body) })
 
-/** GET /records: salon days in scope, newest first; one month per page. */
-export function listDays(query: { salonIds?: string[]; month?: string; from?: string; to?: string } = {}): Promise<DaySummary[]> {
-  const params = new URLSearchParams()
-  if (query.month) params.set('month', query.month)
+/** GET /records?limit: about `limit` cards a page, newest first; `before` continues it. */
+export function listDayPage(query: { salonIds?: string[]; limit?: number; before?: string } = {}): Promise<{
+  items: DaySummary[]
+  nextBefore: string | null
+}> {
+  const params = new URLSearchParams({ limit: String(query.limit ?? DAY_PAGE_CARDS) })
   if (query.salonIds?.length) params.set('salonIds', query.salonIds.join(','))
-  if (query.from) params.set('from', query.from)
-  if (query.to) params.set('to', query.to)
-  const search = params.toString()
-  return requestData<DaySummary[]>(`/records${search ? `?${search}` : ''}`)
+  if (query.before) params.set('before', query.before)
+  return requestData(`/records?${params.toString()}`)
 }
+
+/** Cards per page: 7 salons × 14 days = 98. */
+export const DAY_PAGE_CARDS = 100
 
 export function getDay(salonId: string, date: string): Promise<Day> {
   return requestData<Day>(`/records/${salonId}/${date}`)
@@ -47,8 +58,14 @@ export function tickItems(salonId: string, date: string, items: Array<{ id: stri
   return requestData<Day>(`/records/${salonId}/${date}/items`, json('PATCH', { items }))
 }
 
-export function submitDay(salonId: string, date: string): Promise<Day> {
-  return requestData<Day>(`/records/${salonId}/${date}/submit`, json('POST'))
+/** Submits one list, saving its ticks first; the last list submits the day. */
+export function submitList(
+  salonId: string,
+  date: string,
+  listId: string,
+  items: Array<{ id: string; checked: boolean }> = [],
+): Promise<Day> {
+  return requestData<Day>(`/records/${salonId}/${date}/lists/${listId}/submit`, json('POST', { items }))
 }
 
 export function listChecklists(): Promise<Checklist[]> {

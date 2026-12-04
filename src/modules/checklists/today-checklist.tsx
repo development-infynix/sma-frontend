@@ -20,14 +20,23 @@ export function TodayChecklist({ day, onDay }: { day: Day; onDay: (day: Day) => 
         {day.lists.map((list: DayList) => {
           const done = list.items.filter((item) => item.checked).length
           const complete = done === list.items.length
+          const sent = Boolean(list.submittedAt) || submitted
           return (
             <li key={list.id}>
-              <button type="button" className="role-card list-card" data-complete={complete || undefined} onClick={() => setOpenId(list.id)}>
+              <button
+                type="button"
+                className="role-card list-card"
+                data-complete={complete || undefined}
+                data-submitted={sent || undefined}
+                onClick={() => setOpenId(list.id)}
+              >
                 <span className="role-card__icon" aria-hidden="true">
-                  {complete ? <MdCheckCircle size={22} /> : <MdChecklist size={22} />}
+                  {sent || complete ? <MdCheckCircle size={22} /> : <MdChecklist size={22} />}
                 </span>
                 <span className="role-card__name">{list.name}</span>
-                <span className="role-card__meta">{complete ? 'All ticked' : `${list.items.length - done} left`}</span>
+                <span className="role-card__meta">
+                  {sent ? 'Submitted' : complete ? 'All ticked, ready to submit' : `${list.items.length - done} left`}
+                </span>
                 <span className="list-card__progress" aria-hidden="true">
                   <span style={{ width: `${Math.round((done / Math.max(list.items.length, 1)) * 100)}%` }} />
                 </span>

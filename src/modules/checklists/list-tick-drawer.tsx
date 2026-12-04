@@ -1,16 +1,20 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { Check, X } from 'lucide-react'
-import { tickItems, type Day } from '@/api/checklists'
+import { submitList, tickItems, type Day } from '@/api/checklists'
 import { ApiError } from '@/api/session'
+import { Alert } from '@/defaultcomponents/alert'
+import { formatTime } from '@/lib/dates'
+import { toast } from '@/lib/toast'
 
 type DayList = Day['lists'][number]
+type Tick = { id: string; checked: boolean }
 
 /**
- * One list of today's checklist: tick its items, then Save sends them together. Closing
- * without saving keeps nothing; the drawer stays open while it saves.
+ * One list of today's checklist. Every tick saves as it is made (one at a time, in order);
+ * Submit locks the list once all its items are ticked, and the last list submits the day.
  */
 export function ListTickDrawer({
   day,
@@ -28,113 +32,167 @@ export function ListTickDrawer({
   // Keep showing the last list while the drawer animates closed.
   const [shown, setShown] = useState(list)
   const [prev, setPrev] = useState(list)
-  const [ticks, setTicks] = useState<Record<string, boolean>>({})
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   if (list !== prev) {
     setPrev(list)
-    if (list) {
-      // Opening a list starts from what is saved.
-      if (list.id !== shown?.id || !prev) {
-        setTicks(Object.fromEntries(list.items.map((item) => [item.id, item.checked])))
-        setError(null)
-      }
-      setShown(list)
-    }
+    if (list) setShown(list)
   }
+  // Ticks made but not saved yet; they show at once and give way to the saved value.
+  const [pending, setPending] = useState<Record<string, boolean>>({})
+  const [error, setError] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  // Saves run one after another, so an older answer never overwrites a newer tick.
+  const queue = useRef(Promise.resolve())
+  const inFlight = useRef(0)
+  const [saving, setSaving] = useState(false)
 
   const items = shown?.items ?? []
-  const changed = items.filter((item) => (ticks[item.id] ?? item.checked) !== item.checked)
-  const done = items.filter((item) => ticks[item.id] ?? item.checked).length
+  const value = (id: string, saved: boolean) => pending[id] ?? saved
+  const done = items.filter((item) => value(item.id, item.checked)).length
   const allOn = items.length > 0 && done === items.length
+  const locked = readOnly || Boolean(shown?.submittedAt)
 
-  async function save() {
-    setSaving(true)
+  function save(ticks: Tick[]) {
     setError(null)
-    try {
-      onSaved(await tickItems(day.salonId, day.date, changed.map((item) => ({ id: item.id, checked: ticks[item.id] ?? item.checked }))))
-      onClose()
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Could not save. Try again.')
-    } finally {
-      setSaving(false)
+    setPending((current) => ({ ...current, ...Object.fromEntries(ticks.map((tick) => [tick.id, tick.checked])) }))
+    inFlight.current += 1
+    setSaving(true)
+    queue.current = queue.current.then(async () => {
+      try {
+        const saved = await tickItems(day.salonId, day.date, ticks)
+        // Only the last answer is shown, once nothing else is on its way.
+        if (inFlight.current === 1) {
+          onSaved(saved)
+          setPending({})
+        }
+      } catch (caught) {
+        setPending((current) => {
+          const next = { ...current }
+          for (const tick of ticks) delete next[tick.id]
+          return next
+        })
+        setError(caught instanceof ApiError ? caught.message : 'That tick was not saved. Try again.')
+      } finally {
+        inFlight.current -= 1
+        if (inFlight.current === 0) setSaving(false)
+      }
+    })
+  }
+
+  async function submit() {
+    if (!shown) return
+    await queue.current
+    const saved = await submitList(day.salonId, day.date, shown.id)
+    onSaved(saved)
+    onClose()
+    if (saved.status === 'submitted') {
+      toast.success('Checklist submitted', {
+        description: `Every list is in${saved.submittedAt ? ` (${formatTime(saved.submittedAt)})` : ''}. Today's checklist can no longer be changed.`,
+      })
+    } else {
+      const left = saved.lists.filter((item) => !item.submittedAt).length
+      toast.success(`${shown.name} submitted`, { description: `${left} ${left === 1 ? 'list' : 'lists'} left to submit today.` })
     }
   }
 
   return (
-    <Drawer side="right" open={list !== null} onOpenChange={(open) => { if (!open && !saving) onClose() }}>
-      <DrawerBackdrop className="shell-drawer__backdrop" />
-      <DrawerContent className="user-drawer">
-        <div className="user-drawer__head user-drawer__head--compact">
-          <DrawerTitle className="user-drawer__title">{shown?.name}</DrawerTitle>
-          <DrawerClose className="shell-icon-button" aria-label="Close list" title="Close" disabled={saving}>
-            <X aria-hidden="true" size={20} />
-          </DrawerClose>
-        </div>
-        <div className="user-drawer__body">
-          {error && <p className="user-form__error" role="alert">{error}</p>}
-          <section className="drawer-card" aria-label={shown?.name ?? 'Items'}>
-            <h3 className="drawer-card__title day-lists__title">
-              <span>{readOnly ? 'Submitted' : 'Tick what is done'}</span>
-              <span className="data-table__num">{done}/{items.length}</span>
-            </h3>
-            {!readOnly && (
-              <label className="day-item day-item--all">
-                <Checkbox
-                  className="day-item__box"
-                  checked={allOn}
-                  disabled={saving}
-                  onCheckedChange={(checked) => setTicks(Object.fromEntries(items.map((item) => [item.id, checked === true])))}
-                >
-                  <CheckboxIndicator className="day-item__tick">
-                    <Check aria-hidden="true" size={16} strokeWidth={3} />
-                  </CheckboxIndicator>
-                </Checkbox>
-                <span>Tick all</span>
-              </label>
-            )}
-            <ul className="day-items">
-              {items.map((item) => {
-                const on = ticks[item.id] ?? item.checked
-                return (
-                  <li key={item.id}>
-                    <label className="day-item" data-checked={on || undefined}>
-                      <Checkbox
-                        className="day-item__box"
-                        checked={on}
-                        readOnly={readOnly}
-                        disabled={readOnly || saving}
-                        onCheckedChange={(checked) => setTicks((current) => ({ ...current, [item.id]: checked === true }))}
-                      >
-                        <CheckboxIndicator className="day-item__tick">
-                          <Check aria-hidden="true" size={16} strokeWidth={3} />
-                        </CheckboxIndicator>
-                      </Checkbox>
-                      <span>{item.text}</span>
-                    </label>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-        </div>
-        {!readOnly && (
-          <div className="user-drawer__foot">
-            <Button className="btn drawer-action" data-variant="neutral" type="button" disabled={saving} onClick={onClose}>
-              Cancel
-            </Button>
-            <Button
-              className="btn drawer-action"
-              data-variant="primary"
-              type="button"
-              disabled={saving || changed.length === 0}
-              onClick={() => void save()}
-            >
-              {saving ? 'Saving…' : 'Save'}
-            </Button>
+    <>
+      <Drawer side="right" open={list !== null} onOpenChange={(open) => { if (!open) onClose() }}>
+        <DrawerBackdrop className="shell-drawer__backdrop" />
+        <DrawerContent className="user-drawer">
+          <div className="user-drawer__head user-drawer__head--compact">
+            <DrawerTitle className="user-drawer__title">{shown?.name}</DrawerTitle>
+            <DrawerClose className="shell-icon-button" aria-label="Close list" title="Close">
+              <X aria-hidden="true" size={20} />
+            </DrawerClose>
           </div>
-        )}
-      </DrawerContent>
-    </Drawer>
+          <div className="user-drawer__body">
+            {error && <p className="user-form__error" role="alert">{error}</p>}
+            <section className="drawer-card" aria-label={shown?.name ?? 'Items'}>
+              <h3 className="drawer-card__title day-lists__title">
+                <span>
+                  {shown?.submittedAt
+                    ? `Submitted ${formatTime(shown.submittedAt)}${shown.submittedByName ? ` by ${shown.submittedByName}` : ''}`
+                    : locked
+                      ? 'Submitted'
+                      : saving
+                        ? 'Saving…'
+                        : 'Tick what is done'}
+                </span>
+                <span className="data-table__num">
+                  {done}/{items.length}
+                </span>
+              </h3>
+              {!locked && (
+                <label className="day-item day-item--all">
+                  <Checkbox
+                    className="day-item__box"
+                    checked={allOn}
+                    onCheckedChange={(checked) =>
+                      save(
+                        items
+                          .filter((item) => value(item.id, item.checked) !== (checked === true))
+                          .map((item) => ({ id: item.id, checked: checked === true })),
+                      )
+                    }
+                  >
+                    <CheckboxIndicator className="day-item__tick">
+                      <Check aria-hidden="true" size={16} strokeWidth={3} />
+                    </CheckboxIndicator>
+                  </Checkbox>
+                  <span>Tick all</span>
+                </label>
+              )}
+              <ul className="day-items">
+                {items.map((item) => {
+                  const on = value(item.id, item.checked)
+                  return (
+                    <li key={item.id}>
+                      <label className="day-item" data-checked={on || undefined}>
+                        <Checkbox
+                          className="day-item__box"
+                          checked={on}
+                          readOnly={locked}
+                          disabled={locked}
+                          onCheckedChange={(checked) => save([{ id: item.id, checked: checked === true }])}
+                        >
+                          <CheckboxIndicator className="day-item__tick">
+                            <Check aria-hidden="true" size={16} strokeWidth={3} />
+                          </CheckboxIndicator>
+                        </Checkbox>
+                        <span>{item.text}</span>
+                      </label>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          </div>
+          {!locked && (
+            <div className="user-drawer__foot">
+              <Button
+                className="btn drawer-action"
+                data-variant="primary"
+                type="button"
+                title={allOn ? 'Submit this list' : 'Tick every item first'}
+                disabled={!allOn || saving}
+                onClick={() => setConfirming(true)}
+              >
+                Submit
+              </Button>
+            </div>
+          )}
+        </DrawerContent>
+      </Drawer>
+      <Alert
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={`Submit ${shown?.name ?? 'this list'}?`}
+        description="Every item is ticked. After submitting, this list cannot be changed."
+        confirmLabel="Submit"
+        pendingLabel="Submitting…"
+        tone="primary"
+        onConfirm={submit}
+      />
+    </>
   )
 }
