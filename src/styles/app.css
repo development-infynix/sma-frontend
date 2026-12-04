@@ -2249,6 +2249,19 @@ input {
   min-width: 0;
 }
 
+/* Users drawer: a password reset on a deactivated account (gap 7). */
+.muted.user-form__note--inactive {
+  color: var(--warn);
+}
+
+/* Checklist cards (salon days, lists) use the card surface, as the Settings user cards on phones do,
+   not the secondary (theme switch) face of the other role cards. */
+.role-card.day-card,
+.role-card.list-card {
+  background: var(--surface);
+  color: var(--ink);
+}
+
 .day-card {
   /* One column that never grows past the card, so long names shorten with an ellipsis. */
   grid-template-columns: minmax(0, 1fr);
@@ -2319,15 +2332,12 @@ input {
 }
 
 /* Approval state on a day card: coral once approved or when it is your turn. */
+/* Every approval note on a card is coral. */
 .day-card__approval {
   margin-top: var(--space-2);
-  color: var(--muted);
+  color: var(--accent-text);
   font-size: var(--text-xs);
   font-weight: 600;
-}
-
-.day-card__approval[data-approval='approved'] {
-  color: var(--accent-text);
 }
 
 /* Day drawer: Checklists / Approval tabs as the header. */
@@ -3040,6 +3050,11 @@ div.list-editor__head {
   margin: 0;
   color: var(--muted);
   font-size: var(--text-sm);
+}
+
+/* A switch row with no icon (checklist Config: Admin approval). */
+.menu-switch.menu-switch--plain {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .menu-switches {

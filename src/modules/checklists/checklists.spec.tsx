@@ -23,7 +23,7 @@ vi.mock('@/api/checklists', () => api)
 afterEach(() => vi.clearAllMocks())
 
 const salon: SalonSummary = { id: 's1', name: 'Edappally', code: 'EDP', location: 'Kochi', managerId: 'm1', clusterId: null, managerName: 'Anjali', clusterName: null }
-const approvals = { approval: null, submitBy: null, approveBy: null, approvalOpen: true, needsCluster: true, clusterApprovedAt: null, clusterApprovedBy: null, adminApprovedAt: null, adminApprovedBy: null } as const
+const approvals = { approval: null, submitBy: null, approveBy: null, approvalOpen: true, needsCluster: true, needsAdmin: true, clusterApprovedAt: null, clusterApprovedBy: null, adminApprovedAt: null, adminApprovedBy: null } as const
 const day = (checked: boolean[], status: Day['status'] = 'in_progress'): Day => ({
   ...approvals,
   fillClosed: status === 'submitted',
@@ -203,7 +203,7 @@ describe('cluster manager and admin', () => {
     expect(drawer.getByText('Waiting for admin.')).toBeTruthy()
     expect(drawer.queryByRole('button', { name: 'Approve' })).toBeNull()
     expect(screen.getByText('Checklist approved')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Edappally/ }).textContent).toContain('Waiting for admin')
+    expect(screen.getByRole('button', { name: /Edappally/ }).textContent).toContain('You approved · waiting for admin')
   })
 
   it('admin sets deadlines in the editor; approvals must close after checklists', async () => {

@@ -238,33 +238,43 @@ export function UserEditForm({ viewer = 'admin', user, salons = [], onCancel, on
           />
         </Field>
 
-        <Field name="newPassword">
-          <FieldLabel>New password (optional)</FieldLabel>
-          <PasswordInput
-            autoComplete="new-password"
-            disabled={pending}
-            onValueChange={(value) => {
-              setPassword(value)
-              setFormError(null)
-            }}
-            value={password}
-          >
-            <PasswordInputControl />
-            <PasswordInputToggle aria-label="Show password">
-              {(state) => (state.visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />)}
-            </PasswordInputToggle>
-          </PasswordInput>
-          {password ? (
-            <PasswordRules password={password} />
-          ) : (
-            <p className="muted">
-              Leave blank to keep the current password.{' '}
-              {isAdmin
-                ? 'A new one signs you out everywhere except here.'
-                : 'A new one signs them out everywhere.'}
-            </p>
-          )}
-        </Field>
+        {isAdmin ? (
+          // The one admin is always the viewer here: their own password goes through Change password (gap 15).
+          <p className="muted">To change your own password, use Change password at the bottom of the sidebar.</p>
+        ) : (
+          <Field name="newPassword">
+            <FieldLabel>New password (optional)</FieldLabel>
+            <PasswordInput
+              autoComplete="new-password"
+              disabled={pending}
+              onValueChange={(value) => {
+                setPassword(value)
+                setFormError(null)
+              }}
+              value={password}
+            >
+              <PasswordInputControl />
+              <PasswordInputToggle aria-label="Show password">
+                {(state) => (state.visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />)}
+              </PasswordInputToggle>
+            </PasswordInput>
+            {password ? (
+              <PasswordRules password={password} />
+            ) : (
+              <p className="muted">
+                Leave blank to keep the current password.{' '}
+                A new one signs them out everywhere.
+              </p>
+            )}
+            {/* A reset works on a deactivated account, but it does not let them in (gap 7). */}
+            {!user.active && (
+              <p className="muted user-form__note--inactive">
+                This account is deactivated: a new password is saved, but they cannot sign in until the account is
+                activated again.
+              </p>
+            )}
+          </Field>
+        )}
 
         {!staffOnly && (
           <p className="muted">

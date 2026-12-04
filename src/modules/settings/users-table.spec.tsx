@@ -158,18 +158,28 @@ describe('UsersTable', () => {
     expect(status.textContent).toContain('signed out everywhere')
   })
 
-  it('tells the admin their own session was kept when they change their password', async () => {
-    api.updateUser.mockResolvedValue(users[0]!)
-    api.setUserPassword.mockResolvedValue({ id: 'u_admin' })
+  it('gap 7: a password reset on a deactivated account says they still cannot sign in', async () => {
+    const off = { ...users[1]!, active: false }
+    api.updateUser.mockResolvedValue(off)
+    api.setUserPassword.mockResolvedValue({ id: off.id })
+    const user = userEvent.setup()
+    render(<UsersTable users={[users[0]!, off, ...users.slice(2)]} />)
+    await user.click(within(bodyRows()[1]!).getByText('98470 11001'))
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.getByText(/they cannot sign in until the account is activated again/)).toBeTruthy()
+    await user.type(screen.getByLabelText('New password (optional)'), 'Rahul@2026!')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    const status = await within(screen.getByRole('dialog')).findByRole('status')
+    expect(status.textContent).toContain('once the account is activated')
+  })
+
+  it('gap 15: the admin cannot set their own password here, only through Change password', async () => {
     const user = userEvent.setup()
     render(<UsersTable users={users} />)
     await user.click(within(bodyRows()[0]!).getByText('admin@example.com'))
     await user.click(screen.getByRole('button', { name: 'Edit' }))
-    await user.type(screen.getByLabelText('New password (optional)'), 'Admin@2026!')
-    await user.click(screen.getByRole('button', { name: 'Save changes' }))
-
-    const status = await within(screen.getByRole('dialog')).findByRole('status')
-    expect(status.textContent).toContain('everywhere except here')
+    expect(screen.queryByLabelText('New password (optional)')).toBeNull()
+    expect(screen.getByText(/use Change password at the bottom of the sidebar/)).toBeTruthy()
   })
 
   it('shows and reloads saved details even when the password step fails', async () => {

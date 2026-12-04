@@ -3,6 +3,7 @@ import { Button } from '@ui-sdk/react/button'
 import { Field, FieldDescription, FieldLabel } from '@ui-sdk/react/field'
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
 import { Input } from '@ui-sdk/react/input'
+import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
 import { Check } from 'lucide-react'
 import { getDeadlines, saveDeadlines, type Deadlines } from '@/api/checklists'
 import { ApiError } from '@/api/session'
@@ -30,7 +31,7 @@ export function DeadlinesForm({ active, onCancel }: { active: boolean; onCancel:
   const loaded = useLoad(active ? 'deadlines' : null, getDeadlines)
   return loaded.data ? (
     <DeadlinesFields
-      key={`${loaded.data.submitBy}|${loaded.data.approveBy}|${loaded.data.exemptDays.join(',')}`}
+      key={`${loaded.data.submitBy}|${loaded.data.approveBy}|${loaded.data.exemptDays.join(',')}|${loaded.data.adminApproval}`}
       saved={loaded.data}
       onSaved={loaded.set}
       onCancel={onCancel}
@@ -60,11 +61,13 @@ function DeadlinesFields({
   const [submitBy, setSubmitBy] = useState(saved.submitBy ?? '')
   const [approveBy, setApproveBy] = useState(saved.approveBy ?? '')
   const [exempt, setExempt] = useState<number[]>(saved.exemptDays)
+  const [adminApproval, setAdminApproval] = useState(saved.adminApproval)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const changed =
     submitBy !== (saved.submitBy ?? '') ||
     approveBy !== (saved.approveBy ?? '') ||
+    adminApproval !== saved.adminApproval ||
     [...exempt].sort((a, b) => a - b).join(',') !== [...saved.exemptDays].sort((a, b) => a - b).join(',')
   const everyDayOff = exempt.length === 7
   const order =
@@ -80,6 +83,7 @@ function DeadlinesFields({
         submitBy: submitBy || null,
         approveBy: approveBy || null,
         exemptDays: exempt,
+        adminApproval,
       })
       onSaved(next)
       toast.success('Config saved', {
@@ -107,7 +111,7 @@ function DeadlinesFields({
             Days off
           </h3>
           <p className="deadlines-form__note">
-            No checklist on these weekdays: nothing to fill in, and the day is never missed.
+            No checklist on these weekdays: nothing to fill in, and the day is never missed. Changes start tomorrow; today and past days keep the days off they had.
           </p>
           <ul className="day-items">
             {WEEK.map(([value, name]) => (
@@ -137,6 +141,33 @@ function DeadlinesFields({
               At least one day a week needs a checklist.
             </p>
           )}
+        </section>
+        <section className="drawer-card" aria-labelledby="approval-title">
+          <h3 id="approval-title" className="drawer-card__title">
+            Approval
+          </h3>
+          <ul className="menu-switches">
+            <li className="menu-switch menu-switch--plain">
+              <span className="menu-switch__text">
+                <span id="admin-approval">Admin approval</span>
+                <span id="admin-approval-why" className="menu-switch__why">
+                  {adminApproval
+                    ? 'The cluster manager approves first, then admin.'
+                    : "The cluster manager's approval is final. Salons with no cluster manager are still approved by admin."}
+                </span>
+              </span>
+              <Switch
+                className="switch"
+                aria-labelledby="admin-approval"
+                aria-describedby="admin-approval-why"
+                checked={adminApproval}
+                disabled={pending}
+                onCheckedChange={setAdminApproval}
+              >
+                <SwitchThumb className="switch__thumb" />
+              </Switch>
+            </li>
+          </ul>
         </section>
         <section className="drawer-card deadlines-form__card" aria-label="Deadlines">
           <Field>

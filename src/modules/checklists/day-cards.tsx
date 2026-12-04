@@ -68,7 +68,11 @@ export function DayCards({
                   ? 'Waiting for you to approve'
                   : day.approval === 'waiting_cluster'
                     ? 'Waiting for the cluster manager'
-                    : 'Waiting for admin'}
+                    : day.needsCluster
+                      ? role === 'cluster'
+                        ? 'You approved · waiting for admin'
+                        : 'Cluster manager approved · waiting for admin'
+                      : 'Waiting for admin'}
             </span>
           )}
         </button>

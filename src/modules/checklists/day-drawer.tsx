@@ -84,19 +84,22 @@ function ApprovalSteps({ day, role, onApproved }: { day: Day; role: Role; onAppr
           </p>
           {clusterState === 'current' && role === 'cluster' && approveButton}
         </Step>
-        <Step state={adminState} title="Admin">
+        {/* Admin approval off: the step stays, marked not required (the cluster manager's approval is final). */}
+        <Step state={day.needsAdmin ? adminState : 'skipped'} title="Admin">
           <p className="approval-step__text">
-            {adminState === 'done'
-              ? `Approved by ${at(day.adminApprovedAt, day.adminApprovedBy)}`
-              : adminState === 'current'
-                ? 'Waiting for admin.'
-                : expired
-                  ? late
-                  : day.needsCluster
-                    ? 'After the cluster manager approves.'
-                    : 'After the salon manager submits.'}
+            {!day.needsAdmin
+              ? 'Admin approval not required.'
+              : adminState === 'done'
+                ? `Approved by ${at(day.adminApprovedAt, day.adminApprovedBy)}`
+                : adminState === 'current'
+                  ? 'Waiting for admin.'
+                  : expired
+                    ? late
+                    : day.needsCluster
+                      ? 'After the cluster manager approves.'
+                      : 'After the salon manager submits.'}
           </p>
-          {adminState === 'current' && role === 'admin' && approveButton}
+          {day.needsAdmin && adminState === 'current' && role === 'admin' && approveButton}
         </Step>
       </ol>
       <Alert

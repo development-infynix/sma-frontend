@@ -20,6 +20,8 @@ export type DaySummary = {
   approvalOpen: boolean
   /** False when the salon has no cluster manager: admin approves alone. */
   needsCluster: boolean
+  /** False when the cluster manager's approval is final (admin approval off in the config). */
+  needsAdmin: boolean
   clusterApprovedAt: string | null
   clusterApprovedBy: string | null
   adminApprovedAt: string | null
@@ -69,7 +71,13 @@ export function tickItem(salonId: string, date: string, itemId: string, checked:
 }
 
 /** Checklist config: deadlines (India time, null for no limit) and weekdays off (0 Sunday … 6 Saturday). */
-export type Deadlines = { submitBy: string | null; approveBy: string | null; exemptDays: number[] }
+export type Deadlines = {
+  submitBy: string | null
+  approveBy: string | null
+  exemptDays: number[]
+  /** Admin approves after the cluster manager; off: the cluster manager's approval is final. */
+  adminApproval: boolean
+}
 
 export function getDeadlines(): Promise<Deadlines> {
   return requestData<Deadlines>('/checklists/config')

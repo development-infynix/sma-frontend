@@ -124,9 +124,9 @@ export function UserDetailsDrawer({ viewer = 'admin', user, salons = [], onClose
                   onSaved={(updated, { passwordChanged }) => {
                     setNotice(
                       passwordChanged
-                        ? updated.role === 'admin'
-                          ? 'Saved. Your new password is set. You were signed out everywhere except here.'
-                          : 'Saved. The new password is set and they have been signed out everywhere.'
+                        ? updated.active
+                          ? 'Saved. The new password is set and they have been signed out everywhere.'
+                          : 'Saved. The new password is set; they can sign in with it once the account is activated.'
                         : null,
                     )
                     setEditing(false)
