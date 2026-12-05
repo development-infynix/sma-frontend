@@ -31,8 +31,7 @@ export const Route = createFileRoute('/_authed/settings')({
       />
     )
   },
-  // Loader shows almost immediately on menu switch; kept at least 280ms to avoid flicker.
-  pendingMs: 60,
+  pendingMs: 0,
   pendingMinMs: 280,
   pendingComponent: () => <Loader fill label="Loading users…" />,
   errorComponent: ({ error }) => (

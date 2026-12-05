@@ -23,7 +23,7 @@ export const Route = createFileRoute('/_authed/reports')({
       />
     )
   },
-  pendingMs: 60,
+  pendingMs: 0,
   pendingMinMs: 280,
   pendingComponent: () => <Loader fill label="Loading reports…" />,
   errorComponent: ({ error }) => (

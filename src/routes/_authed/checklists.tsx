@@ -22,7 +22,7 @@ export const Route = createFileRoute('/_authed/checklists')({
     const data = Route.useLoaderData()
     return <ChecklistsPage role={actor.role} salons={bootstrap.salons} today={data.today} days={data.days} />
   },
-  pendingMs: 60,
+  pendingMs: 0,
   pendingMinMs: 280,
   pendingComponent: () => <Loader fill label="Loading checklists…" />,
   errorComponent: ({ error }) => (
