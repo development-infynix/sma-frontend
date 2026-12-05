@@ -8,6 +8,15 @@ export function todayInKolkata(now = new Date()): string {
   }).format(now)
 }
 
+export function weekdayInKolkata(now = new Date()): number {
+  return new Date(`${todayInKolkata(now)}T00:00:00.000Z`).getUTCDay()
+}
+
+export function isAfterKolkataTime(time: string | null, now = new Date()): boolean {
+  if (!time) return false
+  return now.getTime() > new Date(`${todayInKolkata(now)}T${time}:00+05:30`).getTime()
+}
+
 export function addDays(date: string, days: number): string {
   const day = new Date(`${date}T00:00:00.000Z`)
   day.setUTCDate(day.getUTCDate() + days)

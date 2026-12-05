@@ -8,7 +8,8 @@ import { Check } from 'lucide-react'
 import { getDeadlines, saveDeadlines, type Deadlines } from '@/api/checklists'
 import { ApiError } from '@/api/session'
 import { Loader } from '@/defaultcomponents/loader'
-import { clockLabel } from '@/lib/dates'
+import { Tooltip } from '@/defaultcomponents/tooltip'
+import { clockLabel, weekdayInKolkata } from '@/lib/dates'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
 
@@ -64,6 +65,7 @@ function DeadlinesFields({
   const [adminApproval, setAdminApproval] = useState(saved.adminApproval)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const todayWeekday = weekdayInKolkata()
   const changed =
     submitBy !== (saved.submitBy ?? '') ||
     approveBy !== (saved.approveBy ?? '') ||
@@ -114,13 +116,14 @@ function DeadlinesFields({
             No checklist on these weekdays: nothing to fill in, and the day is never missed. Changes start tomorrow; today and past days keep the days off they had.
           </p>
           <ul className="day-items">
-            {WEEK.map(([value, name]) => (
-              <li key={value}>
-                <label className="day-item">
+            {WEEK.map(([value, name]) => {
+              const isToday = value === todayWeekday
+              const row = (
+                <label className="day-item" data-disabled={isToday || undefined}>
                   <Checkbox
                     className="day-item__box"
                     checked={exempt.includes(value)}
-                    disabled={pending}
+                    disabled={pending || isToday}
                     onCheckedChange={(checked) =>
                       setExempt((current) =>
                         checked === true ? [...current, value] : current.filter((day) => day !== value),
@@ -131,10 +134,15 @@ function DeadlinesFields({
                       <Check aria-hidden="true" size={16} strokeWidth={3} />
                     </CheckboxIndicator>
                   </Checkbox>
-                  <span>{name}</span>
+                  <span>{name}{isToday ? ' (today)' : ''}</span>
                 </label>
-              </li>
-            ))}
+              )
+              return (
+                <li key={value}>
+                  {isToday ? <Tooltip label={`${name} (today)`} content="Today cannot be an off day.">{row}</Tooltip> : row}
+                </li>
+              )
+            })}
           </ul>
           {everyDayOff && (
             <p className="user-form__error deadlines-form__note" role="alert">

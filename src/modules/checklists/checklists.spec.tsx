@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Day, DaySummary } from '@/api/checklists'
 import { ApiError, type SalonSummary } from '@/api/session'
 import { Toaster } from '@/defaultcomponents/toast'
+import { weekdayInKolkata } from '@/lib/dates'
 import { ChecklistsPage } from './checklists-page'
 
 const api = vi.hoisted(() => ({
@@ -35,6 +36,7 @@ const summary = (status: DaySummary['status'], date = '2026-12-03'): DaySummary 
   ...approvals,
   salonId: 's1', salonName: 'Edappally', date, status, managerName: null, submittedAt: null, done: 0, total: 0,
 })
+const weekdayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 describe('salon manager', () => {
   it('ticks save as they are made; Submit locks the list', async () => {
@@ -208,6 +210,8 @@ describe('cluster manager and admin', () => {
 
   it('admin sets deadlines in the editor; approvals must close after checklists', async () => {
     const user = userEvent.setup()
+    const todayWeekday = weekdayInKolkata()
+    const nextWeekday = (todayWeekday + 1) % 7
     api.listChecklists.mockResolvedValue([])
     api.getDeadlines.mockResolvedValue({ submitBy: null, approveBy: null, exemptDays: [] })
     api.saveDeadlines.mockResolvedValue({ submitBy: '16:00', approveBy: '18:00', exemptDays: [0] })
@@ -215,7 +219,12 @@ describe('cluster manager and admin', () => {
     await user.click(screen.getByRole('button', { name: 'Edit checklists' }))
     const drawer = within(await screen.findByRole('dialog'))
     await user.click(drawer.getByRole('tab', { name: 'Config' }))
-    await user.click(await drawer.findByRole('checkbox', { name: 'Sunday' }))
+    const todayName = weekdayNames[todayWeekday] ?? 'Sunday'
+    const nextName = weekdayNames[nextWeekday] ?? 'Monday'
+    expect(drawer.getByRole('checkbox', { name: `${todayName} (today)` }).hasAttribute('disabled')).toBe(true)
+    await user.hover(drawer.getByText(`${todayName} (today)`))
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Today cannot be an off day.')
+    await user.click(await drawer.findByRole('checkbox', { name: nextName }))
     const close = await drawer.findByLabelText('Checklists close at')
     const approve = drawer.getByLabelText('Approvals close at')
     await user.type(close, '18:00')
@@ -226,7 +235,7 @@ describe('cluster manager and admin', () => {
     await user.clear(approve)
     await user.type(approve, '18:00')
     await user.click(drawer.getByRole('button', { name: 'Save' }))
-    expect(api.saveDeadlines).toHaveBeenCalledWith({ submitBy: '16:00', approveBy: '18:00', exemptDays: [0] })
+    expect(api.saveDeadlines).toHaveBeenCalledWith({ submitBy: '16:00', approveBy: '18:00', exemptDays: [nextWeekday] })
   })
 
   it('after the deadline the lists are closed for the salon manager', async () => {

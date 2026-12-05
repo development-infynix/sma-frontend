@@ -17,6 +17,7 @@ export const MENU_KEYS = [
   'incentives',
   'salons',
   'checklists',
+  'reports',
 ] as const
 export type MenuKey = (typeof MENU_KEYS)[number]
 /** Settings is the admin's alone, so it is not a permission. */
@@ -43,6 +44,7 @@ const labels: Record<ScreenKey, string> = {
   incentives: 'Incentives',
   salons: 'Salons & Users',
   checklists: 'Checklists',
+  reports: 'Reports',
   settings: 'Settings',
 }
 
@@ -62,17 +64,17 @@ export function lockedReason(key: MenuKey): string {
 
 const adminScreens: ScreenKey[] = [
   'dashboard', 'sales', 'approvals', 'records', 'tasks', 'notices', 'deepclean', 'contests',
-  'incentives', 'salons', 'checklists', 'settings',
+  'incentives', 'salons', 'checklists', 'reports', 'settings',
 ]
 
 /** The order each role's usual menus appear in; any others they are given follow. */
 const usualOrder: Record<MenuRole, MenuKey[]> = {
   cluster: [
     'dashboard', 'sales', 'notifications', 'approvals', 'tasks', 'deepclean', 'notices', 'records',
-    'contests', 'incentives', 'salons', 'checklists',
+    'contests', 'incentives', 'salons', 'checklists', 'reports',
   ],
-  manager: ['today', 'checklists', 'sales', 'notifications', 'tasks', 'deepclean', 'contests', 'history', 'staff'],
-  staff: ['tasks', 'notifications'],
+  manager: ['today', 'checklists', 'reports', 'sales', 'notifications', 'tasks', 'deepclean', 'contests', 'history', 'staff'],
+  staff: ['reports', 'tasks', 'notifications'],
 }
 
 /** What the signed-in person's sidebar shows, in order. */

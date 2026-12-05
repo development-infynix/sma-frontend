@@ -1,4 +1,5 @@
 import offDayArt from '@/assets/illustrations/off-day.svg?raw'
+import noReportsArt from '@/assets/illustrations/no-reports.svg'
 /**
  * The illustration for an empty list: a clipboard with a checklist and a calendar page.
  * Drawn with design tokens, so it follows the theme (design.md §2).
@@ -53,11 +54,13 @@ export function EmptyState({
   message: string
   detail?: string
   /** Which illustration: an empty checklist (default) or a day off. */
-  art?: 'checklist' | 'off-day'
+  art?: 'checklist' | 'off-day' | 'no-reports'
 }) {
   return (
     <div className="empty-state">
-      {art === 'off-day' ? <OffDayIllustration /> : <EmptyIllustration />}
+      {art === 'off-day' ? <OffDayIllustration /> : art === 'no-reports' ? (
+        <img className="empty-state__art empty-state__art--scene" src={noReportsArt} alt="" />
+      ) : <EmptyIllustration />}
       <p className={detail ? 'empty-state__title' : 'empty-state__text'}>{message}</p>
       {detail && <p className="empty-state__text">{detail}</p>}
     </div>
