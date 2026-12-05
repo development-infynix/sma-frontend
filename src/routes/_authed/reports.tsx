@@ -6,6 +6,7 @@ import { ReportsPage } from '@/modules/reports/reports-page'
 import { SettingsError } from '@/modules/settings/settings-page'
 
 export const Route = createFileRoute('/_authed/reports')({
+  shouldReload: true,
   loader: async () => ({
     page: await listReports({ limit: 100 }),
     settings: await getReportSettings(),

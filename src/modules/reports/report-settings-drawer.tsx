@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
@@ -80,6 +80,17 @@ export function ReportSettingsDrawer({
   const [daysOff, setDaysOff] = useState<number[]>(settings?.daysOff ?? [])
   const todayWeekday = weekdayInKolkata()
   const everyDayOff = daysOff.length === 7
+
+  useEffect(() => {
+    if (!open || !settings) return
+    setApprovalsEnabled(settings.approvalsEnabled)
+    setChainStaff(settings.chains.staff)
+    setChainManager(settings.chains.manager)
+    setDueTime(settings.dueTime ?? '')
+    setDisableLateSubmission(settings.disableLateSubmission ?? false)
+    setDaysOff(settings.daysOff)
+  }, [open, settings])
+
   const changed = Boolean(settings) && (
     approvalsEnabled !== settings!.approvalsEnabled
     || chainStaff !== settings!.chains.staff

@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { bootstrapQuery, sessionQuery } from '@/api/session'
+import { Loader } from '@/defaultcomponents/loader'
 import { landingRoute, mayOpen, screensFor } from '@/lib/menus'
 import { AuthenticatedLayout } from '@/modules/shell/authenticated-layout'
 
@@ -14,5 +15,8 @@ export const Route = createFileRoute('/_authed')({
     const bootstrap = await bootstrapQuery()
     return { actor, bootstrap }
   },
+  pendingMs: 0,
+  pendingMinMs: 280,
+  pendingComponent: () => <Loader fill label="Loading screen…" />,
   component: AuthenticatedLayout,
 })
