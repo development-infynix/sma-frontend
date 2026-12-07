@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { BiSolidStore, BiTask } from 'react-icons/bi'
+import { BiTask } from 'react-icons/bi'
 import { FaClipboardList, FaFolderOpen, FaListUl } from 'react-icons/fa'
 import { GiBroom } from 'react-icons/gi'
 import {
@@ -43,7 +43,6 @@ const icons: Record<ScreenKey, NavIconSpec> = {
   notices: { icon: MdCampaign, scale: 1.08 },
   records: { icon: FaFolderOpen, scale: 0.99 },
   incentives: { icon: MdRedeem, scale: 0.99 },
-  salons: { icon: BiSolidStore, scale: 0.99 },
   staff: { icon: MdGroups, scale: 1 },
   checklists: { icon: FaListUl, scale: 0.9 },
   reports: { icon: FaClipboardList, scale: 0.9 },

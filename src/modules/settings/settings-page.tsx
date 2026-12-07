@@ -47,7 +47,7 @@ export function SettingsPage({
   const [creatingSalon, setCreatingSalon] = useState(false)
   const isAdmin = viewer === 'admin'
 
-  const createUserLabel = viewer === 'manager' ? 'Create staff' : 'Create user'
+  const createUserLabel = viewer === 'admin' ? 'Create user' : 'Create staff'
 
   if (!isAdmin && salons.length === 0) return <NoSalons />
 
@@ -55,7 +55,7 @@ export function SettingsPage({
     <Tabs className="settings-tabs" value={section} onValueChange={(value) => setSection(value as Section)}>
       {/* Tabs on the left, the section's action on the right; pinned under the top bar on phone/tablet. */}
       <div className="settings-tabs__bar">
-        <TabsList aria-label={isAdmin ? 'Settings sections' : 'Salons and users sections'}>
+        <TabsList aria-label={isAdmin ? 'Settings sections' : 'Salons and staff sections'}>
           <TabsTab value="users">Users</TabsTab>
           <TabsTab value="salons">Salons</TabsTab>
           {isAdmin && <TabsTab value="permissions">Permissions</TabsTab>}

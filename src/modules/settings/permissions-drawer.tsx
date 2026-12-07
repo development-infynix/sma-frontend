@@ -28,7 +28,7 @@ function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormP
   const [error, setError] = useState<string | null>(null)
 
   const changed = on.size !== menus.length || menus.some((key) => !on.has(key))
-  const losesStaff = role !== 'staff' && !on.has('staff') && !on.has('salons')
+  const losesStaff = role === 'manager' && !on.has('staff')
 
   function toggle(key: MenuKey, checked: boolean) {
     setOn((current) => {
@@ -97,7 +97,7 @@ function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormP
           {error && <p className="alert__error" role="alert">{error}</p>}
           {on.size === 0 && <p role="status">Leave at least one menu on.</p>}
           {losesStaff && on.size > 0 && (
-            <p role="status">With Staff and Salons &amp; Users both off, they cannot manage their staff.</p>
+            <p role="status">With Staff off, they cannot manage their staff.</p>
           )}
         </div>
       )}

@@ -50,7 +50,7 @@ const expectedNavigation: Record<Role, string[]> = {
     'Records',
     'Contests',
     'Incentives',
-    'Salons & Users',
+    'Salons & Staffs',
   ],
   admin: [
     'Dashboard',
@@ -62,7 +62,6 @@ const expectedNavigation: Record<Role, string[]> = {
     'Deep clean',
     'Contests',
     'Incentives',
-    'Salons',
     'Checklists',
     'Reports',
     'Settings',
@@ -73,7 +72,7 @@ const defaultMenus: Record<Role, MenuKey[]> = {
   admin: [],
   staff: ['notifications', 'tasks'],
   manager: ['today', 'sales', 'notifications', 'tasks', 'deepclean', 'contests', 'history', 'staff'],
-  cluster: ['dashboard', 'sales', 'notifications', 'tasks', 'deepclean', 'contests', 'approvals', 'notices', 'records', 'incentives', 'salons'],
+  cluster: ['dashboard', 'sales', 'notifications', 'tasks', 'deepclean', 'contests', 'approvals', 'notices', 'records', 'incentives'],
 }
 
 function actor(role: Role, salonIds: string[] = ['salon-1'], menus = defaultMenus[role]): Actor {
@@ -141,9 +140,9 @@ describe('authenticated routes', () => {
       checklists: {},
       unreadCount: 0,
     })
-    await router.navigate({ to: '/salons' })
+    await router.navigate({ to: '/settings' })
     expect(await screen.findByText('Nisha Babu')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Salons & Users' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Salons & Staffs' })).toBeTruthy()
   })
 
   it.each(['manager', 'staff'] as const)('sends a %s away from /salons', async (role) => {
@@ -193,13 +192,13 @@ describe('authenticated routes', () => {
   })
 
   it.each([
-    ['manager', '/salons', 'Create staff'],
-    ['cluster', '/staff', 'Create staff'],
+    ['manager', '/staff', 'Create staff'],
+    ['cluster', '/settings', 'Create staff'],
   ] as const)('gives a %s %s when it is turned on', async (role, to, action) => {
     usersApi.listUsers.mockResolvedValue([
       { id: 'st1', name: 'Nisha Babu', role: 'staff', username: 'nisha', email: null, phone: null, active: true, salons: [] },
     ])
-    const router = await openRole(role, ['salon-1'], ['tasks', 'staff', 'salons'])
+    const router = await openRole(role, ['salon-1'], ['tasks', 'staff'])
     apiMocks.bootstrapQuery.mockResolvedValue({
       user: actor(role), settings: {}, checklists: {}, unreadCount: 0,
       salons: [{ id: 's1', name: 'Edappally', code: 'EDP', location: 'Kochi', managerId: null, clusterId: null, managerName: null, clusterName: null }],

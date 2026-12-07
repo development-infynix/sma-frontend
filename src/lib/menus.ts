@@ -15,12 +15,11 @@ export const MENU_KEYS = [
   'notices',
   'records',
   'incentives',
-  'salons',
   'checklists',
   'reports',
 ] as const
 export type MenuKey = (typeof MENU_KEYS)[number]
-/** Settings is the admin's alone, so it is not a permission. */
+/** Settings is a hard-coded admin screen and the cluster manager's salon/staff view. */
 export type ScreenKey = MenuKey | 'settings'
 export type ScreenPath = `/${ScreenKey}`
 
@@ -42,19 +41,18 @@ const labels: Record<ScreenKey, string> = {
   notices: 'Notices',
   records: 'Records',
   incentives: 'Incentives',
-  salons: 'Salons & Users',
   checklists: 'Checklists',
   reports: 'Reports',
   settings: 'Settings',
 }
 
 export function menuLabel(key: ScreenKey, role?: Role): string {
-  return key === 'salons' && role === 'admin' ? 'Salons' : labels[key]
+  return key === 'settings' && role === 'cluster' ? 'Salons & Staffs' : labels[key]
 }
 
 /** Menus a role may never have: staff cannot manage accounts (BR-39) or fill in the salon checklist. */
 export function isLocked(role: MenuRole, key: MenuKey): boolean {
-  return role === 'staff' && (key === 'staff' || key === 'salons' || key === 'checklists')
+  return role === 'staff' && (key === 'staff' || key === 'checklists')
 }
 
 /** Why a menu is locked for staff. */
@@ -64,14 +62,14 @@ export function lockedReason(key: MenuKey): string {
 
 const adminScreens: ScreenKey[] = [
   'dashboard', 'sales', 'approvals', 'records', 'tasks', 'notices', 'deepclean', 'contests',
-  'incentives', 'salons', 'checklists', 'reports', 'settings',
+  'incentives', 'checklists', 'reports', 'settings',
 ]
 
 /** The order each role's usual menus appear in; any others they are given follow. */
 const usualOrder: Record<MenuRole, MenuKey[]> = {
   cluster: [
     'dashboard', 'sales', 'notifications', 'approvals', 'tasks', 'deepclean', 'notices', 'records',
-    'contests', 'incentives', 'salons', 'checklists', 'reports',
+    'contests', 'incentives', 'checklists', 'reports',
   ],
   manager: ['today', 'checklists', 'reports', 'sales', 'notifications', 'tasks', 'deepclean', 'contests', 'history', 'staff'],
   staff: ['reports', 'tasks', 'notifications'],
@@ -81,7 +79,9 @@ const usualOrder: Record<MenuRole, MenuKey[]> = {
 export function screensFor(actor: Actor): ScreenKey[] {
   if (actor.role === 'admin') return adminScreens
   const usual = usualOrder[actor.role]
-  return [...new Set([...usual, ...MENU_KEYS])].filter((key) => actor.menus.includes(key))
+  const fixed = actor.role === 'cluster' ? ['settings' as const] : []
+  return [...new Set([...usual, ...MENU_KEYS, ...fixed])]
+    .filter((key) => key === 'settings' ? actor.role === 'cluster' : actor.menus.includes(key))
 }
 
 /** Their usual starting screen, or the first one they still have. */

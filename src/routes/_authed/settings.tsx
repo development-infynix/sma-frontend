@@ -7,15 +7,18 @@ import { SettingsError, SettingsPage } from '@/modules/settings/settings-page'
 
 export const Route = createFileRoute('/_authed/settings')({
   beforeLoad: ({ context }) => {
-    if (context.actor.role !== 'admin') throw redirect({ to: landingRoute(context.actor) })
+    if (context.actor.role !== 'admin' && context.actor.role !== 'cluster') {
+      throw redirect({ to: landingRoute(context.actor) })
+    }
   },
   loader: () => listUsers(),
   component: function SettingsRoute() {
     // Salons come from the app's bootstrap (already scoped to this user).
-    const { bootstrap } = Route.useRouteContext()
+    const { actor, bootstrap } = Route.useRouteContext()
     const router = useRouter()
     return (
       <SettingsPage
+        viewer={actor.role === 'cluster' ? 'cluster' : 'admin'}
         users={Route.useLoaderData()}
         salons={bootstrap.salons}
         // Reload the users list so the new person appears.
