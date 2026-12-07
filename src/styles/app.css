@@ -1198,13 +1198,10 @@ input {
   outline-offset: 4px;
 }
 
-/* Loader (src/defaultcomponents/loader.tsx). Spinner adapted from Uiverse.io by
-   PriyanshuGupta28: ten bars rotated around a centre, each pulsing outward in turn. */
-
+/* Loader (src/defaultcomponents/loader.tsx). Four-circle spinner adapted from Uiverse.io by AbanoubMagdy1. */
 .loader {
   display: inline-grid;
   place-items: center;
-  /* The bars reach ~2.5x the 9px core in every direction; reserve that space. */
   width: 48px;
   height: 48px;
 }
@@ -1213,51 +1210,42 @@ input {
   display: grid;
   width: 100%;
   height: auto;
-  min-height: 60dvh;
+  min-height: 100dvh;
 }
 
 .spinner {
   position: relative;
-  width: 9px;
-  height: 9px;
+  width: 3rem;
+  height: 3rem;
+  animation: spin988 2s linear infinite;
 }
 
-.spinner div {
+.spinner .circle {
+  --dim: 1.2rem;
+  --color: var(--accent);
+  width: var(--dim);
+  height: var(--dim);
   position: absolute;
-  width: 50%;
-  height: 150%;
-  border-radius: 1px;
-  /* The app's primary colour (coral signal); 3.14:1 on Warm White, fine for a
-     non-text indicator. Follows the theme through --accent. */
-  background: var(--accent);
-  transform: rotate(calc(var(--rotation) * 1deg)) translate(0, calc(var(--translation) * 1%));
-  animation: loader-spinner 1s calc(var(--delay) * 1s) infinite ease;
+  border-radius: 50%;
+  background-color: var(--color);
 }
 
-.spinner div:nth-child(1) { --delay: 0.1; --rotation: 36; --translation: 150; }
-.spinner div:nth-child(2) { --delay: 0.2; --rotation: 72; --translation: 150; }
-.spinner div:nth-child(3) { --delay: 0.3; --rotation: 108; --translation: 150; }
-.spinner div:nth-child(4) { --delay: 0.4; --rotation: 144; --translation: 150; }
-.spinner div:nth-child(5) { --delay: 0.5; --rotation: 180; --translation: 150; }
-.spinner div:nth-child(6) { --delay: 0.6; --rotation: 216; --translation: 150; }
-.spinner div:nth-child(7) { --delay: 0.7; --rotation: 252; --translation: 150; }
-.spinner div:nth-child(8) { --delay: 0.8; --rotation: 288; --translation: 150; }
-.spinner div:nth-child(9) { --delay: 0.9; --rotation: 324; --translation: 150; }
-.spinner div:nth-child(10) { --delay: 1; --rotation: 360; --translation: 150; }
+.spinner .circle:nth-child(1) { top: 0; left: 0; }
+.spinner .circle:nth-child(2) { top: 0; right: 0; }
+.spinner .circle:nth-child(3) { bottom: 0; left: 0; }
+.spinner .circle:nth-child(4) { bottom: 0; right: 0; }
 
-@keyframes loader-spinner {
-  0%, 10%, 20%, 30%, 50%, 60%, 70%, 80%, 90%, 100% {
-    transform: rotate(calc(var(--rotation) * 1deg)) translate(0, calc(var(--translation) * 1%));
-  }
-
-  50% {
-    transform: rotate(calc(var(--rotation) * 1deg)) translate(0, calc(var(--translation) * 1.5%));
-  }
+@keyframes spin988 {
+  0% { transform: scale(1) rotate(0); }
+  20%, 25% { transform: scale(1.3) rotate(90deg); }
+  45%, 50% { transform: scale(1) rotate(180deg); }
+  70%, 75% { transform: scale(1.3) rotate(270deg); }
+  95%, 100% { transform: scale(1) rotate(360deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .spinner div {
-    animation-duration: 3s;
+  .spinner {
+    animation: none;
   }
 }
 

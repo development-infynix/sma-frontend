@@ -107,6 +107,27 @@ describe('ReportDrawer', () => {
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
   })
 
+  it('hides the approval chain section when approvals are disabled for the report', async () => {
+    const withoutChain = { ...report, chain: [] }
+    api.getReport.mockResolvedValue(withoutChain)
+    render(
+      <ReportDrawer
+        report={withoutChain}
+        userId="st1"
+        role="staff"
+        mode="view"
+        open
+        onClose={vi.fn()}
+        onChanged={vi.fn()}
+        onDeleted={vi.fn()}
+        onEdit={vi.fn()}
+      />,
+    )
+
+    await screen.findByRole('heading', { name: 'Report details' })
+    expect(screen.queryByRole('heading', { name: 'Approval chain' })).toBeNull()
+  })
+
   it('keeps Delete visible when the backend grants it inside the edit window', async () => {
     api.getReport.mockResolvedValue({ ...report, editable: false, deletable: true })
     render(

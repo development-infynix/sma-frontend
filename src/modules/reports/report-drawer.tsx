@@ -32,7 +32,7 @@ export function ReportDrawer({
   open: boolean
   onClose: () => void
   onChanged: (report: Report) => void
-  onDeleted: (id: string) => void
+  onDeleted: (report: Report) => void
   onEdit: (report: Report) => void
 }) {
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -134,17 +134,19 @@ export function ReportDrawer({
                     )}
                   </div>
                 </section>
-                <section className="drawer-card report-drawer__chain" aria-labelledby="report-chain-title">
-                  <h3 id="report-chain-title" className="drawer-card__title">Approval chain</h3>
-                  <div className="report-drawer__chain-content">
-                    <ReportChain
-                      chain={current.chain}
-                      role={role}
-                      approving={approving}
-                      onApprove={() => void approve()}
-                    />
-                  </div>
-                </section>
+                {current.chain.length > 0 && (
+                  <section className="drawer-card report-drawer__chain" aria-labelledby="report-chain-title">
+                    <h3 id="report-chain-title" className="drawer-card__title">Approval chain</h3>
+                    <div className="report-drawer__chain-content">
+                      <ReportChain
+                        chain={current.chain}
+                        role={role}
+                        approving={approving}
+                        onApprove={() => void approve()}
+                      />
+                    </div>
+                  </section>
+                )}
               </div>
               {isAuthor && (
                 <div className="user-drawer__foot report-drawer__foot">
@@ -187,7 +189,7 @@ export function ReportDrawer({
         onConfirm={async () => {
           if (!current) return
           await deleteReport(current.id)
-          onDeleted(current.id)
+          onDeleted(current)
           toast.success('Report deleted')
           onClose()
         }}

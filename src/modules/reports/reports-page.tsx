@@ -240,9 +240,15 @@ export function ReportsPage({
         onChanged={(report) => {
           replace(report)
           setSelected(report)
+          if (report.createdBy === userId && report.date === reportSettings.today) {
+            setReportSettings((current) => ({ ...current, submittedToday: true }))
+          }
         }}
-        onDeleted={(id) => {
-          setPage((current) => ({ ...current, items: current.items.filter((item) => item.id !== id), total: current.total - 1 }))
+        onDeleted={(report) => {
+          setPage((current) => ({ ...current, items: current.items.filter((item) => item.id !== report.id), total: current.total - 1 }))
+          if (report.createdBy === userId && report.date === reportSettings.today) {
+            setReportSettings((current) => ({ ...current, submittedToday: false }))
+          }
           setDrawerOpen(false)
         }}
         onEdit={openEdit}
