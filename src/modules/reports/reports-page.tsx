@@ -34,11 +34,13 @@ export function ReportsPage({
   settings: ReportSettings
 }) {
   const today = todayInKolkata()
-  const [date, setDate] = useState(today)
+  const [date, setDate] = useState<string | null>(null)
   const [salonId, setSalonId] = useState<string | null>(null)
   const [personId, setPersonId] = useState<string | null>(null)
   const [personName, setPersonName] = useState<string | undefined>()
+  const [pageNumber, setPageNumber] = useState(initial.page)
   const [page, setPage] = useState(initial)
+  const [requestVersion, setRequestVersion] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<Report | null>(null)
@@ -65,10 +67,18 @@ export function ReportsPage({
     let alive = true
     setLoading(true)
     setError(null)
-    listReports({ date, salonId: salonId ?? undefined, userId: personId ?? undefined, page: 1, limit: 100 }).then(
+    listReports({
+      ...(date ? { date } : {}),
+      salonId: salonId ?? undefined,
+      userId: personId ?? undefined,
+      page: pageNumber,
+      limit: 100,
+    }).then(
       (next) => {
         if (!alive) return
-        setPage(next)
+        setPage((current) => pageNumber > current.page
+          ? { ...next, items: [...current.items, ...next.items] }
+          : next)
         setLoading(false)
       },
       (caught) => {
@@ -78,7 +88,7 @@ export function ReportsPage({
       },
     )
     return () => { alive = false }
-  }, [date, salonId, personId])
+  }, [date, salonId, personId, pageNumber, requestVersion])
 
   function openNew() {
     setSelected(null)
@@ -120,6 +130,8 @@ export function ReportsPage({
       <span className="settings-tabs__action-label">New report</span>
     </Button>
   )
+  const loadingMore = loading && pageNumber > page.page
+  const loadMoreFailed = Boolean(error && pageNumber > page.page)
 
   return (
     <section className="settings-tabs checklists-page reports-page" aria-label="Reports">
@@ -135,13 +147,30 @@ export function ReportsPage({
               onChange={(id) => {
                 setPersonId(id)
                 setPersonName(undefined)
+                setPageNumber(1)
               }}
             />
           )}
           {(role === 'admin' || role === 'cluster') && salons.length > 0 && (
-            <SalonFilter salons={salons} selected={salonId} onChange={setSalonId} />
+            <SalonFilter
+              salons={salons}
+              selected={salonId}
+              onChange={(id) => {
+                setSalonId(id)
+                setPageNumber(1)
+              }}
+            />
           )}
-          <DateButton value={date} onChange={setDate} max={today} label="Reports date" />
+          <DateButton
+            value={date}
+            onChange={(nextDate) => {
+              setDate(nextDate)
+              setPageNumber(1)
+            }}
+            max={today}
+            label="Reports date"
+            allowAllDates
+          />
           {role !== 'admin' && (
             afterDueTime
               ? (
@@ -165,9 +194,9 @@ export function ReportsPage({
           )}
         </div>
       </div>
-      {loading ? (
+      {loading && !loadingMore ? (
         <Loader fill label="Loading reports…" />
-      ) : error ? (
+      ) : error && !loadMoreFailed ? (
         <p className="user-form__error" role="alert">{error}</p>
       ) : page.items.length === 0 ? (
         <div className="reports-empty"><EmptyState art="no-reports" message="No reports here" detail="Try another date or clear the people and salon filters." /></div>
@@ -178,6 +207,27 @@ export function ReportsPage({
               <ReportCard key={report.id} report={report} onOpen={() => openView(report)} />
             ))}
           </ul>
+          {loadMoreFailed && error && <p className="user-form__error" role="alert">{error}</p>}
+          {page.page < Math.ceil(page.total / page.limit) && (
+            <div className="reports-load-more">
+              <Button
+                className="btn drawer-action"
+                data-variant="secondary"
+                type="button"
+                aria-label="Load more reports"
+                disabled={loading}
+                onClick={() => {
+                  if (loadMoreFailed) {
+                    setRequestVersion((current) => current + 1)
+                  } else {
+                    setPageNumber(page.page + 1)
+                  }
+                }}
+              >
+                {loadingMore ? 'Loading…' : loadMoreFailed ? 'Retry' : 'Load more'}
+              </Button>
+            </div>
+          )}
         </div>
       )}
       <ReportDrawer

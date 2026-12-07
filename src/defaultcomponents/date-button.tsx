@@ -22,42 +22,44 @@ function dateLabel(date: string): string {
 }
 
 type DateButtonProps = {
-  /** The chosen day, YYYY-MM-DD. */
-  value: string
-  onChange: (date: string) => void
+  /** The chosen day, YYYY-MM-DD; null means no date filter when all dates are allowed. */
+  value: string | null
+  onChange: (date: string | null) => void
   /** The last day that can be picked (today). */
   max: string
   label?: string
+  allowAllDates?: boolean
 }
 
 /**
  * An icon-only button that opens a month calendar (ui-sdk Calendar in a Popover). One press
  * picks a day from any month and closes it; Reset in its footer goes back to today.
  */
-export function DateButton({ value, onChange, max, label = 'Date' }: DateButtonProps) {
+export function DateButton({ value, onChange, max, label = 'Date', allowAllDates = false }: DateButtonProps) {
   const [open, setOpen] = useState(false)
   const pick = (date: string) => {
     onChange(date)
     setOpen(false)
   }
+  const dateTitle = value ? dateLabel(value) : 'All dates'
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         className="btn settings-tabs__action settings-tabs__action--icon date-range__trigger"
         data-variant="primary"
-        aria-label={`${label}: ${dateLabel(value)}`}
-        title={dateLabel(value)}
+        aria-label={`${label}: ${dateTitle}`}
+        title={dateTitle}
       >
         <CalendarDays aria-hidden="true" size={18} />
       </PopoverTrigger>
       <PopoverContent className="date-range__popup" align="end" sideOffset={6} aria-label={`Choose ${label.toLowerCase()}`}>
         <Calendar
           mode="single"
-          value={value}
+          value={value ?? undefined}
           max={max}
           today={max}
-          defaultMonth={value.slice(0, 7)}
+          defaultMonth={(value ?? max).slice(0, 7)}
           onValueChange={(next) => {
             if (typeof next === 'string') pick(next)
           }}
@@ -77,18 +79,38 @@ export function DateButton({ value, onChange, max, label = 'Date' }: DateButtonP
           </CalendarGrid>
         </Calendar>
         <div className="date-range__foot">
-          <p className="date-range__hint">Showing {dateLabel(value)} and the days before it.</p>
-          <Button
-            className="btn drawer-action"
-            data-variant="secondary"
-            type="button"
-            title="Back to today"
-            disabled={value === max}
-            onClick={() => pick(max)}
-          >
-            <RotateCcw aria-hidden="true" size={14} />
-            Reset
-          </Button>
+          <p className="date-range__hint">
+            {value
+              ? allowAllDates ? `Showing reports for ${dateLabel(value)}.` : `Showing ${dateLabel(value)} and the days before it.`
+              : 'Showing reports from all dates.'}
+          </p>
+          {allowAllDates && (
+            <Button
+              className="btn drawer-action"
+              data-variant="secondary"
+              type="button"
+              disabled={value === null}
+              onClick={() => {
+                onChange(null)
+                setOpen(false)
+              }}
+            >
+              All dates
+            </Button>
+          )}
+          {!allowAllDates && (
+            <Button
+              className="btn drawer-action"
+              data-variant="secondary"
+              type="button"
+              title="Back to today"
+              disabled={value === max}
+              onClick={() => pick(max)}
+            >
+              <RotateCcw aria-hidden="true" size={14} />
+              Reset
+            </Button>
+          )}
         </div>
       </PopoverContent>
     </Popover>

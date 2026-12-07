@@ -106,7 +106,7 @@ function useDayView(salonIds: string[] | null, active: boolean, initial?: Pages)
     replace,
     data: data?.items,
     error: pages.key === key ? pages.error : undefined,
-    calendar: <DateButton value={start} onChange={setStart} max={today} label="Days from" />,
+    calendar: <DateButton value={start} onChange={(date) => { if (date) setStart(date) }} max={today} label="Days from" />,
     footer:
       data && data.items.length > 0 ? (
         <div className="day-cards__more">

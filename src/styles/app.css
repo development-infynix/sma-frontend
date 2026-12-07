@@ -3516,6 +3516,12 @@ a.btn {
   overflow-y: auto;
 }
 
+.reports-load-more {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-4) 0 var(--space-2);
+}
+
 .reports-empty {
   display: grid;
   min-height: max(228px, calc(70dvh - 85px));
