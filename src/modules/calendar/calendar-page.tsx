@@ -203,9 +203,14 @@ export function CalendarPage({
   const creatable: EventType[] = actor.role === 'staff' ? ['task'] : TYPES
   const audienceSalons = actor.role === 'admin' ? salons : salons.filter((salon) => actor.salonIds.includes(salon.id))
 
+  /** Phone: the schedule is not on screen, so picking a day opens it in a drawer. */
+  function openScheduleOnPhone() {
+    if (window.matchMedia?.('(max-width: 959px)').matches) setScheduleOpen(true)
+  }
+
   function pickDay(date: string) {
     setDay(date)
-    if (window.matchMedia?.('(max-width: 959px)').matches) setScheduleOpen(true)
+    openScheduleOnPhone()
   }
 
   function changed(event: CalendarEvent) {
@@ -295,6 +300,8 @@ export function CalendarPage({
                   return (
                     <CalendarDay
                       value={cell.date}
+                      // A tap on the day already chosen (today, at first) changes nothing, so it would not reach onValueChange.
+                      onClick={openScheduleOnPhone}
                       aria-label={`${fullDate(cell.date)}${cell.date === today ? ', today' : ''}${
                         onDay.length ? `, ${onDay.length} ${onDay.length === 1 ? 'item' : 'items'}` : ''}`}
                     >

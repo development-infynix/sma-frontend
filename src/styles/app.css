@@ -4398,7 +4398,6 @@ a.btn {
 
 .calendar-month {
   position: relative;
-  height: min(85dvh, 34rem);
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
@@ -4436,7 +4435,6 @@ a.btn {
 
 .calendar-month__grid {
   width: 100%;
-  height: 100%;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -4451,7 +4449,7 @@ a.btn {
 }
 
 .calendar-month__grid [data-slot='calendar-day'] {
-  padding: var(--space-2) 0 0;
+  padding: 6px 0 0;
   border: 1px solid var(--line);
   color: var(--ink);
   font-size: var(--text-sm);
@@ -4461,8 +4459,18 @@ a.btn {
   cursor: pointer;
 }
 
-@media (min-width: 640px) {
+/* Phone and tablet: compact rows, the grid as tall as its weeks. Desktop: the grid fills its panel. */
+.calendar-month__grid [data-slot='calendar-day'] {
+  height: 52px;
+}
+
+@media (min-width: 960px) {
+  .calendar-month__grid {
+    height: 100%;
+  }
+
   .calendar-month__grid [data-slot='calendar-day'] {
+    height: auto;
     padding-top: var(--space-3);
   }
 }
@@ -4803,8 +4811,7 @@ a.btn {
 
 /* Event form */
 .event-form__textarea,
-.event-form__select,
-.event-form__image {
+.event-form__select {
   display: grid;
   gap: var(--space-1);
   font-size: var(--text-sm);
@@ -4834,10 +4841,6 @@ a.btn {
   outline-offset: 2px;
 }
 
-.event-form__image span {
-  color: var(--muted);
-  font-weight: 500;
-}
 
 .event-form__pair {
   display: grid;
@@ -5039,4 +5042,191 @@ a.btn {
 .people-picker__option:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
+}
+
+.event-form__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* Announcement image: a drop zone, then a preview row. */
+.image-field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.image-field__label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.image-field__drop {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: var(--space-6) var(--space-4);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  color: var(--muted);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+
+.image-field__drop:hover,
+.image-field__drop[data-dragging] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.image-field__drop[aria-disabled] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.image-field__drop svg {
+  margin-bottom: var(--space-1);
+}
+
+.image-field__drop-title {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.image-field__drop-hint {
+  font-size: var(--text-xs);
+}
+
+.image-field__preview {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.image-field__preview img {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  object-fit: cover;
+}
+
+.image-field__name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-field__action {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.image-field__action:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+button.image-field__action:hover {
+  color: var(--bad);
+}
+
+.image-field__drop:focus-within,
+.image-field__action:focus-within,
+button.image-field__action:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Announcement salons: a folding list; the closed row says what is chosen. */
+.salon-list {
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.salon-list__toggle {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.salon-list__toggle:hover {
+  background: var(--surface-2);
+}
+
+.salon-list__toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.salon-list__label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.salon-list__summary {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.salon-list__chevron {
+  flex: none;
+  color: var(--muted);
+  transition: transform 150ms ease-out;
+}
+
+.salon-list__toggle[aria-expanded='true'] .salon-list__chevron {
+  transform: rotate(180deg);
+}
+
+.salon-list__options {
+  display: grid;
+  max-height: 240px;
+  margin: 0;
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  overflow-y: auto;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.salon-list__all {
+  font-weight: 700;
 }

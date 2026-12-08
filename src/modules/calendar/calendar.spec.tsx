@@ -110,6 +110,21 @@ describe('CalendarPage', () => {
     for (const name of ['Task', 'Meeting', 'Announcement']) expect(await screen.findByRole('menuitem', { name })).toBeTruthy()
   })
 
+  it('on a phone, tapping the day already chosen (today) opens its schedule', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query, addEventListener() {}, removeEventListener() {} }))
+    try {
+      renderPage(staff, [task()])
+      const cell = screen.getByRole('gridcell', { name: new RegExp(', today') })
+      await user.click(cell)
+      const drawer = await screen.findByRole('dialog')
+      expect(within(drawer).getByText('Events')).toBeTruthy()
+      expect(within(drawer).getByText('Restock shelves')).toBeTruthy()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('loads the next month with the arrows, and Refresh loads again', async () => {
     const user = userEvent.setup()
     renderPage(staff, [task()])

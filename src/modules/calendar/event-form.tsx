@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Field, FieldLabel } from '@ui-sdk/react/field'
 import { Input } from '@ui-sdk/react/input'
+import { ChevronDown, ImagePlus, RefreshCw, Trash2 } from 'lucide-react'
 import {
   createEvent,
   updateEvent,
@@ -64,11 +65,14 @@ export function EventForm({
   // Announcement
   const [startDate, setStartDate] = useState(event?.type === 'announcement' ? indiaDate(event.startsAt) : today)
   const [endDate, setEndDate] = useState(event?.type === 'announcement' ? indiaDate(event.endsAt) : today)
-  const [audienceAll, setAudienceAll] = useState(event?.audience?.all ?? false)
+  // A new announcement goes to every salon the poster may reach: admin to all, others to all of theirs.
+  const [audienceAll, setAudienceAll] = useState(event ? Boolean(event.audience?.all) : role === 'admin')
   const [audienceSalons, setAudienceSalons] = useState<string[]>(
-    event?.audience?.salons.map((salon) => salon.id) ?? (salons.length === 1 ? [salons[0]!.id] : []),
+    event ? (event.audience?.salons ?? []).map((salon) => salon.id) : salons.map((salon) => salon.id),
   )
-  const [image, setImage] = useState<{ key: string; name: string } | null>(null)
+  // Folded, since something is always chosen to start with; it shows what in its closed row.
+  const [salonsOpen, setSalonsOpen] = useState(false)
+  const [image, setImage] = useState<{ key: string; name: string; preview: string } | null>(null)
   const [removeImage, setRemoveImage] = useState(false)
   const [uploading, setUploading] = useState(false)
 
@@ -81,7 +85,8 @@ export function EventForm({
     setUploading(true)
     setError(null)
     try {
-      setImage(await uploadCalendarImage(file))
+      const saved = await uploadCalendarImage(file)
+      setImage({ key: saved.key, name: saved.name, preview: URL.createObjectURL(file) })
       setRemoveImage(false)
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Could not upload the image.')
@@ -249,45 +254,66 @@ export function EventForm({
                 <Input type="date" value={endDate} min={startDate} disabled={busy} onValueChange={(value) => setEndDate(String(value))} />
               </Field>
             </div>
-            <fieldset className="event-form__salons" disabled={busy}>
-              <legend>Salons</legend>
-              {role === 'admin' && (
-                <label className="event-form__check">
-                  <input type="checkbox" checked={audienceAll} onChange={(e) => setAudienceAll(e.target.checked)} />
-                  All salons
-                </label>
-              )}
-              {!audienceAll && salons.map((salon) => (
-                <label className="event-form__check" key={salon.id}>
-                  <input
-                    type="checkbox"
-                    checked={audienceSalons.includes(salon.id)}
-                    onChange={(e) => setAudienceSalons((current) =>
-                      e.target.checked ? [...current, salon.id] : current.filter((id) => id !== salon.id))}
-                  />
-                  {salon.name}
-                </label>
-              ))}
-            </fieldset>
-            <div className="event-form__image">
-              <span>Image (optional): JPEG, PNG or WebP, up to 2 MB</span>
-              <input
-                type="file"
-                accept=".jpg,.jpeg,.png,.webp"
-                aria-label="Announcement image"
+            <div className="salon-list">
+              <button
+                type="button"
+                className="salon-list__toggle"
+                aria-expanded={salonsOpen}
+                aria-controls="announcement-salons"
                 disabled={busy}
-                onChange={(e) => void upload(e.target.files?.[0])}
-              />
-              {uploading && <p className="muted">Uploading…</p>}
-              {image && <p className="muted">{image.name}</p>}
-              {!image && event?.image && !removeImage && (
-                <p className="muted">
-                  Keeping {event.image.name}.{' '}
-                  <button type="button" className="event-form__link" onClick={() => setRemoveImage(true)}>Remove it</button>
-                </p>
+                onClick={() => setSalonsOpen((open) => !open)}
+              >
+                <span className="salon-list__label">Salons</span>
+                <span className="salon-list__summary">
+                  {audienceAll
+                    ? 'All salons'
+                    : audienceSalons.length === 0
+                      ? 'None chosen'
+                      : audienceSalons.length === 1
+                        ? salons.find((salon) => salon.id === audienceSalons[0])?.name ?? '1 salon'
+                        : `${audienceSalons.length} of ${salons.length} salons`}
+                </span>
+                <ChevronDown className="salon-list__chevron" aria-hidden="true" size={16} />
+              </button>
+              {salonsOpen && (
+                <fieldset id="announcement-salons" className="salon-list__options" disabled={busy}>
+                  <legend className="visually-hidden">Salons</legend>
+                  {role === 'admin' && (
+                    <label className="event-form__check salon-list__all">
+                      <input type="checkbox" checked={audienceAll} onChange={(e) => setAudienceAll(e.target.checked)} />
+                      All salons
+                    </label>
+                  )}
+                  {!audienceAll && salons.map((salon) => (
+                    <label className="event-form__check" key={salon.id}>
+                      <input
+                        type="checkbox"
+                        checked={audienceSalons.includes(salon.id)}
+                        onChange={(e) => setAudienceSalons((current) =>
+                          e.target.checked ? [...current, salon.id] : current.filter((id) => id !== salon.id))}
+                      />
+                      {salon.name}
+                    </label>
+                  ))}
+                </fieldset>
               )}
-              {!image && removeImage && <p className="muted">The image will be removed.</p>}
             </div>
+            <ImageField
+              current={image ? { name: image.name, url: image.preview } : event?.image && !removeImage ? event.image : null}
+              uploading={uploading}
+              disabled={busy}
+              onFile={(file) => void upload(file)}
+              onRemove={() => {
+                if (image) setImage(null)
+                else setRemoveImage(true)
+              }}
+            />
+            {!image && removeImage && event?.image && (
+              <p className="event-form__hint">
+                The image will be removed when you save.{' '}
+                <button type="button" className="event-form__link" onClick={() => setRemoveImage(false)}>Keep it</button>
+              </p>
+            )}
           </>
         )}
       </div>
@@ -300,5 +326,92 @@ export function EventForm({
         </Button>
       </div>
     </form>
+  )
+}
+
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+/**
+ * The announcement image: a drop zone (click or drag a file in) until there is one, then a preview
+ * with Replace and Remove. The server checks the type and size again.
+ */
+function ImageField({
+  current,
+  uploading,
+  disabled,
+  onFile,
+  onRemove,
+}: {
+  current: { name: string; url: string } | null
+  uploading: boolean
+  disabled: boolean
+  onFile: (file: File) => void
+  onRemove: () => void
+}) {
+  const [dragging, setDragging] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  function take(file: File | undefined) {
+    if (!file) return
+    if (!IMAGE_TYPES.includes(file.type)) return setProblem('Choose a JPEG, PNG or WebP image.')
+    if (file.size > 2 * 1024 * 1024) return setProblem('The image is over 2 MB.')
+    setProblem(null)
+    onFile(file)
+  }
+
+  const input = (
+    <input
+      type="file"
+      accept="image/jpeg,image/png,image/webp"
+      className="visually-hidden"
+      disabled={disabled}
+      onChange={(e) => {
+        take(e.target.files?.[0])
+        e.target.value = ''
+      }}
+    />
+  )
+
+  return (
+    <div className="image-field">
+      <span className="image-field__label">Image (optional)</span>
+      {current ? (
+        <div className="image-field__preview">
+          <img src={current.url} alt="" />
+          <span className="image-field__name" title={current.name}>{uploading ? 'Uploading…' : current.name}</span>
+          <label className="image-field__action" aria-disabled={disabled || undefined} title="Replace image">
+            {input}
+            <RefreshCw aria-hidden="true" size={16} />
+            <span className="visually-hidden">Replace image</span>
+          </label>
+          <button type="button" className="image-field__action" disabled={disabled} onClick={onRemove} title="Remove image">
+            <Trash2 aria-hidden="true" size={16} />
+            <span className="visually-hidden">Remove image</span>
+          </button>
+        </div>
+      ) : (
+        <label
+          className="image-field__drop"
+          data-dragging={dragging || undefined}
+          aria-disabled={disabled || undefined}
+          onDragOver={(e) => {
+            e.preventDefault()
+            setDragging(true)
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            setDragging(false)
+            if (!disabled) take(e.dataTransfer.files[0])
+          }}
+        >
+          {input}
+          <ImagePlus aria-hidden="true" size={22} />
+          <span className="image-field__drop-title">{uploading ? 'Uploading…' : 'Add an image'}</span>
+          <span className="image-field__drop-hint">Click or drop a JPEG, PNG or WebP, up to 2 MB</span>
+        </label>
+      )}
+      {problem && <p className="user-form__error" role="alert">{problem}</p>}
+    </div>
   )
 }
