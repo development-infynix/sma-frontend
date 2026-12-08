@@ -27,6 +27,11 @@ function fullDate(date: string): string {
   )
 }
 
+/** "Mon, 8 Dec 2026" */
+function shortDate(date: string): string {
+  return `${formatDay(date)} ${date.slice(0, 4)}`
+}
+
 /** The same day of the month in the month before or after, kept inside that month. */
 function shiftMonth(day: string, by: number): string {
   const [year, month, date] = day.split('-').map(Number) as [number, number, number]
@@ -246,7 +251,7 @@ export function CalendarPage({
               title={day === today ? undefined : 'Go to today'}
               onClick={() => setDay(today)}
             >
-              {fullDate(day)}
+              {shortDate(day)}
             </button>
             <button type="button" className="calendar-switcher__arrow" aria-label="Previous month" onClick={() => setDay(shiftMonth(day, -1))}>
               <ChevronLeft aria-hidden="true" size={16} />
