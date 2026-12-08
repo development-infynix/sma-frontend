@@ -5287,3 +5287,30 @@ button.image-field__action:focus-visible {
   transform: translateY(1px);
   box-shadow: var(--clay-pressed);
 }
+
+/* Event form: rows keep their full height and the body scrolls. Without this, a box that clips its
+   overflow (the open salon list) is squeezed to nothing to fit the drawer. */
+.event-form .user-form__body {
+  grid-auto-rows: max-content;
+}
+
+/* Native date inputs carry a wide intrinsic width; let them fit their half of the row. */
+.event-form__pair > *,
+.event-form__pair input {
+  min-width: 0;
+}
+
+.event-form__pair input {
+  width: 100%;
+}
+
+/* Announcement kind tabs at the top of the form: the drawer tab track, then one line on what it means. */
+.event-form__kind {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.event-form__kind .day-drawer__tabs {
+  margin: 0;
+}

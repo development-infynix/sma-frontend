@@ -10,7 +10,9 @@ export type TaskStatus =
   | 'completed'
   | 'cancelled'
   | 'failed'
-export type EventStatus = TaskStatus | 'scheduled'
+export type EventStatus = TaskStatus | 'scheduled' | 'published' | 'revoked'
+/** An announcement's kind: a notice has no dates (published, then revoked); an event is dated. */
+export type AnnouncementKind = 'notice' | 'event'
 export type ActionField = 'note' | 'remarks' | 'reason' | 'holdUntil' | 'holdReason' | 'until' | 'deadline' | 'assigneeId'
 export type FieldRule = 'required' | 'optional'
 
@@ -36,8 +38,10 @@ export type CalendarEvent = {
   cancelReason: string | null
   remarks: string | null
   extension: { until: string; reason: string } | null
-  /** Meetings and announcements while scheduled; null when cancelled, and for tasks. */
+  /** Meetings and event announcements while scheduled; null otherwise. */
   phase: 'upcoming' | 'live' | 'ended' | null
+  /** Announcements only. */
+  kind: AnnouncementKind | null
   location: string | null
   members: CalendarPerson[] | null
   audience: { all: boolean; salons: Array<{ id: string; name: string }> } | null
@@ -66,10 +70,12 @@ export type CreateEventInput =
   | { type: 'meeting'; title: string; description?: string; startsAt: string; durationMinutes: number; location: string; memberIds: string[] }
   | {
       type: 'announcement'
+      kind: AnnouncementKind
       title: string
       description: string
-      startDate: string
-      endDate: string
+      /** Events only: a notice has no dates. */
+      startDate?: string
+      endDate?: string
       audienceAll?: boolean
       audienceSalonIds?: string[]
       imageKey?: string

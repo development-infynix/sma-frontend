@@ -16,7 +16,7 @@ import { ApiError, type Actor, type SalonSummary } from '@/api/session'
 import { Loader } from '@/defaultcomponents/loader'
 import { formatDay, formatTime, todayInKolkata } from '@/lib/dates'
 import { EventDrawer, type DrawerMode } from './event-drawer'
-import { eventDays, monthRange, statusLabel, statusTone, TYPE_LABEL } from './labels'
+import { eventDays, eventLabel, monthRange, statusLabel, statusTone, TYPE_LABEL } from './labels'
 
 const TYPES: EventType[] = ['task', 'meeting', 'announcement']
 
@@ -56,6 +56,12 @@ function cardRows(event: CalendarEvent): Array<{ icon: typeof Clock; text: strin
     ]
   }
   const salons = event.audience?.all ? 'All salons' : (event.audience?.salons ?? []).map((salon) => salon.name).join(', ')
+  if (event.kind === 'notice') {
+    return [
+      { icon: Clock, text: `Published ${formatTime(event.createdAt)}` },
+      ...(salons ? [{ icon: Store, text: salons }] : []),
+    ]
+  }
   return [
     { icon: CalendarRange, text: `${formatDay(todayInKolkata(new Date(event.startsAt)))} – ${formatDay(todayInKolkata(new Date(event.endsAt)))}` },
     ...(salons ? [{ icon: Store, text: salons }] : []),
@@ -65,12 +71,12 @@ function cardRows(event: CalendarEvent): Array<{ icon: typeof Clock; text: strin
 function EventCard({ event, onOpen }: { event: CalendarEvent; onOpen: () => void }) {
   return (
     <li>
-      <button type="button" className="calendar-card" onClick={onOpen} aria-label={`${TYPE_LABEL[event.type]}: ${event.title}`}>
+      <button type="button" className="calendar-card" onClick={onOpen} aria-label={`${eventLabel(event)}: ${event.title}`}>
         <span className="calendar-card__top">
           <span className="calendar-card__title" data-cancelled={event.status === 'cancelled' || undefined}>{event.title}</span>
           <span className="calendar-card__type">
             <span className="calendar-dot" data-type={event.type} aria-hidden="true" />
-            {TYPE_LABEL[event.type]}
+            {eventLabel(event)}
           </span>
         </span>
         <span className="calendar-card__bottom">

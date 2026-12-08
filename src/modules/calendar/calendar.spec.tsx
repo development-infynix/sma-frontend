@@ -5,7 +5,7 @@ import type { CalendarEvent } from '@/api/calendar'
 import { ApiError, type Actor, type SalonSummary } from '@/api/session'
 import { addDays, todayInKolkata } from '@/lib/dates'
 import { CalendarPage } from './calendar-page'
-import { eventDays, historyLabel, monthRange, statusLabel, toLocalInput } from './labels'
+import { eventDays, eventLabel, historyLabel, monthRange, statusLabel, toLocalInput } from './labels'
 
 const api = vi.hoisted(() => ({
   listEvents: vi.fn(),
@@ -43,6 +43,7 @@ function task(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
     remarks: null,
     extension: null,
     phase: null,
+    kind: null,
     location: null,
     members: null,
     audience: null,
@@ -80,6 +81,16 @@ describe('calendar labels', () => {
     expect(statusLabel(task({ rejectCount: 1 }))).toBe('Assigned (2)')
     expect(statusLabel(task({ type: 'meeting', status: 'scheduled', phase: 'live' }))).toBe('Live')
     expect(statusLabel(task({ type: 'announcement', status: 'cancelled' }))).toBe('Cancelled')
+  })
+
+  it('names announcements by kind: a notice is Published or Revoked, an event keeps its phase', () => {
+    const notice = task({ type: 'announcement', kind: 'notice', status: 'published' })
+    expect(eventLabel(notice)).toBe('Notice')
+    expect(statusLabel(notice)).toBe('Published')
+    expect(statusLabel({ ...notice, status: 'revoked' })).toBe('Revoked')
+    const event = task({ type: 'announcement', kind: 'event', status: 'scheduled', phase: 'upcoming' })
+    expect(eventLabel(event)).toBe('Event')
+    expect(statusLabel(event)).toBe('Upcoming')
   })
 
   it('places a task on its deadline day and an announcement on every day it spans', () => {
@@ -205,6 +216,26 @@ describe('CalendarPage', () => {
     await user.click(within(drawer).getByRole('button', { name: 'Start' }))
     expect(toast.error).toHaveBeenCalledWith('It changed meanwhile: now cancelled.')
     expect(await within(drawer).findByText('Cancelled')).toBeTruthy()
+  })
+
+  it('publishes a notice from the Notice tab, with no dates; the Event tab asks for them', async () => {
+    const user = userEvent.setup()
+    api.createEvent.mockResolvedValue(task({ type: 'announcement', kind: 'notice', status: 'published', title: 'Uniform rule' }))
+    renderPage(manager, [])
+    await user.click(screen.getAllByRole('button', { name: 'New' })[0]!)
+    await user.click(await screen.findByRole('menuitem', { name: 'Announcement' }))
+    const drawer = await screen.findByRole('dialog')
+    expect(within(drawer).getByRole('tab', { name: 'Notice' }).getAttribute('aria-selected')).toBe('true')
+    expect(within(drawer).queryByLabelText('From')).toBeNull()
+    await user.click(within(drawer).getByRole('tab', { name: 'Event' }))
+    expect(within(drawer).getByLabelText('From')).toBeTruthy()
+    await user.click(within(drawer).getByRole('tab', { name: 'Notice' }))
+    await user.type(within(drawer).getByLabelText('Title'), 'Uniform rule')
+    await user.type(within(drawer).getByLabelText('Message'), 'Black aprons from today.')
+    await user.click(within(drawer).getByRole('button', { name: 'Publish notice' }))
+    expect(api.createEvent).toHaveBeenCalledWith({
+      type: 'announcement', kind: 'notice', title: 'Uniform rule', description: 'Black aprons from today.', audienceSalonIds: ['s1'],
+    })
   })
 
   it('creates a task and shows it on its day', async () => {

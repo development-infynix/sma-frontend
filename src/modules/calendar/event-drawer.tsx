@@ -23,7 +23,7 @@ import { Loader } from '@/defaultcomponents/loader'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
 import { EventForm } from './event-form'
-import { formatMoment, fromLocalInput, historyLabel, roleName, statusLabel, statusName, statusTone, TYPE_LABEL } from './labels'
+import { eventLabel, formatMoment, fromLocalInput, historyLabel, roleName, statusLabel, statusName, statusTone, TYPE_LABEL } from './labels'
 import { PeoplePicker } from './people-picker'
 
 const DANGER = new Set(['reject', 'cancel', 'decline_cancel', 'decline_extension'])
@@ -78,7 +78,7 @@ export function EventDrawer({
   const title = mode?.kind === 'new'
     ? `New ${TYPE_LABEL[mode.type].toLowerCase()}`
     : mode?.kind === 'edit'
-      ? `Edit ${TYPE_LABEL[mode.event.type].toLowerCase()}`
+      ? `Edit ${eventLabel(mode.event).toLowerCase()}`
       : current?.title ?? 'Event'
 
   return (
@@ -102,7 +102,7 @@ export function EventDrawer({
               onCancel={onClose}
               onSaved={(saved) => {
                 onChanged(saved)
-                toast.success(mode.kind === 'edit' ? 'Saved' : `${TYPE_LABEL[saved.type]} created`)
+                toast.success(mode.kind === 'edit' ? 'Saved' : `${eventLabel(saved)} ${saved.kind === 'notice' ? 'published' : 'created'}`)
                 onClose()
               }}
             />
@@ -144,7 +144,7 @@ export function EventDrawer({
       <Alert
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={`Delete this ${current ? TYPE_LABEL[current.type].toLowerCase() : 'event'}?`}
+        title={`Delete this ${current ? eventLabel(current).toLowerCase() : 'item'}?`}
         description="It is removed for everyone, with its history. This cannot be undone."
         confirmLabel="Delete"
         tone="danger"
@@ -173,7 +173,7 @@ function EventDetails({ event }: { event: CalendarEvent }) {
   return (
     <>
       <section className="drawer-card" aria-labelledby="event-details-title">
-        <h3 id="event-details-title" className="drawer-card__title">{TYPE_LABEL[event.type]}</h3>
+        <h3 id="event-details-title" className="drawer-card__title">{eventLabel(event)}</h3>
         <dl className="drawer-card__rows">
           {event.type === 'task' && (
             <>
@@ -199,7 +199,15 @@ function EventDetails({ event }: { event: CalendarEvent }) {
               {event.cancelReason && <Row label="Cancelled because">{event.cancelReason}</Row>}
             </>
           )}
-          {event.type === 'announcement' && (
+          {event.kind === 'notice' && (
+            <>
+              <Row label="Published">{formatMoment(event.createdAt)}</Row>
+              <Row label="Salons">{event.audience?.all ? 'All salons' : (event.audience?.salons ?? []).map((salon) => salon.name).join(', ')}</Row>
+              <Row label="Posted by">{event.createdBy?.name ?? 'Someone (left)'}</Row>
+              {event.cancelReason && <Row label="Revoked because">{event.cancelReason}</Row>}
+            </>
+          )}
+          {event.type === 'announcement' && event.kind !== 'notice' && (
             <>
               <Row label="Shows">{formatMoment(event.startsAt).replace(/, \d.*$/, '')} to {formatMoment(event.endsAt).replace(/, \d.*$/, '')}</Row>
               <Row label="Salons">{event.audience?.all ? 'All salons' : (event.audience?.salons ?? []).map((salon) => salon.name).join(', ')}</Row>

@@ -3,10 +3,12 @@ import { Button } from '@ui-sdk/react/button'
 import { Field, FieldLabel } from '@ui-sdk/react/field'
 import { Input } from '@ui-sdk/react/input'
 import { ChevronDown, ImagePlus, RefreshCw, Trash2 } from 'lucide-react'
+import { Tabs, TabsList, TabsTab } from '@ui-sdk/react/tabs'
 import {
   createEvent,
   updateEvent,
   uploadCalendarImage,
+  type AnnouncementKind,
   type CalendarEvent,
   type CreateEventInput,
   type EventType,
@@ -63,6 +65,9 @@ export function EventForm({
   const [location, setLocation] = useState(event?.location ?? '')
   const [members, setMembers] = useState<Picked[]>(event?.members?.filter((member) => member.id !== event.createdBy?.id) ?? [])
   // Announcement
+  // An announcement is a notice (no dates) or a dated event; chosen with the tabs on create, fixed after.
+  const [kind, setKind] = useState<AnnouncementKind>(event?.kind ?? 'notice')
+  const notice = type === 'announcement' && kind === 'notice'
   const [startDate, setStartDate] = useState(event?.type === 'announcement' ? indiaDate(event.startsAt) : today)
   const [endDate, setEndDate] = useState(event?.type === 'announcement' ? indiaDate(event.endsAt) : today)
   // A new announcement goes to every salon the poster may reach: admin to all, others to all of theirs.
@@ -107,8 +112,8 @@ export function EventForm({
       if (!members.length) return 'Invite at least one person.'
     }
     if (type === 'announcement') {
-      if (!description.trim()) return 'Write what the announcement says.'
-      if (endDate < startDate) return 'The end date cannot be before the start date.'
+      if (!description.trim()) return `Write what the ${notice ? 'notice' : 'event'} says.`
+      if (!notice && endDate < startDate) return 'The end date cannot be before the start date.'
       if (!audienceAll && !audienceSalons.length) return 'Choose at least one salon.'
     }
     return null
@@ -124,10 +129,10 @@ export function EventForm({
     }
     return {
       type,
+      kind,
       title: title.trim(),
       description: description.trim(),
-      startDate,
-      endDate,
+      ...(notice ? {} : { startDate, endDate }),
       ...(audienceAll ? { audienceAll: true } : { audienceSalonIds: audienceSalons }),
       ...(image ? { imageKey: image.key } : {}),
     }
@@ -150,8 +155,8 @@ export function EventForm({
       if (members.map((m) => m.id).sort().join() !== before) changes.memberIds = members.map((m) => m.id)
     }
     if (type === 'announcement') {
-      if (startDate !== indiaDate(current.startsAt)) changes.startDate = startDate
-      if (endDate !== indiaDate(current.endsAt)) changes.endDate = endDate
+      if (!notice && startDate !== indiaDate(current.startsAt)) changes.startDate = startDate
+      if (!notice && endDate !== indiaDate(current.endsAt)) changes.endDate = endDate
       const beforeSalons = (current.audience?.salons ?? []).map((s) => s.id).sort().join()
       if (audienceAll !== Boolean(current.audience?.all) || (!audienceAll && audienceSalons.slice().sort().join() !== beforeSalons)) {
         if (audienceAll) changes.audienceAll = true
@@ -189,6 +194,17 @@ export function EventForm({
   return (
     <form className="user-form event-form" onSubmit={submit} noValidate>
       <div className="user-form__body">
+        {type === 'announcement' && !event && (
+          <Tabs className="event-form__kind" value={kind} onValueChange={(value) => setKind(value === 'event' ? 'event' : 'notice')}>
+            <TabsList aria-label="Announcement kind" className="day-drawer__tabs">
+              <TabsTab value="notice" disabled={busy}>Notice</TabsTab>
+              <TabsTab value="event" disabled={busy}>Event</TabsTab>
+            </TabsList>
+            <p className="event-form__hint">
+              {notice ? 'No dates: it is published now and stays until you revoke it.' : 'Runs on the days you choose, up to 31.'}
+            </p>
+          </Tabs>
+        )}
         {error && <p className="user-form__error" role="alert">{error}</p>}
         <Field name="title">
           <FieldLabel>Title</FieldLabel>
@@ -244,6 +260,7 @@ export function EventForm({
 
         {type === 'announcement' && (
           <>
+            {!notice && (
             <div className="event-form__pair">
               <Field name="startDate">
                 <FieldLabel>From</FieldLabel>
@@ -254,6 +271,7 @@ export function EventForm({
                 <Input type="date" value={endDate} min={startDate} disabled={busy} onValueChange={(value) => setEndDate(String(value))} />
               </Field>
             </div>
+            )}
             <div className="salon-list">
               <button
                 type="button"
@@ -322,7 +340,7 @@ export function EventForm({
           Cancel
         </Button>
         <Button className="btn drawer-action" data-variant="primary" type="submit" disabled={busy}>
-          {pending ? 'Saving…' : event ? 'Save changes' : type === 'task' ? 'Assign task' : type === 'meeting' ? 'Create meeting' : 'Post announcement'}
+          {pending ? 'Saving…' : event ? 'Save changes' : type === 'task' ? 'Assign task' : type === 'meeting' ? 'Create meeting' : notice ? 'Publish notice' : 'Post event'}
         </Button>
       </div>
     </form>

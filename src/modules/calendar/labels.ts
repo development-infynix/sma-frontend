@@ -3,6 +3,12 @@ import { addDays, todayInKolkata } from '@/lib/dates'
 
 export const TYPE_LABEL: Record<EventType, string> = { task: 'Task', meeting: 'Meeting', announcement: 'Announcement' }
 
+/** What one item is called: an announcement by its kind, Notice or Event. */
+export function eventLabel(event: Pick<CalendarEvent, 'type' | 'kind'>): string {
+  if (event.type === 'announcement') return event.kind === 'notice' ? 'Notice' : 'Event'
+  return TYPE_LABEL[event.type]
+}
+
 const STATUS_LABEL: Record<string, string> = {
   assigned: 'Assigned',
   in_progress: 'In progress',
@@ -13,6 +19,8 @@ const STATUS_LABEL: Record<string, string> = {
   cancelled: 'Cancelled',
   failed: 'Failed',
   scheduled: 'Scheduled',
+  published: 'Published',
+  revoked: 'Revoked',
 }
 
 export function statusName(status: string | null): string {
@@ -21,6 +29,7 @@ export function statusName(status: string | null): string {
 
 /** "Assigned (2)" after a reject; Upcoming / Live / Ended for meetings and announcements. */
 export function statusLabel(event: CalendarEvent): string {
+  if (event.kind === 'notice') return statusName(event.status)
   if (event.type !== 'task') {
     if (event.status === 'cancelled') return 'Cancelled'
     return event.phase === 'live' ? 'Live' : event.phase === 'ended' ? 'Ended' : 'Upcoming'
@@ -31,6 +40,7 @@ export function statusLabel(event: CalendarEvent): string {
 
 /** The tone of a status pill: maps onto the status colours (§2.2), never coral. */
 export function statusTone(event: CalendarEvent): 'ok' | 'warn' | 'bad' | 'info' | 'muted' {
+  if (event.kind === 'notice') return event.status === 'published' ? 'ok' : 'muted'
   if (event.type !== 'task') return event.status === 'cancelled' || event.phase === 'ended' ? 'muted' : event.phase === 'live' ? 'ok' : 'info'
   switch (event.status) {
     case 'completed': return 'ok'
@@ -105,6 +115,7 @@ const ACTION_LABEL: Record<string, string> = {
   decline_cancel: 'Cancel declined',
   withdraw_cancel: 'Cancel request withdrawn',
   cancel: 'Cancelled',
+  revoke: 'Revoked',
   request_extension: 'Extension requested',
   approve_extension: 'Extension approved',
   decline_extension: 'Extension declined',
@@ -123,7 +134,8 @@ export function historyLabel(entry: HistoryEntry, type: EventType): string {
   switch (entry.action) {
     case 'created':
       if (type === 'task') return `Assigned to ${String(meta.assigneeName ?? 'someone')}, due ${day(meta.deadline)}`
-      return type === 'meeting' ? 'Meeting created' : 'Announcement posted'
+      if (type === 'meeting') return 'Meeting created'
+      return entry.toStatus === 'published' ? 'Notice published' : 'Event posted'
     case 'hold':
       return `Put on hold until ${day(meta.until)}`
     case 'request_extension':
