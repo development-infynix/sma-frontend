@@ -5233,3 +5233,32 @@ button.image-field__action:focus-visible {
 .salon-list__all {
   font-weight: 700;
 }
+
+/* The Status card: the title and the current status on one line. */
+.event-status__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.event-status__head .drawer-card__title {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* In the Status card the status is plain coloured text: no pill fill. */
+.event-status__head .event-pill {
+  padding: 0;
+  background: transparent;
+  font-size: var(--text-sm);
+}
+
+/* Schedule cards: the status sits in the bottom-right corner as a squarer badge. */
+.calendar-card__bottom .event-pill {
+  flex: none;
+  align-self: flex-end;
+  margin-left: auto;
+  border-radius: var(--radius-sm);
+}

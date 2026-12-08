@@ -116,8 +116,8 @@ export function EventDrawer({
               </TabsList>
               <TabsPanel value="details" className="user-drawer__body event-drawer__body">
                 {loaded.error && <p className="user-form__error" role="alert">{loaded.error}</p>}
-                <EventDetails event={current} />
                 <StatusChange key={`${current.id}-${current.status}-${current.updatedAt}`} event={current} onChanged={changed} />
+                <EventDetails event={current} />
               </TabsPanel>
               <TabsPanel value="history" className="user-drawer__body">
                 {tab === 'history' && <EventHistory key={current.updatedAt} event={current} />}
@@ -175,7 +175,6 @@ function EventDetails({ event }: { event: CalendarEvent }) {
       <section className="drawer-card" aria-labelledby="event-details-title">
         <h3 id="event-details-title" className="drawer-card__title">{TYPE_LABEL[event.type]}</h3>
         <dl className="drawer-card__rows">
-          <Row label="Status"><span className="event-pill" data-tone={statusTone(event)}>{statusLabel(event)}</span></Row>
           {event.type === 'task' && (
             <>
               <Row label="Assigned to">{event.assignee ? `${event.assignee.name} · ${roleName(event.assignee.role)}` : 'Nobody'}</Row>
@@ -230,7 +229,7 @@ function EventDetails({ event }: { event: CalendarEvent }) {
 const NO_ACTION = 'none'
 
 /**
- * Status changes the server allows the caller (D12), picked from a dropdown. Picking one shows its
+ * The current status, and the status changes the server allows the caller (D12), picked from a dropdown. Picking one shows its
  * fields, if any, and a button to confirm: nothing changes until then.
  */
 function StatusChange({ event, onChanged }: { event: CalendarEvent; onChanged: (event: CalendarEvent) => void }) {
@@ -240,7 +239,6 @@ function StatusChange({ event, onChanged }: { event: CalendarEvent; onChanged: (
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { actions } = event.permissions
-  if (!actions.length) return null
   const chosen = actions.find((action) => action.action === picked) ?? null
 
   function pick(value: string) {
@@ -286,7 +284,11 @@ function StatusChange({ event, onChanged }: { event: CalendarEvent; onChanged: (
 
   return (
     <section className="drawer-card event-actions" aria-labelledby="event-status-title">
-      <h3 id="event-status-title" className="drawer-card__title">Update status</h3>
+      <div className="event-status__head">
+        <h3 id="event-status-title" className="drawer-card__title">Status</h3>
+        <span className="event-pill" data-tone={statusTone(event)}>{statusLabel(event)}</span>
+      </div>
+      {actions.length > 0 && (
       <form className="event-actions__form" onSubmit={(formEvent) => void run(formEvent)} noValidate>
         {error && <p className="user-form__error" role="alert">{error}</p>}
         <Field>
@@ -337,6 +339,7 @@ function StatusChange({ event, onChanged }: { event: CalendarEvent; onChanged: (
           </div>
         )}
       </form>
+      )}
     </section>
   )
 }
