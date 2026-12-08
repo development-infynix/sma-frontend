@@ -7,10 +7,11 @@ import { SettingsError } from '@/modules/settings/settings-page'
 
 export const Route = createFileRoute('/_authed/reports')({
   shouldReload: true,
-  loader: async () => ({
-    page: await listReports({ limit: 100 }),
-    settings: await getReportSettings(),
-  }),
+  loader: async () => {
+    // Both at once: the list and the settings do not depend on each other.
+    const [page, settings] = await Promise.all([listReports({ limit: 100 }), getReportSettings()])
+    return { page, settings }
+  },
   component: function ReportsRoute() {
     const { actor, bootstrap } = Route.useRouteContext()
     const data = Route.useLoaderData()

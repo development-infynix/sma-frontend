@@ -1,3 +1,4 @@
+import { clearAuthContext } from '@/api/auth-context'
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
 import { ApiError } from '@/api/session'
 import { landingRoute } from '@/lib/menus'
@@ -16,21 +17,26 @@ export const Route = createFileRoute('/_authed/settings')({
     // Salons come from the app's bootstrap (already scoped to this user).
     const { actor, bootstrap } = Route.useRouteContext()
     const router = useRouter()
+    // Users or salons changed: drop the cached bootstrap too, then reload the screen.
+    const reload = () => {
+      clearAuthContext()
+      void router.invalidate()
+    }
     return (
       <SettingsPage
         viewer={actor.role === 'cluster' ? 'cluster' : 'admin'}
         users={Route.useLoaderData()}
         salons={bootstrap.salons}
         // Reload the users list so the new person appears.
-        onUserCreated={() => void router.invalidate()}
+        onUserCreated={reload}
         // Reload after an edit, so the table shows the saved values.
-        onUserUpdated={() => void router.invalidate()}
+        onUserUpdated={reload}
         // Reload bootstrap so the new salon appears in the Salons tab.
-        onSalonCreated={() => void router.invalidate()}
+        onSalonCreated={reload}
         // Reload after a salon edit, so the table shows the saved values.
-        onSalonUpdated={() => void router.invalidate()}
+        onSalonUpdated={reload}
         // Reload bootstrap so a deleted salon leaves the table and the users' lists.
-        onSalonArchived={() => void router.invalidate()}
+        onSalonArchived={reload}
       />
     )
   },

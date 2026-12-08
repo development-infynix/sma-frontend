@@ -1,3 +1,4 @@
+import { clearAuthContext } from '@/api/auth-context'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { ApiError } from '@/api/session'
 import { listUsers } from '@/api/users'
@@ -11,14 +12,19 @@ export const Route = createFileRoute('/_authed/staff')({
   component: function StaffRoute() {
     const { actor, bootstrap } = Route.useRouteContext()
     const router = useRouter()
+    // Users or salons changed: drop the cached bootstrap too, then reload the screen.
+    const reload = () => {
+      clearAuthContext()
+      void router.invalidate()
+    }
     return (
       <StaffPage
         viewer={actor.role === 'cluster' ? 'cluster' : 'manager'}
         staff={Route.useLoaderData().filter((user) => user.role === 'staff')}
         salons={bootstrap.salons}
         salonName={actor.role === 'cluster' ? 'Your salons' : (bootstrap.salons[0]?.name ?? '')}
-        onStaffCreated={() => void router.invalidate()}
-        onStaffUpdated={() => void router.invalidate()}
+        onStaffCreated={reload}
+        onStaffUpdated={reload}
       />
     )
   },

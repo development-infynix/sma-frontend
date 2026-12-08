@@ -5262,3 +5262,27 @@ button.image-field__action:focus-visible {
   margin-left: auto;
   border-radius: var(--radius-sm);
 }
+
+/* Schedule depth (design.md §5 Depth): the lane is a recessed track, the cards are raised clay. */
+.calendar-lane {
+  border: 1px solid var(--track-rim);
+  box-shadow:
+    inset 2px 2px 5px var(--toggle-shade),
+    inset -2px -2px 5px var(--track-light);
+}
+
+.calendar-card {
+  border: 1px solid var(--toggle-rim);
+  box-shadow: var(--clay-card);
+  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1), box-shadow 120ms ease-out;
+}
+
+.calendar-card:hover {
+  border-color: var(--toggle-rim);
+  box-shadow: var(--clay-raised);
+}
+
+.calendar-card:active {
+  transform: translateY(1px);
+  box-shadow: var(--clay-pressed);
+}

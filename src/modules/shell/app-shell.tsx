@@ -1,3 +1,4 @@
+import { clearAuthContext } from '@/api/auth-context'
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { Button } from '@ui-sdk/react/button'
@@ -103,6 +104,7 @@ export function AppShell({ actor, unreadCount }: AppShellProps) {
   async function handleLogout() {
     try {
       await logout()
+      clearAuthContext()
       await navigate({ to: '/login', replace: true })
     } catch (error) {
       throw error instanceof ApiError ? error : new Error('Unable to sign out. Try again.')

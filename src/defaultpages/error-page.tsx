@@ -2,6 +2,7 @@ import { useRouter, type ErrorComponentProps } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { RotateCw } from 'lucide-react'
+import { clearAuthContext } from '@/api/auth-context'
 import { ApiError } from '@/api/session'
 import { Illustration404 } from '@/defaultcomponents/illustration-404'
 
@@ -14,6 +15,7 @@ export function ErrorPage({ error }: ErrorComponentProps) {
   async function retry() {
     setRetrying(true)
     try {
+      clearAuthContext()
       await router.invalidate()
     } finally {
       setRetrying(false)

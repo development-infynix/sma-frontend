@@ -1,7 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createRouter, RouterProvider } from '@tanstack/react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearAuthContext } from '@/api/auth-context'
 import {
   ApiError,
   type Actor,
@@ -101,6 +102,9 @@ async function openRole(role: Role, salonIds?: string[], menus?: MenuKey[]) {
   return router
 }
 
+// The signed-in context is cached per tab; each test signs in afresh.
+beforeEach(() => clearAuthContext())
+
 afterEach(() => {
   vi.clearAllMocks()
 })
@@ -181,7 +185,8 @@ describe('authenticated routes', () => {
     const router = await openRole('manager')
     apiMocks.sessionQuery.mockResolvedValue(actor('manager', ['salon-1'], ['calendar']))
     await router.navigate({ to: '/sales' })
-    expect(router.state.location.pathname).toBe('/calendar')
+    // The cached context opens /sales; the background check finds the menu gone and moves them on.
+    await waitFor(() => expect(router.state.location.pathname).toBe('/calendar'))
   })
 
   it('says so when no menu is on', async () => {
