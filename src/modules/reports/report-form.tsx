@@ -11,10 +11,13 @@ export function ReportForm({
   report,
   onSaved,
   onCancel,
+  onAlreadyFiled,
 }: {
   report?: Report
   onSaved: (report: Report) => void
   onCancel: () => void
+  /** A new report answered 409: today's report was already filed elsewhere (another tab or device). */
+  onAlreadyFiled?: (message: string) => void
 }) {
   const [today] = useState(todayInKolkata)
   const [date, setDate] = useState(report?.date ?? today)
@@ -107,6 +110,10 @@ export function ReportForm({
       const saved = report ? await updateReport(report.id, input) : await createReport(input)
       onSaved(saved)
     } catch (caught) {
+      if (!report && onAlreadyFiled && caught instanceof ApiError && caught.status === 409) {
+        onAlreadyFiled(caught.message)
+        return
+      }
       setError(caught instanceof ApiError ? caught.message : 'Could not save the report.')
     } finally {
       setPending(false)

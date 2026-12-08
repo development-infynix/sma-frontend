@@ -11,8 +11,8 @@ describe('BR-42 menus', () => {
     expect(landingRoute(who('admin'))).toBe('/dashboard')
     expect(landingRoute(who('cluster', ['sales', 'dashboard']))).toBe('/dashboard')
     expect(landingRoute(who('manager', ['today', 'sales']))).toBe('/today')
-    expect(landingRoute(who('staff', ['tasks']))).toBe('/tasks')
-    expect(landingRoute(who('manager', ['history', 'tasks']))).toBe('/tasks')
+    expect(landingRoute(who('staff', ['calendar']))).toBe('/calendar')
+    expect(landingRoute(who('manager', ['history', 'calendar']))).toBe('/calendar')
     expect(landingRoute(who('staff', ['contests']))).toBe('/contests')
   })
 

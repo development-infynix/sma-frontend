@@ -1,9 +1,8 @@
 import type { ComponentType } from 'react'
-import { BiTask } from 'react-icons/bi'
+import { BiCalendar } from 'react-icons/bi'
 import { FaClipboardList, FaFolderOpen, FaListUl } from 'react-icons/fa'
 import { GiBroom } from 'react-icons/gi'
 import {
-  MdCampaign,
   MdEmojiEvents,
   MdGroups,
   MdHistory,
@@ -35,12 +34,11 @@ const icons: Record<ScreenKey, NavIconSpec> = {
   today: { icon: MdToday, scale: 1.02 },
   sales: { icon: SiMoneygram, scale: 0.81 },
   notifications: { icon: MdNotifications, scale: 1.1 },
-  tasks: { icon: BiTask, scale: 1.02 },
+  calendar: { icon: BiCalendar, scale: 1.02 },
   deepclean: { icon: GiBroom, scale: 1 },
   contests: { icon: MdEmojiEvents, scale: 1.07 },
   history: { icon: MdHistory, scale: 0.99 },
   approvals: { icon: SiTicktick, scale: 0.81 },
-  notices: { icon: MdCampaign, scale: 1.08 },
   records: { icon: FaFolderOpen, scale: 0.99 },
   incentives: { icon: MdRedeem, scale: 0.99 },
   staff: { icon: MdGroups, scale: 1 },

@@ -6,13 +6,12 @@ export const MENU_KEYS = [
   'today',
   'sales',
   'notifications',
-  'tasks',
+  'calendar',
   'deepclean',
   'contests',
   'history',
   'staff',
   'approvals',
-  'notices',
   'records',
   'incentives',
   'checklists',
@@ -32,13 +31,12 @@ const labels: Record<ScreenKey, string> = {
   today: 'Today',
   sales: 'Sales',
   notifications: 'Notifications',
-  tasks: 'Tasks',
+  calendar: 'Calendar',
   deepclean: 'Deep clean',
   contests: 'Contests',
   history: 'History',
   staff: 'Staff',
   approvals: 'Approvals',
-  notices: 'Notices',
   records: 'Records',
   incentives: 'Incentives',
   checklists: 'Checklists',
@@ -61,18 +59,18 @@ export function lockedReason(key: MenuKey): string {
 }
 
 const adminScreens: ScreenKey[] = [
-  'dashboard', 'sales', 'approvals', 'records', 'tasks', 'notices', 'deepclean', 'contests',
+  'dashboard', 'sales', 'approvals', 'records', 'calendar', 'deepclean', 'contests',
   'incentives', 'checklists', 'reports', 'settings',
 ]
 
 /** The order each role's usual menus appear in; any others they are given follow. */
 const usualOrder: Record<MenuRole, MenuKey[]> = {
   cluster: [
-    'dashboard', 'sales', 'notifications', 'approvals', 'tasks', 'deepclean', 'notices', 'records',
+    'dashboard', 'sales', 'notifications', 'approvals', 'calendar', 'deepclean', 'records',
     'contests', 'incentives', 'checklists', 'reports',
   ],
-  manager: ['today', 'checklists', 'reports', 'sales', 'notifications', 'tasks', 'deepclean', 'contests', 'history', 'staff'],
-  staff: ['reports', 'tasks', 'notifications'],
+  manager: ['today', 'checklists', 'reports', 'sales', 'notifications', 'calendar', 'deepclean', 'contests', 'history', 'staff'],
+  staff: ['reports', 'calendar', 'notifications'],
 }
 
 /** What the signed-in person's sidebar shows, in order. */
@@ -87,7 +85,7 @@ export function screensFor(actor: Actor): ScreenKey[] {
 /** Their usual starting screen, or the first one they still have. */
 export function landingRoute(actor: Actor): ScreenPath {
   const screens = screensFor(actor)
-  const usual = actor.role === 'staff' ? 'tasks' : actor.role === 'manager' ? 'today' : 'dashboard'
+  const usual = actor.role === 'staff' ? 'calendar' : actor.role === 'manager' ? 'today' : 'dashboard'
   return `/${screens.includes(usual) ? usual : (screens[0] ?? usual)}`
 }
 

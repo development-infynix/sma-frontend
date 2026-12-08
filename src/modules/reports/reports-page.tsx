@@ -4,6 +4,7 @@ import { MdSettings } from 'react-icons/md'
 import { Plus } from 'lucide-react'
 import { ApiError, type Role, type SalonSummary } from '@/api/session'
 import {
+  getReportSettings,
   listReports,
   type Report,
   type ReportPage,
@@ -63,6 +64,32 @@ export function ReportsPage({
     return () => window.clearTimeout(timeout)
   }, [afterDueTime, reportSettings.disableLateSubmission, reportSettings.dueTime, reportSettings.today])
 
+  // A page left open past midnight (India) or brought back into view picks up the new day's settings.
+  useEffect(() => {
+    let alive = true
+    const refreshIfNewDay = () => {
+      if (todayInKolkata() === reportSettings.today) return
+      getReportSettings().then(
+        (next) => {
+          if (!alive) return
+          setClock(new Date())
+          setReportSettings(next)
+        },
+        () => {},
+      )
+    }
+    const interval = window.setInterval(refreshIfNewDay, 60_000)
+    const onVisible = () => { if (document.visibilityState === 'visible') refreshIfNewDay() }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', refreshIfNewDay)
+    return () => {
+      alive = false
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', refreshIfNewDay)
+    }
+  }, [reportSettings.today])
+
   useEffect(() => {
     let alive = true
     setLoading(true)
@@ -108,13 +135,21 @@ export function ReportsPage({
     setDrawerOpen(true)
   }
 
+  /** Whether a report belongs in the list under the current date, person and salon filters. */
+  function matchesFilters(report: Report) {
+    return (!date || report.date === date)
+      && (!personId || report.createdBy === personId)
+      && (!salonId || report.salonId === salonId)
+  }
+
   function replace(report: Report) {
-    setPage((current) => ({
-      ...current,
-      items: current.items.some((item) => item.id === report.id)
-        ? current.items.map((item) => item.id === report.id ? report : item)
-        : [report, ...current.items],
-    }))
+    setPage((current) => {
+      if (current.items.some((item) => item.id === report.id)) {
+        return { ...current, items: current.items.map((item) => item.id === report.id ? report : item) }
+      }
+      if (!matchesFilters(report)) return current
+      return { ...current, items: [report, ...current.items], total: current.total + 1 }
+    })
   }
 
   const newReportButton = (
@@ -252,6 +287,12 @@ export function ReportsPage({
           setDrawerOpen(false)
         }}
         onEdit={openEdit}
+        onAlreadyFiled={() => {
+          setReportSettings((current) => ({ ...current, submittedToday: true }))
+          // Show the report filed elsewhere: start again from the first batch.
+          setPageNumber(1)
+          setRequestVersion((current) => current + 1)
+        }}
       />
       {role === 'admin' && (
         <ReportSettingsDrawer

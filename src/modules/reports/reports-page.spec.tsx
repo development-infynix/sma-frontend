@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Report, ReportPage, ReportSettings } from '@/api/reports'
-import type { SalonSummary } from '@/api/session'
+import { ApiError, type SalonSummary } from '@/api/session'
 import { todayInKolkata } from '@/lib/dates'
 import { ReportsPage } from './reports-page'
 
@@ -11,13 +11,22 @@ const api = vi.hoisted(() => ({
   createReport: vi.fn(),
   getReport: vi.fn(),
   deleteReport: vi.fn(),
+  getReportSettings: vi.fn(),
 }))
+// A plain date button: clicking it picks a fixed past date, so the filter tests are deterministic.
+vi.mock('@/defaultcomponents/date-button', () => ({
+  DateButton: ({ value, label, onChange }: { value: string | null; label: string; onChange: (date: string | null) => void }) => (
+    <button type="button" aria-label={`${label}: ${value ?? 'All dates'}`} onClick={() => onChange('2026-01-01')} />
+  ),
+}))
+vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/api/reports', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/reports')>(),
   listReports: api.listReports,
   createReport: api.createReport,
   getReport: api.getReport,
   deleteReport: api.deleteReport,
+  getReportSettings: api.getReportSettings,
 }))
 
 const page: ReportPage = { items: [], total: 0, page: 1, limit: 100 }
@@ -152,6 +161,58 @@ describe('ReportsPage', () => {
       expect(api.createReport).toHaveBeenCalled()
       expect(screen.getByRole('button', { name: 'New report' }).hasAttribute('disabled')).toBe(true)
     })
+    expect(screen.getByText('1 report')).toBeTruthy()
+  })
+
+  it('does not show a new report under a filter it does not match', async () => {
+    const user = userEvent.setup()
+    const today = todayInKolkata()
+    api.createReport.mockResolvedValue({
+      id: 'r9', date: today, reports: ['x'], createdBy: 'st1', createdByName: 'Akhil Raj', createdByRole: 'staff',
+      salonId: null, salonName: null, submittedAt: new Date().toISOString(), editedAt: null, late: false,
+      editable: true, deletable: true, editableUntil: new Date().toISOString(), attachment: null, chain: [],
+    } satisfies Report)
+    renderReportsPage({ ...settings, today, disableLateSubmission: false })
+    await user.click(screen.getByRole('button', { name: 'Reports date: All dates' }))
+    await waitFor(() => expect(api.listReports).toHaveBeenLastCalledWith(expect.objectContaining({ date: '2026-01-01' })))
+    await user.click(screen.getByRole('button', { name: 'New report' }))
+    await user.type(screen.getByLabelText('Point 1'), 'x')
+    await user.click(screen.getByRole('button', { name: 'Submit report' }))
+    await waitFor(() => expect(api.createReport).toHaveBeenCalled())
+    expect(screen.getByText('0 reports')).toBeTruthy()
+  })
+
+  it('treats a 409 on New report as already filed elsewhere: disables New report and reloads', async () => {
+    const user = userEvent.setup()
+    const today = todayInKolkata()
+    api.createReport.mockRejectedValue(new ApiError("You have already filed today's report.", 409, 'CONFLICT'))
+    renderReportsPage({ ...settings, today, disableLateSubmission: false })
+    await waitFor(() => expect(api.listReports).toHaveBeenCalled())
+    const callsBefore = api.listReports.mock.calls.length
+
+    await user.click(screen.getByRole('button', { name: 'New report' }))
+    await user.type(screen.getByLabelText('Point 1'), 'Completed opening tasks')
+    await user.click(screen.getByRole('button', { name: 'Submit report' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'New report' }).hasAttribute('disabled')).toBe(true)
+      expect(api.listReports.mock.calls.length).toBeGreaterThan(callsBefore)
+    })
+  })
+
+  it('picks up the new day when the page stays open past midnight', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-05T18:29:30.000Z')) // 23:59:30 in India
+    api.getReportSettings.mockResolvedValue({ ...settings, today: '2026-12-06', submittedToday: false, disableLateSubmission: false })
+    renderReportsPage({ ...settings, disableLateSubmission: false, submittedToday: true })
+    expect(screen.getByRole('button', { name: 'New report' }).hasAttribute('disabled')).toBe(true)
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_001)
+    })
+
+    expect(api.getReportSettings).toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'New report' }).hasAttribute('disabled')).toBe(false)
   })
 
   it('re-enables New report after deleting today’s report within the edit window', async () => {

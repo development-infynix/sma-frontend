@@ -24,6 +24,7 @@ export function ReportDrawer({
   onChanged,
   onDeleted,
   onEdit,
+  onAlreadyFiled,
 }: {
   report: Report | null
   userId: string
@@ -34,6 +35,7 @@ export function ReportDrawer({
   onChanged: (report: Report) => void
   onDeleted: (report: Report) => void
   onEdit: (report: Report) => void
+  onAlreadyFiled?: () => void
 }) {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [approving, setApproving] = useState(false)
@@ -90,6 +92,11 @@ export function ReportDrawer({
             <ReportForm
               report={mode === 'edit' ? current ?? undefined : undefined}
               onCancel={onClose}
+              onAlreadyFiled={(message) => {
+                toast.error(message)
+                onAlreadyFiled?.()
+                onClose()
+              }}
               onSaved={(saved) => {
                 onChanged(saved)
                 toast.success(mode === 'edit' ? 'Report updated' : 'Report submitted')

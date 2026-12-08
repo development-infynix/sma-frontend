@@ -13,13 +13,13 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthedApprovalsRouteImport } from './routes/_authed/approvals'
+import { Route as AuthedCalendarRouteImport } from './routes/_authed/calendar'
 import { Route as AuthedChecklistsRouteImport } from './routes/_authed/checklists'
 import { Route as AuthedContestsRouteImport } from './routes/_authed/contests'
 import { Route as AuthedDashboardRouteImport } from './routes/_authed/dashboard'
 import { Route as AuthedDeepcleanRouteImport } from './routes/_authed/deepclean'
 import { Route as AuthedHistoryRouteImport } from './routes/_authed/history'
 import { Route as AuthedIncentivesRouteImport } from './routes/_authed/incentives'
-import { Route as AuthedNoticesRouteImport } from './routes/_authed/notices'
 import { Route as AuthedNotificationsRouteImport } from './routes/_authed/notifications'
 import { Route as AuthedRecordsRouteImport } from './routes/_authed/records'
 import { Route as AuthedReportsRouteImport } from './routes/_authed/reports'
@@ -27,7 +27,6 @@ import { Route as AuthedSalesRouteImport } from './routes/_authed/sales'
 import { Route as AuthedSalonsRouteImport } from './routes/_authed/salons'
 import { Route as AuthedSettingsRouteImport } from './routes/_authed/settings'
 import { Route as AuthedStaffRouteImport } from './routes/_authed/staff'
-import { Route as AuthedTasksRouteImport } from './routes/_authed/tasks'
 import { Route as AuthedTodayRouteImport } from './routes/_authed/today'
 
 const IndexRoute = IndexRouteImport.update({
@@ -47,6 +46,11 @@ const LoginRoute = LoginRouteImport.update({
 const AuthedApprovalsRoute = AuthedApprovalsRouteImport.update({
   id: '/approvals',
   path: '/approvals',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedCalendarRoute = AuthedCalendarRouteImport.update({
+  id: '/calendar',
+  path: '/calendar',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedChecklistsRoute = AuthedChecklistsRouteImport.update({
@@ -77,11 +81,6 @@ const AuthedHistoryRoute = AuthedHistoryRouteImport.update({
 const AuthedIncentivesRoute = AuthedIncentivesRouteImport.update({
   id: '/incentives',
   path: '/incentives',
-  getParentRoute: () => AuthedRoute,
-} as any)
-const AuthedNoticesRoute = AuthedNoticesRouteImport.update({
-  id: '/notices',
-  path: '/notices',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedNotificationsRoute = AuthedNotificationsRouteImport.update({
@@ -119,11 +118,6 @@ const AuthedStaffRoute = AuthedStaffRouteImport.update({
   path: '/staff',
   getParentRoute: () => AuthedRoute,
 } as any)
-const AuthedTasksRoute = AuthedTasksRouteImport.update({
-  id: '/tasks',
-  path: '/tasks',
-  getParentRoute: () => AuthedRoute,
-} as any)
 const AuthedTodayRoute = AuthedTodayRouteImport.update({
   id: '/today',
   path: '/today',
@@ -134,13 +128,13 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/approvals': typeof AuthedApprovalsRoute
+  '/calendar': typeof AuthedCalendarRoute
   '/checklists': typeof AuthedChecklistsRoute
   '/contests': typeof AuthedContestsRoute
   '/dashboard': typeof AuthedDashboardRoute
   '/deepclean': typeof AuthedDeepcleanRoute
   '/history': typeof AuthedHistoryRoute
   '/incentives': typeof AuthedIncentivesRoute
-  '/notices': typeof AuthedNoticesRoute
   '/notifications': typeof AuthedNotificationsRoute
   '/records': typeof AuthedRecordsRoute
   '/reports': typeof AuthedReportsRoute
@@ -148,20 +142,19 @@ export interface FileRoutesByFullPath {
   '/salons': typeof AuthedSalonsRoute
   '/settings': typeof AuthedSettingsRoute
   '/staff': typeof AuthedStaffRoute
-  '/tasks': typeof AuthedTasksRoute
   '/today': typeof AuthedTodayRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/approvals': typeof AuthedApprovalsRoute
+  '/calendar': typeof AuthedCalendarRoute
   '/checklists': typeof AuthedChecklistsRoute
   '/contests': typeof AuthedContestsRoute
   '/dashboard': typeof AuthedDashboardRoute
   '/deepclean': typeof AuthedDeepcleanRoute
   '/history': typeof AuthedHistoryRoute
   '/incentives': typeof AuthedIncentivesRoute
-  '/notices': typeof AuthedNoticesRoute
   '/notifications': typeof AuthedNotificationsRoute
   '/records': typeof AuthedRecordsRoute
   '/reports': typeof AuthedReportsRoute
@@ -169,7 +162,6 @@ export interface FileRoutesByTo {
   '/salons': typeof AuthedSalonsRoute
   '/settings': typeof AuthedSettingsRoute
   '/staff': typeof AuthedStaffRoute
-  '/tasks': typeof AuthedTasksRoute
   '/today': typeof AuthedTodayRoute
 }
 export interface FileRoutesById {
@@ -178,13 +170,13 @@ export interface FileRoutesById {
   '/_authed': typeof AuthedRouteWithChildren
   '/login': typeof LoginRoute
   '/_authed/approvals': typeof AuthedApprovalsRoute
+  '/_authed/calendar': typeof AuthedCalendarRoute
   '/_authed/checklists': typeof AuthedChecklistsRoute
   '/_authed/contests': typeof AuthedContestsRoute
   '/_authed/dashboard': typeof AuthedDashboardRoute
   '/_authed/deepclean': typeof AuthedDeepcleanRoute
   '/_authed/history': typeof AuthedHistoryRoute
   '/_authed/incentives': typeof AuthedIncentivesRoute
-  '/_authed/notices': typeof AuthedNoticesRoute
   '/_authed/notifications': typeof AuthedNotificationsRoute
   '/_authed/records': typeof AuthedRecordsRoute
   '/_authed/reports': typeof AuthedReportsRoute
@@ -192,7 +184,6 @@ export interface FileRoutesById {
   '/_authed/salons': typeof AuthedSalonsRoute
   '/_authed/settings': typeof AuthedSettingsRoute
   '/_authed/staff': typeof AuthedStaffRoute
-  '/_authed/tasks': typeof AuthedTasksRoute
   '/_authed/today': typeof AuthedTodayRoute
 }
 export interface FileRouteTypes {
@@ -201,13 +192,13 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/approvals'
+    | '/calendar'
     | '/checklists'
     | '/contests'
     | '/dashboard'
     | '/deepclean'
     | '/history'
     | '/incentives'
-    | '/notices'
     | '/notifications'
     | '/records'
     | '/reports'
@@ -215,20 +206,19 @@ export interface FileRouteTypes {
     | '/salons'
     | '/settings'
     | '/staff'
-    | '/tasks'
     | '/today'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/login'
     | '/approvals'
+    | '/calendar'
     | '/checklists'
     | '/contests'
     | '/dashboard'
     | '/deepclean'
     | '/history'
     | '/incentives'
-    | '/notices'
     | '/notifications'
     | '/records'
     | '/reports'
@@ -236,7 +226,6 @@ export interface FileRouteTypes {
     | '/salons'
     | '/settings'
     | '/staff'
-    | '/tasks'
     | '/today'
   id:
     | '__root__'
@@ -244,13 +233,13 @@ export interface FileRouteTypes {
     | '/_authed'
     | '/login'
     | '/_authed/approvals'
+    | '/_authed/calendar'
     | '/_authed/checklists'
     | '/_authed/contests'
     | '/_authed/dashboard'
     | '/_authed/deepclean'
     | '/_authed/history'
     | '/_authed/incentives'
-    | '/_authed/notices'
     | '/_authed/notifications'
     | '/_authed/records'
     | '/_authed/reports'
@@ -258,7 +247,6 @@ export interface FileRouteTypes {
     | '/_authed/salons'
     | '/_authed/settings'
     | '/_authed/staff'
-    | '/_authed/tasks'
     | '/_authed/today'
   fileRoutesById: FileRoutesById
 }
@@ -296,6 +284,13 @@ declare module '@tanstack/react-router' {
       path: '/approvals'
       fullPath: '/approvals'
       preLoaderRoute: typeof AuthedApprovalsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/calendar': {
+      id: '/_authed/calendar'
+      path: '/calendar'
+      fullPath: '/calendar'
+      preLoaderRoute: typeof AuthedCalendarRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/checklists': {
@@ -338,13 +333,6 @@ declare module '@tanstack/react-router' {
       path: '/incentives'
       fullPath: '/incentives'
       preLoaderRoute: typeof AuthedIncentivesRouteImport
-      parentRoute: typeof AuthedRoute
-    }
-    '/_authed/notices': {
-      id: '/_authed/notices'
-      path: '/notices'
-      fullPath: '/notices'
-      preLoaderRoute: typeof AuthedNoticesRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/notifications': {
@@ -396,13 +384,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedStaffRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/tasks': {
-      id: '/_authed/tasks'
-      path: '/tasks'
-      fullPath: '/tasks'
-      preLoaderRoute: typeof AuthedTasksRouteImport
-      parentRoute: typeof AuthedRoute
-    }
     '/_authed/today': {
       id: '/_authed/today'
       path: '/today'
@@ -415,13 +396,13 @@ declare module '@tanstack/react-router' {
 
 interface AuthedRouteChildren {
   AuthedApprovalsRoute: typeof AuthedApprovalsRoute
+  AuthedCalendarRoute: typeof AuthedCalendarRoute
   AuthedChecklistsRoute: typeof AuthedChecklistsRoute
   AuthedContestsRoute: typeof AuthedContestsRoute
   AuthedDashboardRoute: typeof AuthedDashboardRoute
   AuthedDeepcleanRoute: typeof AuthedDeepcleanRoute
   AuthedHistoryRoute: typeof AuthedHistoryRoute
   AuthedIncentivesRoute: typeof AuthedIncentivesRoute
-  AuthedNoticesRoute: typeof AuthedNoticesRoute
   AuthedNotificationsRoute: typeof AuthedNotificationsRoute
   AuthedRecordsRoute: typeof AuthedRecordsRoute
   AuthedReportsRoute: typeof AuthedReportsRoute
@@ -429,19 +410,18 @@ interface AuthedRouteChildren {
   AuthedSalonsRoute: typeof AuthedSalonsRoute
   AuthedSettingsRoute: typeof AuthedSettingsRoute
   AuthedStaffRoute: typeof AuthedStaffRoute
-  AuthedTasksRoute: typeof AuthedTasksRoute
   AuthedTodayRoute: typeof AuthedTodayRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedApprovalsRoute: AuthedApprovalsRoute,
+  AuthedCalendarRoute: AuthedCalendarRoute,
   AuthedChecklistsRoute: AuthedChecklistsRoute,
   AuthedContestsRoute: AuthedContestsRoute,
   AuthedDashboardRoute: AuthedDashboardRoute,
   AuthedDeepcleanRoute: AuthedDeepcleanRoute,
   AuthedHistoryRoute: AuthedHistoryRoute,
   AuthedIncentivesRoute: AuthedIncentivesRoute,
-  AuthedNoticesRoute: AuthedNoticesRoute,
   AuthedNotificationsRoute: AuthedNotificationsRoute,
   AuthedRecordsRoute: AuthedRecordsRoute,
   AuthedReportsRoute: AuthedReportsRoute,
@@ -449,7 +429,6 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedSalonsRoute: AuthedSalonsRoute,
   AuthedSettingsRoute: AuthedSettingsRoute,
   AuthedStaffRoute: AuthedStaffRoute,
-  AuthedTasksRoute: AuthedTasksRoute,
   AuthedTodayRoute: AuthedTodayRoute,
 }
 

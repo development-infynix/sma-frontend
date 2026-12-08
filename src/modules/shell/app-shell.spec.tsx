@@ -28,12 +28,12 @@ vi.mock('@/api/session', async (importOriginal) => {
 })
 
 const expectedNavigation: Record<Role, string[]> = {
-  staff: ['Tasks', 'Notifications'],
+  staff: ['Calendar', 'Notifications'],
   manager: [
     'Today',
     'Sales',
     'Notifications',
-    'Tasks',
+    'Calendar',
     'Deep clean',
     'Contests',
     'History',
@@ -44,9 +44,8 @@ const expectedNavigation: Record<Role, string[]> = {
     'Sales',
     'Notifications',
     'Approvals',
-    'Tasks',
+    'Calendar',
     'Deep clean',
-    'Notices',
     'Records',
     'Contests',
     'Incentives',
@@ -57,8 +56,7 @@ const expectedNavigation: Record<Role, string[]> = {
     'Sales',
     'Approvals',
     'Records',
-    'Tasks',
-    'Notices',
+    'Calendar',
     'Deep clean',
     'Contests',
     'Incentives',
@@ -70,9 +68,9 @@ const expectedNavigation: Record<Role, string[]> = {
 
 const defaultMenus: Record<Role, MenuKey[]> = {
   admin: [],
-  staff: ['notifications', 'tasks'],
-  manager: ['today', 'sales', 'notifications', 'tasks', 'deepclean', 'contests', 'history', 'staff'],
-  cluster: ['dashboard', 'sales', 'notifications', 'tasks', 'deepclean', 'contests', 'approvals', 'notices', 'records', 'incentives'],
+  staff: ['notifications', 'calendar'],
+  manager: ['today', 'sales', 'notifications', 'calendar', 'deepclean', 'contests', 'history', 'staff'],
+  cluster: ['dashboard', 'sales', 'notifications', 'calendar', 'deepclean', 'contests', 'approvals', 'records', 'incentives'],
 }
 
 function actor(role: Role, salonIds: string[] = ['salon-1'], menus = defaultMenus[role]): Actor {
@@ -181,9 +179,9 @@ describe('authenticated routes', () => {
 
   it('a menu turned off while signed in is gone on the next screen', async () => {
     const router = await openRole('manager')
-    apiMocks.sessionQuery.mockResolvedValue(actor('manager', ['salon-1'], ['tasks']))
+    apiMocks.sessionQuery.mockResolvedValue(actor('manager', ['salon-1'], ['calendar']))
     await router.navigate({ to: '/sales' })
-    expect(router.state.location.pathname).toBe('/tasks')
+    expect(router.state.location.pathname).toBe('/calendar')
   })
 
   it('says so when no menu is on', async () => {
@@ -198,7 +196,7 @@ describe('authenticated routes', () => {
     usersApi.listUsers.mockResolvedValue([
       { id: 'st1', name: 'Nisha Babu', role: 'staff', username: 'nisha', email: null, phone: null, active: true, salons: [] },
     ])
-    const router = await openRole(role, ['salon-1'], ['tasks', 'staff'])
+    const router = await openRole(role, ['salon-1'], ['calendar', 'staff'])
     apiMocks.bootstrapQuery.mockResolvedValue({
       user: actor(role), settings: {}, checklists: {}, unreadCount: 0,
       salons: [{ id: 's1', name: 'Edappally', code: 'EDP', location: 'Kochi', managerId: null, clusterId: null, managerName: null, clusterName: null }],

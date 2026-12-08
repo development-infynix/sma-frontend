@@ -1,0 +1,386 @@
+import { useState, type FormEvent } from 'react'
+import { Button } from '@ui-sdk/react/button'
+import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
+import { Field, FieldLabel } from '@ui-sdk/react/field'
+import { Input } from '@ui-sdk/react/input'
+import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
+import { X } from 'lucide-react'
+import {
+  deleteEvent,
+  eventAction,
+  eventHistory,
+  getEvent,
+  type ActionField,
+  type CalendarEvent,
+  type EventAction,
+  type EventType,
+  type HistoryEntry,
+} from '@/api/calendar'
+import { ApiError, type Role, type SalonSummary } from '@/api/session'
+import { Alert } from '@/defaultcomponents/alert'
+import { EmptyState } from '@/defaultcomponents/empty-state'
+import { Loader } from '@/defaultcomponents/loader'
+import { toast } from '@/lib/toast'
+import { useLoad } from '@/lib/use-load'
+import { EventForm } from './event-form'
+import { formatMoment, fromLocalInput, historyLabel, roleName, statusLabel, statusName, statusTone, TYPE_LABEL } from './labels'
+import { PeoplePicker } from './people-picker'
+
+const DANGER = new Set(['reject', 'cancel', 'decline_cancel', 'decline_extension'])
+
+const FIELD_LABEL: Record<ActionField, string> = {
+  note: 'Note',
+  remarks: 'Remarks',
+  reason: 'Reason',
+  holdUntil: 'Hold until (India time)',
+  holdReason: 'Why it is on hold',
+  until: 'New deadline you need (India time)',
+  deadline: 'Deadline (India time)',
+  assigneeId: 'Assign to',
+}
+const MOMENT_FIELDS = new Set<ActionField>(['holdUntil', 'until', 'deadline'])
+
+export type DrawerMode = { kind: 'view'; event: CalendarEvent } | { kind: 'new'; type: EventType } | { kind: 'edit'; event: CalendarEvent }
+
+/**
+ * One event: its details, the actions the server allows the caller (D12), History, and the edit
+ * form. A 409 shows the event as it now stands and tells the caller it moved on.
+ */
+export function EventDrawer({
+  mode,
+  role,
+  salons,
+  onClose,
+  onChanged,
+  onDeleted,
+  onEdit,
+}: {
+  mode: DrawerMode | null
+  role: Role
+  salons: SalonSummary[]
+  onClose: () => void
+  onChanged: (event: CalendarEvent) => void
+  onDeleted: (event: CalendarEvent) => void
+  onEdit: (event: CalendarEvent) => void
+}) {
+  const open = mode !== null
+  const viewing = mode?.kind === 'view' ? mode.event : null
+  const loaded = useLoad(viewing ? viewing.id : null, () => getEvent(viewing!.id))
+  const current = loaded.data ?? viewing
+  const [tab, setTab] = useState('details')
+  const [deleteOpen, setDeleteOpen] = useState(false)
+
+  function changed(event: CalendarEvent) {
+    loaded.set(event)
+    onChanged(event)
+  }
+
+  const title = mode?.kind === 'new'
+    ? `New ${TYPE_LABEL[mode.type].toLowerCase()}`
+    : mode?.kind === 'edit'
+      ? `Edit ${TYPE_LABEL[mode.event.type].toLowerCase()}`
+      : current?.title ?? 'Event'
+
+  return (
+    <>
+      <Drawer side="right" open={open} onOpenChange={(next) => { if (!next) onClose() }}>
+        <DrawerBackdrop className="shell-drawer__backdrop" />
+        <DrawerContent className="user-drawer event-drawer">
+          <div className="user-drawer__head user-drawer__head--compact">
+            <DrawerTitle className="user-drawer__title">{title}</DrawerTitle>
+            <DrawerClose className="shell-icon-button" aria-label="Close" title="Close">
+              <X aria-hidden="true" size={20} />
+            </DrawerClose>
+          </div>
+          {mode?.kind === 'new' || mode?.kind === 'edit' ? (
+            <EventForm
+              key={mode.kind === 'edit' ? mode.event.id : mode.type}
+              type={mode.kind === 'edit' ? mode.event.type : mode.type}
+              event={mode.kind === 'edit' ? mode.event : undefined}
+              role={role}
+              salons={salons}
+              onCancel={onClose}
+              onSaved={(saved) => {
+                onChanged(saved)
+                toast.success(mode.kind === 'edit' ? 'Saved' : `${TYPE_LABEL[saved.type]} created`)
+                onClose()
+              }}
+            />
+          ) : !current ? null : !loaded.data && !loaded.error ? (
+            <Loader fill label="Loading…" />
+          ) : (
+            <Tabs className="event-drawer__tabs" value={tab} onValueChange={(value) => setTab(String(value))}>
+              <TabsList aria-label="Event sections" className="day-drawer__tabs">
+                <TabsTab value="details">Details</TabsTab>
+                <TabsTab value="history">History</TabsTab>
+              </TabsList>
+              <TabsPanel value="details" className="user-drawer__body event-drawer__body">
+                {loaded.error && <p className="user-form__error" role="alert">{loaded.error}</p>}
+                <EventDetails event={current} />
+                <EventActions
+                  key={`${current.id}-${current.status}-${current.updatedAt}`}
+                  event={current}
+                  onChanged={changed}
+                  onEdit={() => onEdit(current)}
+                  onDelete={() => setDeleteOpen(true)}
+                />
+              </TabsPanel>
+              <TabsPanel value="history" className="user-drawer__body">
+                {tab === 'history' && <EventHistory key={current.updatedAt} event={current} />}
+              </TabsPanel>
+            </Tabs>
+          )}
+        </DrawerContent>
+      </Drawer>
+      <Alert
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={`Delete this ${current ? TYPE_LABEL[current.type].toLowerCase() : 'event'}?`}
+        description="It is removed for everyone, with its history. This cannot be undone."
+        confirmLabel="Delete"
+        tone="danger"
+        onConfirm={async () => {
+          if (!current) return
+          try {
+            await deleteEvent(current.id)
+          } catch (caught) {
+            toast.error(caught instanceof ApiError ? caught.message : 'Could not delete.')
+            return
+          }
+          onDeleted(current)
+          toast.success('Deleted')
+          onClose()
+        }}
+      />
+    </>
+  )
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div className="drawer-row"><dt>{label}</dt><dd>{children}</dd></div>
+}
+
+function EventDetails({ event }: { event: CalendarEvent }) {
+  return (
+    <>
+      <section className="drawer-card" aria-labelledby="event-details-title">
+        <h3 id="event-details-title" className="drawer-card__title">{TYPE_LABEL[event.type]}</h3>
+        <dl className="drawer-card__rows">
+          <Row label="Status"><span className="event-pill" data-tone={statusTone(event)}>{statusLabel(event)}</span></Row>
+          {event.type === 'task' && (
+            <>
+              <Row label="Assigned to">{event.assignee ? `${event.assignee.name} · ${roleName(event.assignee.role)}` : 'Nobody'}</Row>
+              <Row label="Assigned by">{event.createdBy?.name ?? 'Someone (left)'}</Row>
+              {event.salon && <Row label="Salon">{event.salon.name}</Row>}
+              <Row label="Deadline">{formatMoment(event.endsAt)}</Row>
+              {event.priority && <Row label="Priority">{event.priority[0]!.toUpperCase() + event.priority.slice(1)}</Row>}
+              {event.hold && <Row label="On hold until">{formatMoment(event.hold.until)}{event.hold.reason ? ` · ${event.hold.reason}` : ''}</Row>}
+              {event.cancelReason && <Row label={event.status === 'cancelled' ? 'Cancelled because' : 'Cancel asked because'}>{event.cancelReason}</Row>}
+              {event.extension && (
+                <Row label="More time asked">{formatMoment(event.extension.until)} · {event.extension.reason}</Row>
+              )}
+              {event.remarks && <Row label="Remarks">{event.remarks}</Row>}
+            </>
+          )}
+          {event.type === 'meeting' && (
+            <>
+              <Row label="When">{formatMoment(event.startsAt)} to {formatMoment(event.endsAt)}</Row>
+              <Row label="Where">{event.location}</Row>
+              <Row label="Called by">{event.createdBy?.name ?? 'Someone (left)'}</Row>
+              <Row label="Members">{(event.members ?? []).map((member) => member.name).join(', ')}</Row>
+              {event.cancelReason && <Row label="Cancelled because">{event.cancelReason}</Row>}
+            </>
+          )}
+          {event.type === 'announcement' && (
+            <>
+              <Row label="Shows">{formatMoment(event.startsAt).replace(/, \d.*$/, '')} to {formatMoment(event.endsAt).replace(/, \d.*$/, '')}</Row>
+              <Row label="Salons">{event.audience?.all ? 'All salons' : (event.audience?.salons ?? []).map((salon) => salon.name).join(', ')}</Row>
+              <Row label="Posted by">{event.createdBy?.name ?? 'Someone (left)'}</Row>
+              {event.cancelReason && <Row label="Cancelled because">{event.cancelReason}</Row>}
+            </>
+          )}
+        </dl>
+      </section>
+      {(event.description || event.image) && (
+        <section className="drawer-card" aria-labelledby="event-description-title">
+          <h3 id="event-description-title" className="drawer-card__title">{event.type === 'announcement' ? 'Message' : 'Description'}</h3>
+          <div className="event-drawer__text">
+            {event.description && <p>{event.description}</p>}
+            {event.image && (
+              <a href={event.image.url} target="_blank" rel="noreferrer" className="event-drawer__image">
+                <img src={event.image.url} alt={event.image.name} />
+              </a>
+            )}
+          </div>
+        </section>
+      )}
+    </>
+  )
+}
+
+/** The actions the server allowed, as buttons; one with fields opens a small form first. */
+function EventActions({
+  event,
+  onChanged,
+  onEdit,
+  onDelete,
+}: {
+  event: CalendarEvent
+  onChanged: (event: CalendarEvent) => void
+  onEdit: () => void
+  onDelete: () => void
+}) {
+  const [chosen, setChosen] = useState<EventAction | null>(null)
+  const [values, setValues] = useState<Partial<Record<ActionField, string>>>({})
+  const [assignee, setAssignee] = useState<Array<{ id: string; name: string }>>([])
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const { actions, canEdit, canDelete } = event.permissions
+  if (!actions.length && !canEdit && !canDelete) return null
+
+  async function run(action: EventAction, formEvent?: FormEvent) {
+    formEvent?.preventDefault()
+    const input: Partial<Record<ActionField, string>> = {}
+    for (const [field, rule] of Object.entries(action.fields) as Array<[ActionField, string]>) {
+      const raw = field === 'assigneeId' ? assignee[0]?.id : values[field]?.trim()
+      if (!raw) {
+        if (rule === 'required') {
+          setError(`${FIELD_LABEL[field].replace(/ \(.*\)$/, '')} is needed.`)
+          return
+        }
+        continue
+      }
+      input[field] = MOMENT_FIELDS.has(field) ? fromLocalInput(raw) : raw
+    }
+    setPending(true)
+    setError(null)
+    try {
+      const saved = await eventAction(event.id, { action: action.action, from: event.status, ...input })
+      onChanged(saved)
+      toast.success(`${action.label}: done`)
+    } catch (caught) {
+      const latest = caught instanceof ApiError ? (caught.details as { event?: CalendarEvent } | undefined)?.event : undefined
+      if (caught instanceof ApiError && caught.status === 409 && latest) {
+        toast.error(`It changed meanwhile: now ${statusName(latest.status).toLowerCase()}.`)
+        onChanged(latest)
+        return
+      }
+      setError(caught instanceof ApiError ? caught.message : 'Could not do that.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  function pick(action: EventAction) {
+    setError(null)
+    setValues({})
+    setAssignee([])
+    if (Object.keys(action.fields).length) setChosen(action)
+    else void run(action)
+  }
+
+  return (
+    <section className="drawer-card event-actions" aria-label="Actions">
+      {error && <p className="user-form__error" role="alert">{error}</p>}
+      {chosen ? (
+        <form className="event-actions__form" onSubmit={(formEvent) => void run(chosen, formEvent)} noValidate>
+          <h3 className="drawer-card__title">{chosen.label}</h3>
+          {(Object.entries(chosen.fields) as Array<[ActionField, string]>).map(([field, rule]) => {
+            const label = `${FIELD_LABEL[field]}${rule === 'optional' ? ' (optional)' : ''}`
+            if (field === 'assigneeId') {
+              return <PeoplePicker key={field} purpose="task" label={label} value={assignee} onChange={setAssignee} disabled={pending} />
+            }
+            return (
+              <Field name={field} key={field}>
+                <FieldLabel>{label}</FieldLabel>
+                <Input
+                  type={MOMENT_FIELDS.has(field) ? 'datetime-local' : 'text'}
+                  maxLength={1000}
+                  value={values[field] ?? ''}
+                  disabled={pending}
+                  onValueChange={(value) => setValues((current) => ({ ...current, [field]: String(value) }))}
+                />
+              </Field>
+            )
+          })}
+          <div className="event-actions__row">
+            <Button className="btn drawer-action" data-variant="secondary" type="button" disabled={pending} onClick={() => setChosen(null)}>
+              Back
+            </Button>
+            <Button className="btn drawer-action" data-variant={DANGER.has(chosen.action) ? 'danger' : 'primary'} type="submit" disabled={pending}>
+              {pending ? 'Saving…' : chosen.label}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <div className="event-actions__row">
+          {actions.map((action) => (
+            <Button
+              key={action.action}
+              className="btn drawer-action"
+              data-variant={DANGER.has(action.action) ? 'danger' : action === actions[0] ? 'primary' : 'secondary'}
+              type="button"
+              disabled={pending}
+              onClick={() => pick(action)}
+            >
+              {action.label}
+            </Button>
+          ))}
+          {canEdit && (
+            <Button className="btn drawer-action" data-variant="secondary" type="button" disabled={pending} onClick={onEdit}>
+              Edit
+            </Button>
+          )}
+          {canDelete && (
+            <Button className="btn drawer-action" data-variant="danger" type="button" disabled={pending} onClick={onDelete}>
+              Delete
+            </Button>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function EventHistory({ event }: { event: CalendarEvent }) {
+  const [pages, setPages] = useState<HistoryEntry[][]>([])
+  const [hasMore, setHasMore] = useState(false)
+  const [moreError, setMoreError] = useState<string | null>(null)
+  const first = useLoad(`${event.id}:${event.updatedAt}`, () => eventHistory(event.id, 1))
+  const entries = [...(first.data?.items ?? []), ...pages.flat()]
+
+  async function more() {
+    try {
+      const next = await eventHistory(event.id, pages.length + 2)
+      setPages((current) => [...current, next.items])
+      setHasMore(next.hasMore)
+    } catch (caught) {
+      setMoreError(caught instanceof ApiError ? caught.message : 'Could not load more.')
+    }
+  }
+
+  if (first.error) return <p className="user-form__error" role="alert">{first.error}</p>
+  if (!first.data) return <Loader fill label="Loading history…" />
+  if (!entries.length) return <EmptyState message="No history yet" />
+  return (
+    <>
+      <ol className="event-history">
+        {entries.map((entry) => (
+          <li key={entry.id}>
+            <p className="event-history__what">{historyLabel(entry, event.type)}</p>
+            {entry.note && <p className="event-history__note">“{entry.note}”</p>}
+            <p className="event-history__meta">
+              {entry.actor?.name ?? 'System'} · {formatMoment(entry.createdAt)}
+            </p>
+          </li>
+        ))}
+      </ol>
+      {(pages.length ? hasMore : first.data.hasMore) && (
+        <Button className="btn drawer-action" data-variant="secondary" type="button" onClick={() => void more()}>
+          Load older
+        </Button>
+      )}
+      {moreError && <p className="user-form__error" role="alert">{moreError}</p>}
+    </>
+  )
+}

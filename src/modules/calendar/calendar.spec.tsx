@@ -1,0 +1,190 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CalendarEvent } from '@/api/calendar'
+import { ApiError, type Actor, type SalonSummary } from '@/api/session'
+import { addDays, todayInKolkata } from '@/lib/dates'
+import { CalendarPage } from './calendar-page'
+import { eventDays, historyLabel, monthRange, statusLabel, toLocalInput } from './labels'
+
+const api = vi.hoisted(() => ({
+  listEvents: vi.fn(),
+  getEvent: vi.fn(),
+  eventAction: vi.fn(),
+  eventHistory: vi.fn(),
+  calendarPeople: vi.fn(),
+  createEvent: vi.fn(),
+  deleteEvent: vi.fn(),
+}))
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+vi.mock('@/lib/toast', () => ({ toast }))
+vi.mock('@/api/calendar', async (importOriginal) => ({ ...await importOriginal<typeof import('@/api/calendar')>(), ...api }))
+
+const today = todayInKolkata()
+const month = today.slice(0, 7)
+const noon = `${today}T12:00:00+05:30`
+
+function task(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
+  return {
+    id: 'e1',
+    type: 'task',
+    title: 'Restock shelves',
+    description: null,
+    status: 'assigned',
+    startsAt: `${today}T03:00:00.000Z`,
+    endsAt: new Date(noon).toISOString(),
+    createdBy: { id: 'm1', name: 'Anjali', role: 'manager' },
+    assignee: { id: 'st1', name: 'Nisha', role: 'staff' },
+    salon: { id: 's1', name: 'Edappally' },
+    priority: 'normal',
+    rejectCount: 0,
+    hold: null,
+    cancelReason: null,
+    remarks: null,
+    extension: null,
+    phase: null,
+    location: null,
+    members: null,
+    audience: null,
+    image: null,
+    createdAt: `${today}T03:00:00.000Z`,
+    updatedAt: `${today}T03:00:00.000Z`,
+    permissions: { canEdit: false, canDelete: false, actions: [{ action: 'start', label: 'Start', fields: {} }] },
+    ...overrides,
+  }
+}
+
+const staff: Actor = { id: 'st1', name: 'Nisha', role: 'staff', salonIds: ['s1'], clusterSalonIds: [], menus: ['calendar'] }
+const manager: Actor = { id: 'm1', name: 'Anjali', role: 'manager', salonIds: ['s1'], clusterSalonIds: [], menus: ['calendar'] }
+const salons = [{ id: 's1', name: 'Edappally' }, { id: 's2', name: 'Kakkanad' }] as SalonSummary[]
+
+function renderPage(actor: Actor, items: CalendarEvent[]) {
+  api.listEvents.mockResolvedValue({ items, truncated: false })
+  return render(<CalendarPage actor={actor} salons={salons} initialMonth={month} initial={{ items, truncated: false }} />)
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  api.eventHistory.mockResolvedValue({ items: [], page: 1, hasMore: false })
+  api.calendarPeople.mockResolvedValue([])
+})
+
+describe('calendar labels', () => {
+  it('names statuses as the screen shows them', () => {
+    expect(statusLabel(task({ rejectCount: 1 }))).toBe('Assigned (2)')
+    expect(statusLabel(task({ type: 'meeting', status: 'scheduled', phase: 'live' }))).toBe('Live')
+    expect(statusLabel(task({ type: 'announcement', status: 'cancelled' }))).toBe('Cancelled')
+  })
+
+  it('places a task on its deadline day and an announcement on every day it spans', () => {
+    expect(eventDays(task())).toEqual([today])
+    const announcement = task({ type: 'announcement', startsAt: '2026-12-09T18:30:00.000Z', endsAt: '2026-12-12T18:29:59.000Z' })
+    expect(eventDays(announcement)).toEqual(['2026-12-10', '2026-12-11', '2026-12-12'])
+  })
+
+  it('reads moments in India time and months by their last day', () => {
+    expect(toLocalInput('2026-12-12T12:30:00.000Z')).toBe('2026-12-12T18:00')
+    expect(monthRange('2027-02')).toEqual({ from: '2027-02-01', to: '2027-02-28' })
+  })
+
+  it('writes History lines from the entry meta', () => {
+    const entry = { id: '1', action: 'reassign', fromStatus: 'failed', toStatus: 'assigned', note: null, createdAt: noon, actor: null,
+      meta: { fromAssigneeName: 'Nisha', toAssigneeName: 'Rahul' } }
+    expect(historyLabel(entry, 'task')).toBe('Reassigned from Nisha to Rahul')
+    expect(historyLabel({ ...entry, action: 'failed', meta: {} }, 'task')).toBe('Failed: deadline passed')
+  })
+})
+
+describe('CalendarPage', () => {
+  it("lists today's events and offers staff only a new task", async () => {
+    renderPage(staff, [task()])
+    expect(screen.getAllByText('Restock shelves').length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('button', { name: 'New task' }).length).toBe(2)
+    expect(screen.queryAllByRole('button', { name: 'New' })).toEqual([])
+  })
+
+  it('offers managers task, meeting and announcement', async () => {
+    const user = userEvent.setup()
+    renderPage(manager, [])
+    await user.click(screen.getAllByRole('button', { name: 'New' })[0]!)
+    for (const name of ['Task', 'Meeting', 'Announcement']) expect(await screen.findByRole('menuitem', { name })).toBeTruthy()
+  })
+
+  it('loads the next month with the arrows, and Refresh loads again', async () => {
+    const user = userEvent.setup()
+    renderPage(staff, [task()])
+    expect(api.listEvents).not.toHaveBeenCalled()
+    await user.click(screen.getAllByRole('button', { name: 'Next month' })[0]!)
+    const next = addDays(monthRange(month).to, 1).slice(0, 7)
+    await waitFor(() => expect(api.listEvents).toHaveBeenLastCalledWith(monthRange(next)))
+    await user.click(screen.getAllByRole('button', { name: 'Refresh' })[0]!)
+    await waitFor(() => expect(api.listEvents).toHaveBeenCalledTimes(2))
+  })
+
+  it('shows only the actions the server allows, and runs one with the status shown', async () => {
+    const user = userEvent.setup()
+    const event = task()
+    api.getEvent.mockResolvedValue(event)
+    api.eventAction.mockResolvedValue(task({ status: 'in_progress', permissions: { canEdit: false, canDelete: false, actions: [] } }))
+    renderPage(staff, [event])
+    await user.click(screen.getAllByRole('button', { name: /Restock shelves/ })[0]!)
+    const drawer = await screen.findByRole('dialog')
+    await user.click(await within(drawer).findByRole('button', { name: 'Start' }))
+    expect(api.eventAction).toHaveBeenCalledWith('e1', { action: 'start', from: 'assigned' })
+    expect(await within(drawer).findByText('In progress')).toBeTruthy()
+    expect(within(drawer).queryByRole('button', { name: 'Start' })).toBeNull()
+  })
+
+  it('asks for a required field before sending, and sends it', async () => {
+    const user = userEvent.setup()
+    const event = task({
+      status: 'on_review',
+      permissions: { canEdit: false, canDelete: false, actions: [{ action: 'reject', label: 'Reject', fields: { note: 'required' } }] },
+    })
+    api.getEvent.mockResolvedValue(event)
+    api.eventAction.mockResolvedValue(task({ rejectCount: 1, permissions: { canEdit: false, canDelete: false, actions: [] } }))
+    renderPage(manager, [event])
+    await user.click(screen.getAllByRole('button', { name: /Restock shelves/ })[0]!)
+    const drawer = await screen.findByRole('dialog')
+    await user.click(await within(drawer).findByRole('button', { name: 'Reject' }))
+    await user.click(within(drawer).getByRole('button', { name: 'Reject' }))
+    expect(within(drawer).getByRole('alert').textContent).toContain('Note is needed.')
+    expect(api.eventAction).not.toHaveBeenCalled()
+    await user.type(within(drawer).getByLabelText('Note'), 'Shelf two is still empty')
+    await user.click(within(drawer).getByRole('button', { name: 'Reject' }))
+    expect(api.eventAction).toHaveBeenCalledWith('e1', { action: 'reject', from: 'on_review', note: 'Shelf two is still empty' })
+  })
+
+  it('on a 409 shows the event as it now stands', async () => {
+    const user = userEvent.setup()
+    const event = task()
+    const moved = task({ status: 'cancelled', permissions: { canEdit: false, canDelete: false, actions: [] } })
+    api.getEvent.mockResolvedValue(event)
+    api.eventAction.mockRejectedValue(new ApiError('This task moved on.', 409, 'CONFLICT', { event: moved }))
+    renderPage(staff, [event])
+    await user.click(screen.getAllByRole('button', { name: /Restock shelves/ })[0]!)
+    const drawer = await screen.findByRole('dialog')
+    await user.click(await within(drawer).findByRole('button', { name: 'Start' }))
+    expect(toast.error).toHaveBeenCalledWith('It changed meanwhile: now cancelled.')
+    expect(await within(drawer).findByText('Cancelled')).toBeTruthy()
+  })
+
+  it('creates a task and shows it on its day', async () => {
+    const user = userEvent.setup()
+    api.calendarPeople.mockResolvedValue([{ id: 'st1', name: 'Nisha', role: 'staff', salonName: 'Edappally' }])
+    api.createEvent.mockResolvedValue(task({ title: 'Clean the dryers' }))
+    renderPage(manager, [])
+    await user.click(screen.getAllByRole('button', { name: 'New' })[0]!)
+    await user.click(await screen.findByRole('menuitem', { name: 'Task' }))
+    const drawer = await screen.findByRole('dialog')
+    await user.type(within(drawer).getByLabelText('Title'), 'Clean the dryers')
+    await user.click(await within(drawer).findByRole('button', { name: /Nisha/ }))
+    await user.type(within(drawer).getByLabelText('Deadline (India time)'), `${today}T18:00`)
+    await user.click(within(drawer).getByRole('button', { name: 'Assign task' }))
+    expect(api.createEvent).toHaveBeenCalledWith({
+      type: 'task', title: 'Clean the dryers', assigneeId: 'st1', deadline: `${today}T18:00:00+05:30`, priority: 'normal',
+    })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getAllByText('Clean the dryers').length).toBeGreaterThan(0)
+  })
+})
