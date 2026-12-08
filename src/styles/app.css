@@ -4192,7 +4192,8 @@ a.btn {
 @media (min-width: 960px) {
   .calendar-page {
     grid-template-columns: minmax(272px, 368px) minmax(0, 1fr);
-    height: 85dvh;
+    /* Exactly the main area (window − 64px top bar − its padding), as Checklists: the window never scrolls. */
+    height: calc(100dvh - 64px - 2 * var(--space-6));
   }
 
   .calendar-schedule {
