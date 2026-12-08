@@ -4,7 +4,8 @@ import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from 
 import { Field, FieldLabel } from '@ui-sdk/react/field'
 import { Input } from '@ui-sdk/react/input'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
-import { X } from 'lucide-react'
+import { ChevronDown, X } from 'lucide-react'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui-sdk/react/select'
 import {
   deleteEvent,
   eventAction,
@@ -12,8 +13,7 @@ import {
   getEvent,
   type ActionField,
   type CalendarEvent,
-  type EventAction,
-  type EventType,
+    type EventType,
   type HistoryEntry,
 } from '@/api/calendar'
 import { ApiError, type Role, type SalonSummary } from '@/api/session'
@@ -117,18 +117,27 @@ export function EventDrawer({
               <TabsPanel value="details" className="user-drawer__body event-drawer__body">
                 {loaded.error && <p className="user-form__error" role="alert">{loaded.error}</p>}
                 <EventDetails event={current} />
-                <EventActions
-                  key={`${current.id}-${current.status}-${current.updatedAt}`}
-                  event={current}
-                  onChanged={changed}
-                  onEdit={() => onEdit(current)}
-                  onDelete={() => setDeleteOpen(true)}
-                />
+                <StatusChange key={`${current.id}-${current.status}-${current.updatedAt}`} event={current} onChanged={changed} />
               </TabsPanel>
               <TabsPanel value="history" className="user-drawer__body">
                 {tab === 'history' && <EventHistory key={current.updatedAt} event={current} />}
               </TabsPanel>
             </Tabs>
+          )}
+          {/* Edit and Delete stay at the foot of the drawer, on both tabs. */}
+          {mode?.kind === 'view' && current && loaded.data && (current.permissions.canEdit || current.permissions.canDelete) && (
+            <div className="user-drawer__foot">
+              {current.permissions.canEdit && (
+                <Button className="btn drawer-action" data-variant="secondary" type="button" onClick={() => onEdit(current)}>
+                  Edit
+                </Button>
+              )}
+              {current.permissions.canDelete && (
+                <Button className="btn drawer-action" data-variant="danger" type="button" onClick={() => setDeleteOpen(true)}>
+                  Delete
+                </Button>
+              )}
+            </div>
           )}
         </DrawerContent>
       </Drawer>
@@ -218,30 +227,34 @@ function EventDetails({ event }: { event: CalendarEvent }) {
   )
 }
 
-/** The actions the server allowed, as buttons; one with fields opens a small form first. */
-function EventActions({
-  event,
-  onChanged,
-  onEdit,
-  onDelete,
-}: {
-  event: CalendarEvent
-  onChanged: (event: CalendarEvent) => void
-  onEdit: () => void
-  onDelete: () => void
-}) {
-  const [chosen, setChosen] = useState<EventAction | null>(null)
+const NO_ACTION = 'none'
+
+/**
+ * Status changes the server allows the caller (D12), picked from a dropdown. Picking one shows its
+ * fields, if any, and a button to confirm: nothing changes until then.
+ */
+function StatusChange({ event, onChanged }: { event: CalendarEvent; onChanged: (event: CalendarEvent) => void }) {
+  const [picked, setPicked] = useState(NO_ACTION)
   const [values, setValues] = useState<Partial<Record<ActionField, string>>>({})
   const [assignee, setAssignee] = useState<Array<{ id: string; name: string }>>([])
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const { actions, canEdit, canDelete } = event.permissions
-  if (!actions.length && !canEdit && !canDelete) return null
+  const { actions } = event.permissions
+  if (!actions.length) return null
+  const chosen = actions.find((action) => action.action === picked) ?? null
 
-  async function run(action: EventAction, formEvent?: FormEvent) {
-    formEvent?.preventDefault()
+  function pick(value: string) {
+    setPicked(value)
+    setValues({})
+    setAssignee([])
+    setError(null)
+  }
+
+  async function run(formEvent: FormEvent) {
+    formEvent.preventDefault()
+    if (!chosen) return
     const input: Partial<Record<ActionField, string>> = {}
-    for (const [field, rule] of Object.entries(action.fields) as Array<[ActionField, string]>) {
+    for (const [field, rule] of Object.entries(chosen.fields) as Array<[ActionField, string]>) {
       const raw = field === 'assigneeId' ? assignee[0]?.id : values[field]?.trim()
       if (!raw) {
         if (rule === 'required') {
@@ -255,9 +268,9 @@ function EventActions({
     setPending(true)
     setError(null)
     try {
-      const saved = await eventAction(event.id, { action: action.action, from: event.status, ...input })
+      const saved = await eventAction(event.id, { action: chosen.action, from: event.status, ...input })
       onChanged(saved)
-      toast.success(`${action.label}: done`)
+      toast.success(`${chosen.label}: done`)
     } catch (caught) {
       const latest = caught instanceof ApiError ? (caught.details as { event?: CalendarEvent } | undefined)?.event : undefined
       if (caught instanceof ApiError && caught.status === 409 && latest) {
@@ -271,73 +284,59 @@ function EventActions({
     }
   }
 
-  function pick(action: EventAction) {
-    setError(null)
-    setValues({})
-    setAssignee([])
-    if (Object.keys(action.fields).length) setChosen(action)
-    else void run(action)
-  }
-
   return (
-    <section className="drawer-card event-actions" aria-label="Actions">
-      {error && <p className="user-form__error" role="alert">{error}</p>}
-      {chosen ? (
-        <form className="event-actions__form" onSubmit={(formEvent) => void run(chosen, formEvent)} noValidate>
-          <h3 className="drawer-card__title">{chosen.label}</h3>
-          {(Object.entries(chosen.fields) as Array<[ActionField, string]>).map(([field, rule]) => {
-            const label = `${FIELD_LABEL[field]}${rule === 'optional' ? ' (optional)' : ''}`
-            if (field === 'assigneeId') {
-              return <PeoplePicker key={field} purpose="task" label={label} value={assignee} onChange={setAssignee} disabled={pending} />
-            }
-            return (
-              <Field name={field} key={field}>
-                <FieldLabel>{label}</FieldLabel>
-                <Input
-                  type={MOMENT_FIELDS.has(field) ? 'datetime-local' : 'text'}
-                  maxLength={1000}
-                  value={values[field] ?? ''}
-                  disabled={pending}
-                  onValueChange={(value) => setValues((current) => ({ ...current, [field]: String(value) }))}
-                />
-              </Field>
-            )
-          })}
+    <section className="drawer-card event-actions" aria-labelledby="event-status-title">
+      <h3 id="event-status-title" className="drawer-card__title">Update status</h3>
+      <form className="event-actions__form" onSubmit={(formEvent) => void run(formEvent)} noValidate>
+        {error && <p className="user-form__error" role="alert">{error}</p>}
+        <Field>
+          <FieldLabel>Action</FieldLabel>
+          <Select
+            items={[{ value: NO_ACTION, label: 'Choose an action' }, ...actions.map((action) => ({ value: action.action, label: action.label }))]}
+            value={picked}
+            onValueChange={(next) => pick(String(next ?? NO_ACTION))}
+            disabled={pending}
+          >
+            <SelectTrigger>
+              <SelectValue />
+              <ChevronDown aria-hidden="true" size={16} />
+            </SelectTrigger>
+            <SelectContent>
+              {actions.map((action) => (
+                <SelectItem key={action.action} value={action.action}>{action.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        {chosen && (Object.entries(chosen.fields) as Array<[ActionField, string]>).map(([field, rule]) => {
+          const label = `${FIELD_LABEL[field]}${rule === 'optional' ? ' (optional)' : ''}`
+          if (field === 'assigneeId') {
+            return <PeoplePicker key={field} purpose="task" label={label} value={assignee} onChange={setAssignee} disabled={pending} />
+          }
+          return (
+            <Field name={field} key={field}>
+              <FieldLabel>{label}</FieldLabel>
+              <Input
+                type={MOMENT_FIELDS.has(field) ? 'datetime-local' : 'text'}
+                maxLength={1000}
+                value={values[field] ?? ''}
+                disabled={pending}
+                onValueChange={(value) => setValues((current) => ({ ...current, [field]: String(value) }))}
+              />
+            </Field>
+          )
+        })}
+        {chosen && (
           <div className="event-actions__row">
-            <Button className="btn drawer-action" data-variant="secondary" type="button" disabled={pending} onClick={() => setChosen(null)}>
-              Back
+            <Button className="btn drawer-action" data-variant="secondary" type="button" disabled={pending} onClick={() => pick(NO_ACTION)}>
+              Clear
             </Button>
             <Button className="btn drawer-action" data-variant={DANGER.has(chosen.action) ? 'danger' : 'primary'} type="submit" disabled={pending}>
               {pending ? 'Saving…' : chosen.label}
             </Button>
           </div>
-        </form>
-      ) : (
-        <div className="event-actions__row">
-          {actions.map((action) => (
-            <Button
-              key={action.action}
-              className="btn drawer-action"
-              data-variant={DANGER.has(action.action) ? 'danger' : action === actions[0] ? 'primary' : 'secondary'}
-              type="button"
-              disabled={pending}
-              onClick={() => pick(action)}
-            >
-              {action.label}
-            </Button>
-          ))}
-          {canEdit && (
-            <Button className="btn drawer-action" data-variant="secondary" type="button" disabled={pending} onClick={onEdit}>
-              Edit
-            </Button>
-          )}
-          {canDelete && (
-            <Button className="btn drawer-action" data-variant="danger" type="button" disabled={pending} onClick={onDelete}>
-              Delete
-            </Button>
-          )}
-        </div>
-      )}
+        )}
+      </form>
     </section>
   )
 }

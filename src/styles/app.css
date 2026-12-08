@@ -4719,12 +4719,15 @@ a.btn {
 /* Event drawer */
 .event-drawer__tabs {
   display: grid;
+  flex: 1 1 auto;
   min-height: 0;
   grid-template-rows: auto minmax(0, 1fr);
 }
 
+/* The tab track lines up with the cards under it (the body's 16px inset). */
 .event-drawer__tabs > .day-drawer__tabs {
-  padding: 0 var(--space-4);
+  justify-self: start;
+  margin: var(--space-3) var(--space-4) 0;
 }
 
 .event-drawer__body {

@@ -69,6 +69,12 @@ beforeEach(() => {
   api.calendarPeople.mockResolvedValue([])
 })
 
+/** Picks a status action from the drawer's dropdown. */
+async function choose(user: ReturnType<typeof userEvent.setup>, drawer: HTMLElement, label: string) {
+  await user.click(await within(drawer).findByRole('combobox', { name: 'Action' }))
+  await user.click(await screen.findByRole('option', { name: label }))
+}
+
 describe('calendar labels', () => {
   it('names statuses as the screen shows them', () => {
     expect(statusLabel(task({ rejectCount: 1 }))).toBe('Assigned (2)')
@@ -144,10 +150,12 @@ describe('CalendarPage', () => {
     renderPage(staff, [event])
     await user.click(screen.getAllByRole('button', { name: /Restock shelves/ })[0]!)
     const drawer = await screen.findByRole('dialog')
-    await user.click(await within(drawer).findByRole('button', { name: 'Start' }))
+    await choose(user, drawer, 'Start')
+    expect(api.eventAction).not.toHaveBeenCalled()
+    await user.click(within(drawer).getByRole('button', { name: 'Start' }))
     expect(api.eventAction).toHaveBeenCalledWith('e1', { action: 'start', from: 'assigned' })
     expect(await within(drawer).findByText('In progress')).toBeTruthy()
-    expect(within(drawer).queryByRole('button', { name: 'Start' })).toBeNull()
+    expect(within(drawer).queryByRole('combobox', { name: 'Action' })).toBeNull()
   })
 
   it('asks for a required field before sending, and sends it', async () => {
@@ -161,13 +169,27 @@ describe('CalendarPage', () => {
     renderPage(manager, [event])
     await user.click(screen.getAllByRole('button', { name: /Restock shelves/ })[0]!)
     const drawer = await screen.findByRole('dialog')
-    await user.click(await within(drawer).findByRole('button', { name: 'Reject' }))
+    await choose(user, drawer, 'Reject')
     await user.click(within(drawer).getByRole('button', { name: 'Reject' }))
     expect(within(drawer).getByRole('alert').textContent).toContain('Note is needed.')
     expect(api.eventAction).not.toHaveBeenCalled()
     await user.type(within(drawer).getByLabelText('Note'), 'Shelf two is still empty')
     await user.click(within(drawer).getByRole('button', { name: 'Reject' }))
     expect(api.eventAction).toHaveBeenCalledWith('e1', { action: 'reject', from: 'on_review', note: 'Shelf two is still empty' })
+  })
+
+  it('keeps Edit and Delete in the drawer foot, apart from the status dropdown', async () => {
+    const user = userEvent.setup()
+    const event = task({ permissions: { canEdit: true, canDelete: true, actions: [{ action: 'cancel', label: 'Cancel task', fields: { reason: 'optional' } }] } })
+    api.getEvent.mockResolvedValue(event)
+    renderPage(manager, [event])
+    await user.click(screen.getAllByRole('button', { name: /Restock shelves/ })[0]!)
+    const drawer = await screen.findByRole('dialog')
+    const foot = (await within(drawer).findByRole('button', { name: 'Edit' })).closest('.user-drawer__foot') as HTMLElement
+    expect(within(foot).getByRole('button', { name: 'Delete' })).toBeTruthy()
+    expect(within(drawer).queryByRole('button', { name: 'Cancel task' })).toBeNull()
+    await choose(user, drawer, 'Cancel task')
+    expect(within(drawer).getByLabelText('Reason (optional)')).toBeTruthy()
   })
 
   it('on a 409 shows the event as it now stands', async () => {
@@ -179,7 +201,8 @@ describe('CalendarPage', () => {
     renderPage(staff, [event])
     await user.click(screen.getAllByRole('button', { name: /Restock shelves/ })[0]!)
     const drawer = await screen.findByRole('dialog')
-    await user.click(await within(drawer).findByRole('button', { name: 'Start' }))
+    await choose(user, drawer, 'Start')
+    await user.click(within(drawer).getByRole('button', { name: 'Start' }))
     expect(toast.error).toHaveBeenCalledWith('It changed meanwhile: now cancelled.')
     expect(await within(drawer).findByText('Cancelled')).toBeTruthy()
   })
