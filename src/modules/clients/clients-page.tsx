@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
@@ -21,6 +21,27 @@ import { SearchDialog } from './search-dialog'
 
 const ALL = '__all__'
 
+const SELECTION_KEY = 'clients:selected'
+
+/** The admin's ticked clients, from this tab's session storage (ids only; a client deleted meanwhile is skipped by the server). */
+function readSelection(): Set<string> {
+  try {
+    const stored: unknown = JSON.parse(sessionStorage.getItem(SELECTION_KEY) ?? '[]')
+    return new Set(Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : [])
+  } catch {
+    return new Set()
+  }
+}
+
+function writeSelection(ids: Set<string>) {
+  try {
+    if (ids.size) sessionStorage.setItem(SELECTION_KEY, JSON.stringify([...ids]))
+    else sessionStorage.removeItem(SELECTION_KEY)
+  } catch {
+    // Storage blocked (private mode): the selection just lasts until reload.
+  }
+}
+
 /**
  * Clients (clients-module.md §2.7): the chain's directory and its spreadsheet imports, as two tabs.
  * Everyone with the menu searches and adds; managers edit in the drawer; admin deletes and imports.
@@ -35,7 +56,9 @@ export function ClientsPage({ role, initial }: { role: Role; initial: ClientPage
   const [adding, setAdding] = useState(false)
   const [importing, setImporting] = useState(false)
   const [open, setOpen] = useState<Client | null>(null)
-  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [selected, setSelected] = useState<Set<string>>(() => (mayDelete(role) ? readSelection() : new Set()))
+  // Kept for this browser tab, so a reload keeps the ticks; closing the tab clears them.
+  useEffect(() => writeSelection(selected), [selected])
   const [confirmingBulk, setConfirmingBulk] = useState(false)
   const [bulkDone, setBulkDone] = useState(0)
 

@@ -55,6 +55,7 @@ const anImport: ClientImport = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  sessionStorage.clear()
   api.listClients.mockResolvedValue(page([client()]))
   api.listImports.mockResolvedValue([anImport])
   api.clientHistory.mockResolvedValue({ items: [], page: 1, hasMore: false })
@@ -83,6 +84,20 @@ describe('Clients page (clients-module.md §2.7)', () => {
     expect(screen.getByRole('button', { name: 'Delete 1 client' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Clear the selection' }))
     expect(screen.getByRole('button', { name: 'Add client' })).toBeTruthy()
+  })
+
+  it('keeps the admin\'s ticks through a reload of the screen, but never for another role', async () => {
+    const first = render(<ClientsPage role="admin" initial={page([client()])} />)
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Anu Mathew' }))
+    first.unmount()
+
+    const again = render(<ClientsPage role="admin" initial={page([client()])} />)
+    expect(screen.getByRole('button', { name: 'Delete 1 client' })).toBeTruthy()
+    expect(screen.getByRole('checkbox', { name: 'Select Anu Mathew' }).getAttribute('aria-checked')).toBe('true')
+    again.unmount()
+
+    render(<ClientsPage role="manager" initial={page([client()])} />)
+    expect(screen.queryByRole('button', { name: 'Delete 1 client' })).toBeNull()
   })
 
   it('searches in a modal, on the server once typing pauses, and opens the pick', async () => {
