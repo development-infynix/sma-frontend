@@ -4,11 +4,14 @@ type LoaderProps = {
   label?: string
   /** Fill the content area and centre the spinner in it. */
   fill?: boolean
+  /** A small spinner for inline spots such as a search list. */
+  small?: boolean
 }
 
-export function Loader({ label = 'Loading…', fill = false }: LoaderProps) {
+export function Loader({ label = 'Loading…', fill = false, small = false }: LoaderProps) {
+  const className = ['loader', fill && 'loader--fill', small && 'loader--small'].filter(Boolean).join(' ')
   return (
-    <div className={fill ? 'loader loader--fill' : 'loader'} role="status">
+    <div className={className} role="status">
       <div className="spinner" aria-hidden="true">
         <div className="circle" />
         <div className="circle" />

@@ -3,7 +3,7 @@ import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
 import { X } from 'lucide-react'
-import { clientHistory, deleteClient, formatPhone, type Client, type ClientHistoryEntry } from '@/api/clients'
+import { clientHistory, countClientPayments, deleteClient, formatPhone, type Client, type ClientHistoryEntry } from '@/api/clients'
 import { ApiError, type Role } from '@/api/session'
 import { Alert } from '@/defaultcomponents/alert'
 import { EmptyState } from '@/defaultcomponents/empty-state'
@@ -12,7 +12,7 @@ import { Loader } from '@/defaultcomponents/loader'
 import { useLoad } from '@/lib/use-load'
 import { toast } from '@/lib/toast'
 import { ClientForm } from './client-form'
-import { formatMoment, historyLabel, mayDelete, mayEdit } from './labels'
+import { formatMoment, historyLabel, mayDelete, mayEdit, plural } from './labels'
 
 /** Adds a client by hand (every role with the menu). */
 export function AddClientDrawer({ open, onOpenChange, onAdded }: { open: boolean; onOpenChange: (open: boolean) => void; onAdded: (client: Client) => void }) {
@@ -68,6 +68,7 @@ export function ClientDrawer({
   const [tab, setTab] = useState('details')
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [payments, setPayments] = useState<number | null>(null)
   if (client !== prev) {
     setPrev(client)
     if (client) {
@@ -130,7 +131,16 @@ export function ClientDrawer({
                         </Button>
                       )}
                       {canDelete && (
-                        <Button className="btn drawer-action" data-variant="danger" type="button" onClick={() => setConfirming(true)}>
+                        <Button
+                          className="btn drawer-action"
+                          data-variant="danger"
+                          type="button"
+                          onClick={() => {
+                            setPayments(null)
+                            setConfirming(true)
+                            countClientPayments([shown.id]).then(setPayments, () => setPayments(0))
+                          }}
+                        >
                           Delete
                         </Button>
                       )}
@@ -148,7 +158,11 @@ export function ClientDrawer({
           open={confirming}
           onOpenChange={setConfirming}
           title={`Delete ${shown.name}?`}
-          description="They are removed from the client directory with their history. This can’t be undone."
+          description={
+            payments
+              ? `${plural(payments, 'payment')} ${payments === 1 ? 'is' : 'are'} recorded for this client. Deleting the client deletes ${payments === 1 ? 'it' : 'them'} too, with the history. This can’t be undone.`
+              : 'They are removed from the client directory with their history. This can’t be undone.'
+          }
           confirmLabel="Delete"
           pendingLabel="Deleting…"
           tone="danger"

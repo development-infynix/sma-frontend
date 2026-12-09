@@ -1216,6 +1216,41 @@ input {
   95%, 100% { transform: scale(1) rotate(360deg); }
 }
 
+/* Small: for inline spots (a search list); a third of the default's footprint. */
+.loader--small {
+  width: 24px;
+  height: 24px;
+}
+
+.loader--small .spinner {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.loader--small .spinner .circle {
+  --dim: 0.5rem;
+}
+
+/* Skeleton: placeholder bars in the shape of the rows that are loading. */
+.skeleton {
+  display: block;
+  height: 10px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--line) 25%, var(--secondary) 50%, var(--line) 75%) 0 0 / 300% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spinner {
     animation: none;
@@ -1255,7 +1290,9 @@ input {
     width: auto;
   }
 
+  /* display: block so overflow clips the header cells; a table-header-group ignores it. */
   .data-table thead {
+    display: block;
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1285,6 +1322,7 @@ input {
   .data-table tbody tr:last-child td {
     display: grid;
     grid-template-columns: 112px minmax(0, 1fr);
+    align-items: baseline;
     gap: var(--space-3);
     height: auto;
     padding: 0;
@@ -6201,4 +6239,768 @@ button.image-field__action:focus-visible {
   .import-progress__bar > span {
     transition: none;
   }
+}
+
+/* Sales (modules/sales). The bar reuses the Checklists bar (.checklists-actions: primary filter keys
+   that shrink to their icon below 960px); the targets reuse the day cards; payments the data table. */
+.sales-actions .btn.clients-filter {
+  position: relative;
+}
+
+.sales-actions > .pill {
+  flex: none;
+  align-self: center;
+}
+
+.sales-month-menu {
+  max-height: min(360px, 60dvh);
+  overflow-y: auto;
+  /* The chosen month scrolls clear of the sticky note at the foot. */
+  scroll-padding-bottom: 44px;
+}
+
+/* The funnel menu: two labelled radio groups, the chosen one ticked. */
+.sales-filter-menu {
+  min-width: 220px;
+}
+
+.sales-filter-menu__label {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.sales-filter-menu .sales-filter-menu__item {
+  justify-content: space-between;
+}
+
+.sales-filter-menu__item[data-checked] {
+  font-weight: 700;
+}
+
+.sales-filter-menu__item svg {
+  color: var(--accent);
+}
+
+.sales-filter-menu__separator {
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--line);
+}
+
+/* Payments (payments-panel.tsx): a summary band with the count and the month's paid totals, then a
+   grid of payment cards. Each card is a button that opens the payment drawer. */
+.payments-view {
+  display: grid;
+  gap: var(--space-4);
+  /* Room under the last card for the docked footer. */
+  padding-bottom: calc(52px + env(safe-area-inset-bottom));
+}
+
+/* The month's total, docked to the bottom of the screen as a footer at every width; on desktop it
+   starts at the sidebar's edge (collapsed or not). */
+.payments-summary {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-height: 52px;
+  padding: var(--space-2) var(--space-6) calc(var(--space-2) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--secondary);
+  box-shadow: 0 -6px 16px -12px var(--toggle-shadow-dark);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+@media (min-width: 960px) {
+  .payments-summary {
+    left: var(--sidebar-width, 0);
+  }
+}
+
+.payments-summary__count {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.payments-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.payments-cards > li {
+  min-width: 0;
+}
+
+.payment-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: var(--space-3);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-4);
+  border: 1px solid var(--toggle-rim);
+  border-radius: var(--radius-xl);
+  background: var(--secondary);
+  box-shadow: var(--clay-card);
+  color: var(--secondary-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.payment-card:hover {
+  transform: translateY(-1px);
+}
+
+.payment-card:active {
+  transform: translateY(1px);
+}
+
+.payment-card:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.payment-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.payment-card__who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.payment-card__name {
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.payment-card__phone {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.payment-card__total {
+  flex: none;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.payment-card__foot .payments-status {
+  flex: none;
+}
+
+.payment-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.payment-card__meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A cancelled payment is muted; only its total is struck out, the amount it no longer counts. */
+.payment-card[data-cancelled] .payment-card__name {
+  color: var(--muted);
+}
+
+.payment-card[data-cancelled] .payment-card__total {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* Phones: the cards stack; the footer's sides match the page gutter. */
+@media (max-width: 640px) {
+  .payments-summary {
+    padding-inline: var(--space-4);
+  }
+
+  .payments-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.payments-foot__sums {
+  margin: 0;
+}
+
+.payments-foot__sums div {
+  display: flex;
+  gap: 6px;
+}
+
+.payments-foot__sums dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.payments-foot__grand dt,
+.payments-foot__grand dd {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.payment-search__item {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.payment-search__amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.payment-search__item .client-search__meta {
+  grid-column: 1 / -1;
+}
+
+.payment-search__item[data-cancelled] .client-search__name,
+.payment-search__item[data-cancelled] .payment-search__amount {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* Targets: a cluster's heading carries its total on the right. */
+.sales-group__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.sales-group__total {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A salon's target card: a button that opens its target drawer. Name and manager, then the
+   month's total as the lead figure, then the service / product split under a hairline. */
+.role-card.sales-card {
+  height: 100%;
+  align-content: start;
+  gap: 0;
+  padding: 20px;
+}
+
+.sales-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.sales-card__who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sales-card__go {
+  flex: none;
+  margin-top: 3px;
+  color: var(--muted);
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1), color 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.sales-card:hover .sales-card__go,
+.sales-card:focus-visible .sales-card__go {
+  color: var(--ink);
+  transform: translateX(2px);
+}
+
+.sales-card__label {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.sales-card__total {
+  display: grid;
+  gap: 2px;
+  margin-top: var(--space-4);
+}
+
+.sales-card__total strong {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sales-card__split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.sales-card__split > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sales-card__split strong {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* No target yet: an open slot, not a filled card; the prompt sits where the total would. */
+.role-card.sales-card[data-empty] {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: transparent;
+  box-shadow: none;
+}
+
+.sales-card__set {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.sales-card[data-empty]:hover .sales-card__set {
+  color: var(--accent-text);
+}
+
+/* Target drawer: the month's fields inside its card, then the import row. */
+.target-drawer__fields {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+/* The last month's card head: its title strip with the Import action at the right. */
+.target-drawer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-right: var(--space-2);
+  border-bottom: 1px solid var(--line);
+  background: var(--card-head-bg);
+}
+
+.target-drawer__head .drawer-card__title {
+  flex: 1;
+  border-bottom: 0;
+}
+
+.btn.target-drawer__import {
+  gap: 6px;
+  min-height: 28px;
+  height: 28px;
+}
+
+/* A rupee field: the sign sits inside the input's left edge; figures right-aligned. */
+.sales-money {
+  position: relative;
+  display: block;
+  width: 150px;
+  flex: none;
+}
+
+.sales-money__sign {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.sales-money .sales-money__input {
+  width: 100%;
+  min-height: 36px;
+  padding-left: 28px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.sales-select {
+  width: 100%;
+}
+
+/* Payment form (record and edit drawers). */
+.sales-form__client {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.sales-form__client .client-fields__legend {
+  margin-bottom: -6px;
+}
+
+.sales-form__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.sales-form__static {
+  display: grid;
+  gap: 2px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.sales-form__amounts {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+}
+
+.sales-form__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.sales-form__total strong {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.sales-money--full {
+  width: 100%;
+}
+
+/* Client picker: the search field, then matches in one bordered list. */
+.client-picker {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.client-picker__results {
+  min-height: 48px;
+}
+
+.client-picker__list {
+  display: grid;
+  max-height: 220px;
+  margin: 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.client-picker__item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.client-picker__item:hover,
+.client-picker__item:focus-visible {
+  background: var(--surface-2);
+}
+
+.client-picker__name {
+  font-weight: 600;
+}
+
+.client-picker__meta {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.client-picker__empty {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-lg);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.client-picked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.client-picked__avatar {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.client-picked__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.client-picked__name {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.client-picked__meta {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* Funnel menu items are radio items (their own slot), styled like the calendar menu's items. */
+.sales-filter-menu [data-slot='menu-radio-item'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 36px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.sales-filter-menu [data-slot='menu-radio-item'][data-highlighted] {
+  background: var(--surface-2);
+}
+
+.sales-filter-menu:focus,
+.sales-filter-menu:focus-visible {
+  outline: none;
+}
+
+@media (max-width: 400px) {
+  .sales-form__pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Status is plain text, no badge: Paid in the success colour, Cancelled muted. */
+.payments-status {
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.payments-status[data-status='paid'] {
+  color: var(--ok);
+}
+
+.payments-status[data-status='cancelled'] {
+  color: var(--muted);
+}
+
+.menu-switch-group {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.menu-switches--tabs {
+  margin-left: var(--space-6);
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--line);
+}
+
+.menu-switch--tab {
+  padding-block: var(--space-1);
+}
+
+.alert__reason {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* Target cards: as many columns as fit at 280px, not the fixed three of .role-cards. */
+.sales-targets .role-cards.day-cards__grid {
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+
+/* Sales bar on phones: tabs and the four keys scale down to share one row down to 360px instead of
+   wrapping to a second row. */
+@media (max-width: 640px) {
+  .settings-tabs__bar.sales-bar {
+    gap: var(--space-2);
+  }
+
+  .sales-bar [data-slot='tabs-list'] {
+    padding: 3px;
+  }
+
+  .sales-bar [data-slot='tabs-tab'] {
+    min-height: 28px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+
+  .sales-bar .checklists-actions.sales-actions {
+    gap: 6px;
+  }
+
+  .sales-bar .sales-actions .settings-tabs__action,
+  .sales-bar .sales-actions .btn.checklists-filter[data-slot='select-trigger'] {
+    width: 34px;
+    min-height: 34px;
+    height: 34px;
+  }
+
+  .sales-bar .sales-actions svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+/* The funnel holds every salon for admin: a long list scrolls inside the menu. */
+.sales-filter-menu {
+  max-height: min(480px, 70dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* The month menu's foot: whether that month's targets are still open (sticks under the list). */
+.sales-month-menu__note {
+  position: sticky;
+  bottom: calc(-1 * var(--space-1));
+  margin: var(--space-1) calc(-1 * var(--space-1)) calc(-1 * var(--space-1));
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+/* Any drawer body that holds only a loader (a drawer or tab still loading) centres it both ways;
+   the body normally stacks its cards from the top. */
+.user-drawer__body:has(> .loader:only-child) {
+  align-content: center;
+  justify-content: center;
+  grid-auto-rows: auto;
+}
+
+/* The client picker's search spinner sits centred under the field. */
+.client-search__results > .loader {
+  display: grid;
+  margin: var(--space-3) auto;
+}
+
+/* The client list while it loads: skeleton rows shaped like a name over a phone number. */
+.client-picker__list--loading .client-picker__item {
+  align-items: center;
+  cursor: default;
+}
+
+.client-picker__list--loading .skeleton {
+  flex: none;
+}
+
+.client-picker__list--loading .client-picker__item:nth-child(2) .skeleton--name {
+  width: 38%;
+}
+
+.client-picker__list--loading .client-picker__item:nth-child(3) .skeleton--name {
+  width: 54%;
+}
+
+.skeleton--name {
+  width: 46%;
+  height: 12px;
+}
+
+.skeleton--meta {
+  width: 28%;
 }

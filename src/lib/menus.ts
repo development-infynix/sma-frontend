@@ -16,6 +16,23 @@ export const MENU_KEYS = [
   'reports',
 ] as const
 export type MenuKey = (typeof MENU_KEYS)[number]
+
+/** A menu's tabs, granted separately (sales-module.md §2.4). A tab is only held with its menu. */
+export const SALES_TABS = ['sales:targets', 'sales:payments'] as const
+export type SalesTab = (typeof SALES_TABS)[number]
+export type PermissionKey = MenuKey | SalesTab
+export const TAB_KEYS: Partial<Record<MenuKey, readonly SalesTab[]>> = { sales: SALES_TABS }
+/** Everything the admin can switch: the menus, then their tabs. */
+export const PERMISSION_KEYS: readonly PermissionKey[] = [...MENU_KEYS, ...SALES_TABS]
+
+export function isTabKey(key: string): key is SalesTab {
+  return (SALES_TABS as readonly string[]).includes(key)
+}
+
+export function tabsOf(key: MenuKey): readonly SalesTab[] {
+  return TAB_KEYS[key] ?? []
+}
+
 /** Settings is a hard-coded admin screen and the cluster manager's salon/staff view. */
 export type ScreenKey = MenuKey | 'settings'
 export type ScreenPath = `/${ScreenKey}`
@@ -44,14 +61,21 @@ export function menuLabel(key: ScreenKey, role?: Role): string {
   return key === 'settings' && role === 'cluster' ? 'Salons & Staffs' : labels[key]
 }
 
-/** Menus a role may never have: staff cannot manage accounts (BR-39) or fill in the salon checklist. */
-export function isLocked(role: MenuRole, key: MenuKey): boolean {
-  return role === 'staff' && (key === 'staff' || key === 'checklists')
+/** How a tab reads in the permissions drawer and the Sales tab row. */
+export function tabLabel(key: SalesTab): string {
+  return key === 'sales:targets' ? 'Targets' : 'Payments'
+}
+
+/** Menus or tabs a role may never have: staff cannot manage accounts (BR-39), fill in the checklist, or see targets (S16). */
+export function isLocked(role: MenuRole, key: PermissionKey): boolean {
+  return role === 'staff' && (key === 'staff' || key === 'checklists' || key === 'sales:targets')
 }
 
 /** Why a menu is locked for staff. */
-export function lockedReason(key: MenuKey): string {
-  return key === 'checklists' ? 'The salon manager fills in the checklist.' : 'Staff cannot manage accounts.'
+export function lockedReason(key: PermissionKey): string {
+  if (key === 'checklists') return 'The salon manager fills in the checklist.'
+  if (key === 'sales:targets') return 'Staff never get targets.'
+  return 'Staff cannot manage accounts.'
 }
 
 const adminScreens: ScreenKey[] = [
@@ -69,13 +93,20 @@ const usualOrder: Record<MenuRole, MenuKey[]> = {
   staff: ['reports', 'calendar'],
 }
 
+/** A menu with tabs shows only when it is on and at least one of its tabs is. */
+function hasMenu(actor: Actor, key: MenuKey): boolean {
+  if (!actor.menus.includes(key)) return false
+  const tabs = tabsOf(key)
+  return tabs.length === 0 || tabs.some((tab) => actor.menus.includes(tab))
+}
+
 /** What the signed-in person's sidebar shows, in order. */
 export function screensFor(actor: Actor): ScreenKey[] {
   if (actor.role === 'admin') return adminScreens
   const usual = usualOrder[actor.role]
   const fixed = actor.role === 'cluster' ? ['settings' as const] : []
   return [...new Set([...usual, ...MENU_KEYS, ...fixed])]
-    .filter((key) => key === 'settings' ? actor.role === 'cluster' : actor.menus.includes(key))
+    .filter((key) => key === 'settings' ? actor.role === 'cluster' : hasMenu(actor, key))
 }
 
 /** Their usual starting screen, or the first one they still have. */

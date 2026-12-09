@@ -1,4 +1,4 @@
-import type { MenuKey } from '@/lib/menus'
+import type { PermissionKey } from '@/lib/menus'
 
 export type Role = 'admin' | 'cluster' | 'manager' | 'staff'
 
@@ -8,8 +8,8 @@ export type Actor = {
   role: Role
   salonIds: string[]
   clusterSalonIds: string[]
-  /** The menus their role has (BR-42); empty for admin, who has them all. */
-  menus: MenuKey[]
+  /** The menus and tabs their role has (BR-42); empty for admin, who has them all. */
+  menus: PermissionKey[]
 }
 
 export type LoginCredentials = {

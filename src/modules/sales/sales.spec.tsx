@@ -1,0 +1,200 @@
+import { useState, type ReactNode } from 'react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Payment, PaymentPage, TargetsView } from '@/api/sales'
+import type { Actor, SalonSummary } from '@/api/session'
+import { PaymentsPanel } from './payments-panel'
+import { TargetsPanel } from './targets-panel'
+import { indiaMonth } from './labels'
+
+const api = vi.hoisted(() => ({
+  getTargets: vi.fn(),
+  saveTarget: vi.fn(),
+  copyTargets: vi.fn(),
+  getSalesSettings: vi.fn(),
+  saveSalesSettings: vi.fn(),
+  listPayments: vi.fn(),
+  paymentHistory: vi.fn(),
+  searchClients: vi.fn(),
+  recordPayment: vi.fn(),
+  updatePayment: vi.fn(),
+  cancelPayment: vi.fn(),
+}))
+vi.mock('@/api/sales', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/sales')>()), ...api }))
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+vi.mock('@/lib/toast', () => ({ toast }))
+beforeEach(() => vi.clearAllMocks())
+
+/** The Sales bar the panels render their filters and actions into. */
+function Bar({ children }: { children: (actions: HTMLElement | null) => ReactNode }) {
+  const [actions, setActions] = useState<HTMLDivElement | null>(null)
+  return (
+    <>
+      <div ref={setActions} />
+      {children(actions)}
+    </>
+  )
+}
+const targets = (actor: Actor) => <Bar>{(actions) => <TargetsPanel actor={actor} actions={actions} />}</Bar>
+const payments = (actor: Actor) => <Bar>{(actions) => <PaymentsPanel actor={actor} salons={salons} actions={actions} />}</Bar>
+afterEach(() => vi.clearAllMocks())
+
+const salon = (id: string, name: string): SalonSummary => ({
+  id, name, code: id.toUpperCase(), location: 'Kochi', managerId: null, clusterId: null, managerName: null, clusterName: null,
+})
+const salons = [salon('s1', 'Edappally'), salon('s2', 'Kakkanad')]
+
+const admin: Actor = { id: 'u_admin', name: 'Admin', role: 'admin', salonIds: ['s1', 's2'], clusterSalonIds: [], menus: [] }
+const cluster: Actor = {
+  id: 'c1', name: 'Rahul Menon', role: 'cluster', salonIds: ['s1', 's2'], clusterSalonIds: ['s1', 's2'],
+  menus: ['sales', 'sales:targets', 'sales:payments'],
+}
+
+const view = (over: Partial<TargetsView> = {}): TargetsView => ({
+  month: `${indiaMonth()}-01`,
+  open: true,
+  closesOn: `${indiaMonth()}-05`,
+  targetCloseDay: 5,
+  hasAny: true,
+  salons: [
+    { id: 's1', name: 'Edappally', managerName: 'Anjali Krishnan', clusterId: 'c1', clusterName: 'Rahul Menon', service: 600000, product: 100000 },
+    { id: 's2', name: 'Kakkanad', managerName: 'Fathima Rasheed', clusterId: 'c1', clusterName: 'Rahul Menon', service: 200000, product: 0 },
+  ],
+  ...over,
+})
+
+const payment = (over: Partial<Payment> = {}): Payment => ({
+  id: 'p1',
+  paidOn: '2026-12-09',
+  service: 1000,
+  product: 200,
+  total: 1200,
+  method: 'cash',
+  status: 'paid',
+  note: null,
+  cancelReason: null,
+  cancelledAt: null,
+  createdAt: '2026-12-09T05:00:00.000Z',
+  updatedAt: '2026-12-09T05:00:00.000Z',
+  client: { id: 'cl1', name: 'Client One', phone: '9876543210' },
+  salon: { id: 's1', name: 'Edappally' },
+  recordedBy: { id: 'u_admin', name: 'Admin' },
+  cancelledBy: null,
+  ...over,
+})
+const page = (items: Payment[]): PaymentPage => ({
+  items, total: items.length, page: 1, pageSize: 100, totalPages: 1,
+  totals: { service: 1000, product: 200, total: 1200 },
+})
+
+describe('Sales targets', () => {
+  it('opens a salon and saves an admin edit from its drawer', async () => {
+    api.getTargets.mockResolvedValue(view())
+    const user = userEvent.setup()
+    render(targets(admin))
+    await user.click(await screen.findByRole('button', { name: /^Edappally:/ }))
+    const drawer = within(await screen.findByRole('dialog'))
+    const service = drawer.getByLabelText('Service')
+    await user.clear(service)
+    await user.type(service, '700')
+    await user.click(drawer.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.saveTarget).toHaveBeenCalledWith('s1', indiaMonth(), { service: 700, product: 100000 }))
+  })
+
+  it('imports one salon from last month in its drawer, saved only on Save', async () => {
+    const lastMonth = view({ salons: view().salons.map((salon) => ({ ...salon, service: 500000, product: 80000 })) })
+    api.getTargets.mockImplementation((month?: string) => Promise.resolve(month === indiaMonth() ? view() : lastMonth))
+    const user = userEvent.setup()
+    render(targets(admin))
+    await user.click(await screen.findByRole('button', { name: /^Kakkanad:/ }))
+    const drawer = within(await screen.findByRole('dialog'))
+    await user.click(await drawer.findByRole('button', { name: 'Import' }))
+    expect(api.saveTarget).not.toHaveBeenCalled()
+    await user.click(drawer.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.saveTarget).toHaveBeenCalledWith('s2', indiaMonth(), { service: 500000, product: 80000 }))
+  })
+
+  it('gives a cluster manager the cluster total, view only', async () => {
+    api.getTargets.mockResolvedValue(view())
+    const user = userEvent.setup()
+    render(targets(cluster))
+    expect(await screen.findByText('Rahul Menon')).toBeTruthy()
+    expect(screen.getByText(/2 salons · ₹9,00,000 target/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: /^Edappally:/ }))
+    const drawer = within(await screen.findByRole('dialog'))
+    expect(drawer.queryByLabelText('Service')).toBeNull()
+    expect(drawer.queryByRole('button', { name: 'Save' })).toBeNull()
+  })
+
+  it('shows a closed month read-only, with its closing day', async () => {
+    api.getTargets.mockResolvedValue(view({ open: false, closesOn: `${indiaMonth()}-05` }))
+    render(targets(admin))
+    expect(await screen.findByTitle(/Targets closed on 5/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Import from/ })).toBeNull()
+  })
+})
+
+describe('Sales payments', () => {
+  it('lists payments with paid totals and opens one', async () => {
+    api.listPayments.mockResolvedValue(page([payment(), payment({ id: 'p2', client: { id: 'cl2', name: 'Client Two', phone: null }, status: 'cancelled' })]))
+    api.paymentHistory.mockResolvedValue({ items: [{ id: '1', action: 'created', meta: {}, createdAt: '2026-12-09T05:00:00.000Z', actor: { id: 'u_admin', name: 'Admin' } }], page: 1, hasMore: false })
+    const user = userEvent.setup()
+    render(payments(admin))
+    const totals = await screen.findByLabelText('Totals')
+    expect(totals.textContent).toContain('₹1,200')
+    expect(screen.getByText('2 payments')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: /^Client One:/ }))
+    const drawer = within(await screen.findByRole('dialog'))
+    expect(drawer.getByText('Recorded')).toBeTruthy()
+    await user.click(drawer.getByRole('tab', { name: 'History' }))
+    expect(await drawer.findByText('Recorded')).toBeTruthy()
+  })
+
+  it('edits a payment and sends only what changed', async () => {
+    api.listPayments.mockResolvedValue(page([payment()]))
+    api.updatePayment.mockResolvedValue(payment({ service: 1500, total: 1700 }))
+    const user = userEvent.setup()
+    render(payments(admin))
+    await user.click(await screen.findByRole('button', { name: /^Client One:/ }))
+    const drawer = within(await screen.findByRole('dialog'))
+    await user.click(drawer.getByRole('button', { name: 'Edit' }))
+    const service = drawer.getByLabelText('Service')
+    await user.clear(service)
+    await user.type(service, '1500')
+    await user.click(drawer.getByRole('button', { name: 'Save' }))
+    expect(api.updatePayment).toHaveBeenCalledWith('p1', { service: 1500 })
+  })
+
+  it('cancels with a reason', async () => {
+    api.listPayments.mockResolvedValue(page([payment()]))
+    api.cancelPayment.mockResolvedValue(payment({ status: 'cancelled', cancelReason: 'Wrong amount', cancelledAt: '2026-12-09T06:00:00.000Z' }))
+    const user = userEvent.setup()
+    render(payments(admin))
+    await user.click(await screen.findByRole('button', { name: /^Client One:/ }))
+    const drawer = within(await screen.findByRole('dialog'))
+    await user.click(drawer.getByRole('button', { name: 'Cancel payment' }))
+    const alert = within(await screen.findByRole('alertdialog'))
+    await user.type(alert.getByLabelText('Reason (optional)'), 'Wrong amount')
+    await user.click(alert.getByRole('button', { name: 'Cancel payment' }))
+    expect(api.cancelPayment).toHaveBeenCalledWith('p1', 'Wrong amount')
+  })
+
+  it('records a payment for a picked client', async () => {
+    api.listPayments.mockResolvedValue(page([]))
+    api.searchClients.mockResolvedValue([{ id: 'cl1', name: 'Client One', phone: '9876543210' }])
+    api.recordPayment.mockResolvedValue(payment())
+    const user = userEvent.setup()
+    render(payments(admin))
+    await user.click(await screen.findByRole('button', { name: /Record payment/ }))
+    const drawer = within(await screen.findByRole('dialog'))
+    await user.type(drawer.getByLabelText('Search clients'), 'Client')
+    await user.click(await drawer.findByRole('button', { name: /Client One/ }))
+    await user.type(drawer.getByLabelText('Service'), '1000')
+    await user.type(drawer.getByLabelText('Product'), '200')
+    await user.click(drawer.getByRole('button', { name: 'Record payment' }))
+    await waitFor(() =>
+      expect(api.recordPayment).toHaveBeenCalledWith(expect.objectContaining({ clientId: 'cl1', salonId: 's1', service: 1000, product: 200, method: 'cash' })),
+    )
+  })
+})

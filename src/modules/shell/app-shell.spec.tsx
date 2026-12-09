@@ -77,7 +77,8 @@ function actor(role: Role, salonIds: string[] = ['salon-1'], menus = defaultMenu
     role,
     salonIds,
     clusterSalonIds: role === 'cluster' ? salonIds : [],
-    menus,
+    // Sales shows only with one of its tabs (sales-module.md §2.4); grant both with the menu.
+    menus: menus.includes('sales') ? [...menus, 'sales:targets', 'sales:payments'] : menus,
   }
 }
 

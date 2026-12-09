@@ -61,7 +61,7 @@ describe('BR-41 Logs button and drawer', () => {
     const user = userEvent.setup()
     render(<SettingsPage viewer={viewer} users={[]} salons={salons} />)
     const logs = screen.getByRole('button', { name: 'Logs' })
-    const create = screen.getByRole('button', { name: 'Create user' })
+    const create = screen.getByRole('button', { name: viewer === 'admin' ? 'Create user' : 'Create staff' })
     expect(create.compareDocumentPosition(logs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await user.click(screen.getByRole('tab', { name: 'Salons' }))
     expect(screen.getByRole('button', { name: 'Logs' })).toBeTruthy()

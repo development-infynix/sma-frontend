@@ -97,7 +97,7 @@ export function ImportsPanel({
             deleted > 0
               ? `Deleting… ${deleted} of ${asked.clientCount} clients removed.`
               : asked.clientCount
-                ? `Its ${plural(asked.clientCount, 'client')} are removed from the directory with the import. This can’t be undone.`
+                ? `Its ${plural(asked.clientCount, 'client')} are removed from the directory with the import${asked.paymentCount ? `, and ${plural(asked.paymentCount, 'payment')} recorded for them` : ''}. This can’t be undone.`
                 : 'The import record is removed. It has no clients left.'
           }
           confirmLabel="Delete"

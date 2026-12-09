@@ -48,6 +48,7 @@ const anImport: ClientImport = {
   duplicateCount: 9,
   skippedCount: 3,
   clientCount: 212,
+  paymentCount: 0,
   createdBy: { id: 'u_admin', name: 'Admin' },
   createdAt: '2026-12-09T05:00:00.000Z',
   updatedAt: '2026-12-09T05:00:00.000Z',

@@ -13,7 +13,7 @@ afterEach(() => vi.clearAllMocks())
 const person = (id: string, role: UserRow['role']): UserRow => ({
   id, name: id, role, username: id, email: null, phone: null, active: true, salons: [],
 })
-const loaded = { cluster: ['dashboard'], manager: ['sales', 'staff'], staff: ['reports', 'calendar'] }
+const loaded = { cluster: ['dashboard'], manager: ['sales', 'sales:targets', 'sales:payments', 'staff'], staff: ['reports', 'calendar'] }
 
 async function openTab() {
   const user = userEvent.setup()
@@ -47,13 +47,14 @@ describe('BR-42 Permissions tab', () => {
   it('saves the menus turned on and updates the card', async () => {
     api.savePermissions.mockResolvedValue(['dashboard', 'sales', 'staff'])
     const { user, drawer } = await openRole(/^Salon manager/)
-    expect(drawer.getAllByRole('switch')).toHaveLength(12)
+    expect(drawer.getAllByRole('switch')).toHaveLength(14)
     expect(drawer.getByRole('switch', { name: 'Sales' }).getAttribute('aria-checked')).toBe('true')
+    expect(drawer.getByRole('switch', { name: 'Targets' }).getAttribute('aria-checked')).toBe('true')
     expect(drawer.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true)
 
     await user.click(drawer.getByRole('switch', { name: 'Dashboard' }))
     await user.click(drawer.getByRole('button', { name: 'Save' }))
-    expect(api.savePermissions).toHaveBeenCalledWith('manager', ['dashboard', 'sales', 'staff'])
+    expect(api.savePermissions).toHaveBeenCalledWith('manager', ['dashboard', 'sales', 'staff', 'sales:targets', 'sales:payments'])
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.getByRole('button', { name: /^Salon manager/ }).textContent).toContain('3 of 12 menus on')
   })

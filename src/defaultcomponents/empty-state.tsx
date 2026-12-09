@@ -67,6 +67,77 @@ function SearchIllustration() {
 }
 
 /**
+ * The illustration for payments: a bill receipt with the rupee mark, beside a stack of coins.
+ * Drawn with design tokens, so it follows the theme (design.md §2).
+ */
+function PaymentsIllustration() {
+  return (
+    <svg className="empty-state__art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      {/* Soft ground shadow */}
+      <ellipse cx="80" cy="108" rx="56" ry="6" fill="var(--line)" />
+      {/* Receipt with a torn (zigzag) foot */}
+      <path
+        d="M36 12 H92 a4 4 0 0 1 4 4 V96 l-6 5 l-6 -5 l-6 5 l-6 -5 l-6 5 l-6 -5 l-6 5 l-6 -5 l-6 5 l-6 -5 V16 a4 4 0 0 1 4 -4 Z"
+        fill="var(--surface)"
+        stroke="var(--line-strong)"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      {/* Rupee badge */}
+      <circle cx="64" cy="34" r="12" fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth="2" />
+      <path d="M59 28.5 H69 M59 32.5 H69 M60 28.5 h3 a4 4 0 0 1 0 8 h-3 l7 7" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      {/* Line items, then the total under a rule */}
+      <rect x="44" y="54" width="26" height="5" rx="2.5" fill="var(--line)" />
+      <rect x="76" y="54" width="12" height="5" rx="2.5" fill="var(--line-strong)" opacity="0.6" />
+      <rect x="44" y="64" width="20" height="5" rx="2.5" fill="var(--line)" />
+      <rect x="76" y="64" width="12" height="5" rx="2.5" fill="var(--line-strong)" opacity="0.6" />
+      <path d="M44 76 H88" stroke="var(--line-strong)" strokeWidth="2" strokeDasharray="3 3" />
+      <rect x="44" y="82" width="16" height="6" rx="3" fill="var(--line-strong)" opacity="0.7" />
+      <rect x="70" y="82" width="18" height="6" rx="3" fill="var(--accent)" />
+      {/* Coin stack */}
+      <g>
+        {[0, 1, 2].map((index) => (
+          <g key={index} transform={`translate(0 ${-index * 9})`}>
+            <path d="M102 94 v6 a16 5 0 0 0 32 0 v-6" fill="var(--secondary)" stroke="var(--line-strong)" strokeWidth="2" />
+            <ellipse cx="118" cy="94" rx="16" ry="5" fill="var(--secondary)" stroke="var(--line-strong)" strokeWidth="2" />
+          </g>
+        ))}
+        <ellipse cx="118" cy="76" rx="9" ry="2.5" fill="none" stroke="var(--accent)" strokeWidth="2" />
+      </g>
+    </svg>
+  )
+}
+
+/**
+ * The illustration for targets: target rings with an arrow in the centre, beside a rising bar chart.
+ * Drawn with design tokens, so it follows the theme (design.md §2).
+ */
+function TargetsIllustration() {
+  return (
+    <svg className="empty-state__art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      {/* Soft ground shadow */}
+      <ellipse cx="80" cy="108" rx="56" ry="6" fill="var(--line)" />
+      {/* Rising bars behind */}
+      <g>
+        <rect x="24" y="72" width="12" height="28" rx="3" fill="var(--secondary)" stroke="var(--line-strong)" strokeWidth="2" />
+        <rect x="40" y="58" width="12" height="42" rx="3" fill="var(--secondary)" stroke="var(--line-strong)" strokeWidth="2" />
+        <rect x="56" y="44" width="12" height="56" rx="3" fill="var(--accent-soft)" stroke="var(--line-strong)" strokeWidth="2" />
+      </g>
+      {/* Target rings, standing on the ground like the bars */}
+      <g transform="translate(0 8)">
+        <circle cx="104" cy="58" r="34" fill="var(--surface)" stroke="var(--line-strong)" strokeWidth="2" />
+        <circle cx="104" cy="58" r="24" fill="var(--accent-soft)" stroke="var(--line-strong)" strokeWidth="2" />
+        <circle cx="104" cy="58" r="14" fill="var(--surface)" stroke="var(--line-strong)" strokeWidth="2" />
+        <circle cx="104" cy="58" r="6" fill="var(--accent)" />
+        {/* Arrow in the centre, flights up and to the right */}
+        <path d="M104 58 L134 28" stroke="var(--line-strong)" strokeWidth="3" strokeLinecap="round" />
+        <path d="M134 28 l2 -9 m-2 9 l9 -2 M130 32 l2 -9 m-2 9 l9 -2" fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" />
+      </g>
+    </svg>
+  )
+}
+
+/**
  * A day off: the client's "Closed sign" illustration (Storyset by Freepik). It keeps its own colours,
  * which read on both themes; only its pink is the primary colour. Checked: shapes only, no scripts or links.
  */
@@ -82,14 +153,14 @@ export function EmptyState({
 }: {
   message: string
   detail?: string
-  /** Which illustration: an empty checklist (default) or a day off. */
-  art?: 'checklist' | 'off-day' | 'no-reports' | 'search'
+  /** Which illustration: an empty checklist (default), a day off, reports, a search, payments or targets. */
+  art?: 'checklist' | 'off-day' | 'no-reports' | 'search' | 'payments' | 'targets'
 }) {
   return (
     <div className="empty-state">
       {art === 'off-day' ? <OffDayIllustration /> : art === 'no-reports' ? (
         <img className="empty-state__art empty-state__art--scene" src={noReportsArt} alt="" />
-      ) : art === 'search' ? <SearchIllustration /> : <EmptyIllustration />}
+      ) : art === 'search' ? <SearchIllustration /> : art === 'payments' ? <PaymentsIllustration /> : art === 'targets' ? <TargetsIllustration /> : <EmptyIllustration />}
       <p className={detail ? 'empty-state__title' : 'empty-state__text'}>{message}</p>
       {detail && <p className="empty-state__text">{detail}</p>}
     </div>

@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from '@ui-sdk/react/
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, Funnel, Minus, Pencil, Search, Trash2, X } from 'lucide-react'
 import { FaUserPlus } from 'react-icons/fa'
-import { deleteClients, formatPhone, listClients, listImports, type Client, type ClientImport, type ClientPage } from '@/api/clients'
+import { deleteClients, countClientPayments, formatPhone, listClients, listImports, type Client, type ClientImport, type ClientPage } from '@/api/clients'
 import type { Role } from '@/api/session'
 import { Alert } from '@/defaultcomponents/alert'
 import { EmptyState } from '@/defaultcomponents/empty-state'
@@ -61,6 +61,7 @@ export function ClientsPage({ role, initial }: { role: Role; initial: ClientPage
   useEffect(() => writeSelection(selected), [selected])
   const [confirmingBulk, setConfirmingBulk] = useState(false)
   const [bulkDone, setBulkDone] = useState(0)
+  const [bulkPayments, setBulkPayments] = useState<number | null>(null)
 
   const canDelete = mayDelete(role)
   const canImport = mayImport(role)
@@ -123,7 +124,9 @@ export function ClientsPage({ role, initial }: { role: Role; initial: ClientPage
                 type="button"
                 onClick={() => {
                   setBulkDone(0)
+                  setBulkPayments(null)
                   setConfirmingBulk(true)
+                  countClientPayments([...selected]).then(setBulkPayments, () => setBulkPayments(0))
                 }}
                 aria-label={`Delete ${plural(selected.size, 'client')}`}
                 title={`Delete ${plural(selected.size, 'client')}`}
@@ -355,7 +358,9 @@ export function ClientsPage({ role, initial }: { role: Role; initial: ClientPage
           description={
             bulkDone > 0
               ? `Deleting… ${bulkDone} of ${selected.size} removed.`
-              : 'They are removed from the client directory with their history. This can’t be undone.'
+              : bulkPayments
+                ? `${plural(bulkPayments, 'payment')} ${bulkPayments === 1 ? 'is' : 'are'} recorded for these clients. Deleting them deletes those too. This can’t be undone.`
+                : 'They are removed from the client directory with their history. This can’t be undone.'
           }
           confirmLabel="Delete"
           pendingLabel="Deleting…"

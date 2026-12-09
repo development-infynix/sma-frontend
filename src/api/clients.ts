@@ -15,6 +15,8 @@ export type Client = {
   createdBy: { id: string; name: string } | null
   createdAt: string
   updatedAt: string
+  /** Only GET /clients/:id returns it: the payments recorded for them. */
+  paymentCount?: number
 }
 
 export type ClientPage = { items: Client[]; total: number; page: number; pageSize: number; totalPages: number }
@@ -45,6 +47,8 @@ export type ClientImport = {
   skippedCount: number
   /** Clients still linked to it, counted now. */
   clientCount: number
+  /** Payments recorded for them; deleting the import's clients deletes these too (S15). */
+  paymentCount: number
   createdBy: { id: string; name: string } | null
   createdAt: string
   updatedAt: string
@@ -92,6 +96,19 @@ export async function deleteClients(ids: string[], onProgress?: (done: number) =
     onProgress?.(Math.min(ids.length, start + chunk.length))
   }
   return deleted
+}
+
+/** How many payments a selection has, for the delete warnings (S15); sent 1,000 at a time. */
+export async function countClientPayments(ids: string[]): Promise<number> {
+  let count = 0
+  for (let start = 0; start < ids.length; start += 1000) {
+    const result = await requestData<{ count: number }>('/clients/payment-count', {
+      method: 'POST',
+      body: JSON.stringify({ ids: ids.slice(start, start + 1000) }),
+    })
+    count += result.count
+  }
+  return count
 }
 
 export function listImports(): Promise<ClientImport[]> {

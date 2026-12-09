@@ -1,14 +1,14 @@
-import type { MenuKey, MenuRole } from '@/lib/menus'
+import type { MenuRole, PermissionKey } from '@/lib/menus'
 import { requestData } from './session'
 
-export type Permissions = Record<MenuRole, MenuKey[]>
+export type Permissions = Record<MenuRole, PermissionKey[]>
 
-/** GET /permissions (admin): the menus each role has (BR-42). */
+/** GET /permissions (admin): the menus and tabs each role has (BR-42). */
 export function listPermissions(): Promise<Permissions> {
   return requestData<Permissions>('/permissions')
 }
 
-/** PUT /permissions/:role (admin): the whole list of menus the role has from now on. */
-export function savePermissions(role: MenuRole, menus: MenuKey[]): Promise<MenuKey[]> {
-  return requestData<MenuKey[]>(`/permissions/${role}`, { method: 'PUT', body: JSON.stringify({ menus }) })
+/** PUT /permissions/:role (admin): the whole list of menus and tabs the role has from now on. */
+export function savePermissions(role: MenuRole, menus: PermissionKey[]): Promise<PermissionKey[]> {
+  return requestData<PermissionKey[]>(`/permissions/${role}`, { method: 'PUT', body: JSON.stringify({ menus }) })
 }

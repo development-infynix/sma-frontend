@@ -73,7 +73,7 @@ describe('BR-39 Users and Salons for a cluster manager', () => {
   it('creates staff only, and needs a salon', async () => {
     api.createUser.mockResolvedValue(users[1]!)
     const user = setup()
-    await user.click(screen.getByRole('button', { name: 'Create user' }))
+    await user.click(screen.getByRole('button', { name: 'Create staff' }))
     expect(screen.queryByRole('radio')).toBeNull()
     await fill(user)
     const submit = within(screen.getByRole('dialog')).getByRole('button', { name: 'Create user' })
@@ -90,7 +90,7 @@ describe('BR-39 Users and Salons for a cluster manager', () => {
   it('preselects the salon when they have only one', async () => {
     api.createUser.mockResolvedValue(users[1]!)
     const user = setup([salons[0]!])
-    await user.click(screen.getByRole('button', { name: 'Create user' }))
+    await user.click(screen.getByRole('button', { name: 'Create staff' }))
     await fill(user)
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create user' }))
     expect(api.createUser).toHaveBeenCalledWith(expect.objectContaining({ salonId: 's1' }))
@@ -99,6 +99,6 @@ describe('BR-39 Users and Salons for a cluster manager', () => {
   it('says so when no salon is assigned', () => {
     setup([])
     expect(screen.getByRole('heading', { name: 'No salons assigned' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Create user' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Create staff' })).toBeNull()
   })
 })

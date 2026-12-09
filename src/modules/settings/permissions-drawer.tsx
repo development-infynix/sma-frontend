@@ -11,30 +11,48 @@ import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
 import { X } from 'lucide-react'
 import { savePermissions } from '@/api/permissions'
 import { ApiError } from '@/api/session'
-import { isLocked, lockedReason, MENU_KEYS, menuLabel, type MenuKey, type MenuRole } from '@/lib/menus'
+import {
+  isLocked,
+  isTabKey,
+  lockedReason,
+  MENU_KEYS,
+  menuLabel,
+  PERMISSION_KEYS,
+  tabLabel,
+  tabsOf,
+  type MenuKey,
+  type MenuRole,
+  type PermissionKey,
+} from '@/lib/menus'
 import { MenuGlyph } from '@/modules/shell/menu-glyph'
 
 type FormProps = {
   role: MenuRole
-  menus: MenuKey[]
+  menus: PermissionKey[]
   onCancel: () => void
   onBusyChange: (busy: boolean) => void
-  onSaved: (role: MenuRole, menus: MenuKey[]) => void
+  onSaved: (role: MenuRole, menus: PermissionKey[]) => void
 }
 
 function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormProps) {
-  const [on, setOn] = useState<ReadonlySet<MenuKey>>(() => new Set(menus))
+  const [on, setOn] = useState<ReadonlySet<PermissionKey>>(() => new Set(menus))
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const changed = on.size !== menus.length || menus.some((key) => !on.has(key))
   const losesStaff = role === 'manager' && !on.has('staff')
+  const salesWithoutTab = on.has('sales') && tabsOf('sales').every((tab) => !on.has(tab))
 
-  function toggle(key: MenuKey, checked: boolean) {
+  function toggle(key: PermissionKey, checked: boolean) {
     setOn((current) => {
       const next = new Set(current)
-      if (checked) next.add(key)
-      else next.delete(key)
+      if (checked) {
+        next.add(key)
+      } else {
+        next.delete(key)
+        // A menu's tabs go with it.
+        if (!isTabKey(key)) for (const tab of tabsOf(key as MenuKey)) next.delete(tab)
+      }
       return next
     })
   }
@@ -44,7 +62,7 @@ function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormP
     onBusyChange(true)
     setError(null)
     try {
-      onSaved(role, await savePermissions(role, MENU_KEYS.filter((key) => on.has(key))))
+      onSaved(role, await savePermissions(role, PERMISSION_KEYS.filter((key) => on.has(key))))
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Something went wrong. Try again.')
     } finally {
@@ -63,39 +81,72 @@ function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormP
           <ul className="menu-switches">
             {MENU_KEYS.map((key) => {
               const locked = isLocked(role, key)
+              const tabs = tabsOf(key)
               return (
-                <li key={key} className="menu-switch">
-                  <span className="menu-switch__icon" aria-hidden="true">
-                    <MenuGlyph menu={key} size={18} />
-                  </span>
-                  <span className="menu-switch__text">
-                    <span id={`menu-${key}`}>{menuLabel(key)}</span>
-                    {locked && (
-                      <span id={`menu-${key}-why`} className="menu-switch__why">
-                        {lockedReason(key)}
-                      </span>
-                    )}
-                  </span>
-                  <Switch
-                    className="switch"
-                    aria-labelledby={`menu-${key}`}
-                    aria-describedby={locked ? `menu-${key}-why` : undefined}
-                    checked={on.has(key)}
-                    disabled={locked || pending}
-                    onCheckedChange={(checked) => toggle(key, checked)}
-                  >
-                    <SwitchThumb className="switch__thumb" />
-                  </Switch>
+                <li key={key} className="menu-switch-group">
+                  <div className="menu-switch">
+                    <span className="menu-switch__icon" aria-hidden="true">
+                      <MenuGlyph menu={key} size={18} />
+                    </span>
+                    <span className="menu-switch__text">
+                      <span id={`menu-${key}`}>{menuLabel(key)}</span>
+                      {locked && (
+                        <span id={`menu-${key}-why`} className="menu-switch__why">
+                          {lockedReason(key)}
+                        </span>
+                      )}
+                    </span>
+                    <Switch
+                      className="switch"
+                      aria-labelledby={`menu-${key}`}
+                      aria-describedby={locked ? `menu-${key}-why` : undefined}
+                      checked={on.has(key)}
+                      disabled={locked || pending}
+                      onCheckedChange={(checked) => toggle(key, checked)}
+                    >
+                      <SwitchThumb className="switch__thumb" />
+                    </Switch>
+                  </div>
+                  {tabs.length > 0 && (
+                    <ul className="menu-switches menu-switches--tabs" aria-label={`${menuLabel(key)} tabs`}>
+                      {tabs.map((tab) => {
+                        const tabLocked = isLocked(role, tab)
+                        return (
+                          <li key={tab} className="menu-switch menu-switch--tab">
+                            <span className="menu-switch__text">
+                              <span id={`menu-${tab}`}>{tabLabel(tab)}</span>
+                              {tabLocked && (
+                                <span id={`menu-${tab}-why`} className="menu-switch__why">
+                                  {lockedReason(tab)}
+                                </span>
+                              )}
+                            </span>
+                            <Switch
+                              className="switch"
+                              aria-labelledby={`menu-${tab}`}
+                              aria-describedby={tabLocked ? `menu-${tab}-why` : undefined}
+                              checked={on.has(tab)}
+                              disabled={tabLocked || pending || !on.has(key)}
+                              onCheckedChange={(checked) => toggle(tab, checked)}
+                            >
+                              <SwitchThumb className="switch__thumb" />
+                            </Switch>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
                 </li>
               )
             })}
           </ul>
         </section>
       </div>
-      {(error || on.size === 0 || losesStaff) && (
+      {(error || on.size === 0 || losesStaff || salesWithoutTab) && (
         <div className="menu-switches__note">
           {error && <p className="alert__error" role="alert">{error}</p>}
           {on.size === 0 && <p role="status">Leave at least one menu on.</p>}
+          {salesWithoutTab && on.size > 0 && <p role="status">Turn on at least one Sales tab.</p>}
           {losesStaff && on.size > 0 && (
             <p role="status">With Staff off, they cannot manage their staff.</p>
           )}
@@ -109,7 +160,7 @@ function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormP
           className="btn drawer-action"
           data-variant="primary"
           type="button"
-          disabled={pending || !changed || on.size === 0}
+          disabled={pending || !changed || on.size === 0 || salesWithoutTab}
           onClick={() => void save()}
         >
           {pending ? 'Saving…' : 'Save'}
@@ -123,12 +174,12 @@ type PermissionsDrawerProps = {
   /** The role to show; null closes the drawer. */
   role: MenuRole | null
   roleName: string
-  menus: MenuKey[]
+  menus: PermissionKey[]
   onClose: () => void
-  onSaved: (role: MenuRole, menus: MenuKey[]) => void
+  onSaved: (role: MenuRole, menus: PermissionKey[]) => void
 }
 
-/** The menus one role has (BR-42): switches, saved together. */
+/** The menus and tabs one role has (BR-42): switches, saved together. */
 export function PermissionsDrawer({ role, roleName, menus, onClose, onSaved }: PermissionsDrawerProps) {
   const [busy, setBusy] = useState(false)
   // Keep showing the last role while the drawer animates closed.
