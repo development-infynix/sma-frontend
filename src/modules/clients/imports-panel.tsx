@@ -1,16 +1,15 @@
 import { useState } from 'react'
-import { Button } from '@ui-sdk/react/button'
-import { FileSpreadsheet } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { deleteImport, type ClientImport } from '@/api/clients'
 import { Alert } from '@/defaultcomponents/alert'
 import { EmptyState } from '@/defaultcomponents/empty-state'
 import { toast } from '@/lib/toast'
-import { formatDate, importSummary, plural } from './labels'
+import { formatDate, plural } from './labels'
 
-const STATUS: Record<ClientImport['status'], { label: string; pill: string }> = {
-  processing: { label: 'Importing', pill: 'pill--warn' },
-  completed: { label: 'Completed', pill: 'pill--ok' },
-  failed: { label: 'Stopped', pill: 'pill--bad' },
+const STATUS: Record<ClientImport['status'], { label: string; tone: string }> = {
+  processing: { label: 'Importing', tone: 'warn' },
+  completed: { label: 'Completed', tone: 'ok' },
+  failed: { label: 'Stopped', tone: 'bad' },
 }
 
 /**
@@ -43,41 +42,44 @@ export function ImportsPanel({
     <>
       <ul className="import-cards">
         {imports.map((item) => (
-          <li key={item.id} className="import-card">
+          <li key={item.id} className="import-card" data-empty={!item.clientCount || undefined}>
             <div className="import-card__head">
-              <span className="import-card__icon" aria-hidden="true">
-                <FileSpreadsheet size={18} />
-              </span>
-              <div className="import-card__titles">
-                <h3 className="import-card__name">{item.name}</h3>
-                <p className="import-card__file">{item.fileName}</p>
-              </div>
-              <span className={`pill ${STATUS[item.status].pill}`}>{STATUS[item.status].label}</span>
+              {/* The whole card opens its clients; the button's ::after covers the card. */}
+              <button
+                type="button"
+                className="import-card__open"
+                disabled={!item.clientCount}
+                onClick={() => onView(item)}
+                aria-label={item.clientCount ? `View the ${plural(item.clientCount, 'client')} from ${item.name}` : `${item.name}: no clients left`}
+              >
+                <span className="import-card__name">{item.name}</span>
+              </button>
+              <span className="import-card__status" data-tone={STATUS[item.status].tone}>{STATUS[item.status].label}</span>
             </div>
-            <p className="import-card__count">{plural(item.clientCount, 'client')} now</p>
-            <p className="import-card__meta">
-              {importSummary(item)} · from {plural(item.rowCount, 'row')}
-            </p>
-            <p className="import-card__meta">
+            <p className="import-card__by">
               {formatDate(item.createdAt)}
               {item.createdBy && ` · ${item.createdBy.name}`}
             </p>
-            <div className="import-card__actions">
-              <Button className="btn drawer-action" data-variant="secondary" type="button" disabled={!item.clientCount} onClick={() => onView(item)}>
-                View clients
-              </Button>
+
+            <RowsBar item={item} />
+
+            <div className="import-card__end">
+              <p className="import-card__left">
+                {item.clientCount ? `${plural(item.clientCount, 'client')} now` : 'No clients left'}
+              </p>
               {canDelete && (
-                <Button
-                  className="btn drawer-action"
-                  data-variant="danger"
+                <button
                   type="button"
+                  className="import-card__delete"
+                  aria-label={`Delete ${item.name}`}
+                  title="Delete import"
                   onClick={() => {
                     setDeleted(0)
                     setAsked(item)
                   }}
                 >
-                  Delete
-                </Button>
+                  <Trash2 aria-hidden="true" size={16} />
+                </button>
               )}
             </div>
           </li>
@@ -109,5 +111,31 @@ export function ImportsPanel({
         />
       )}
     </>
+  )
+}
+
+/** What happened to the file's rows: one 6px bar split into added, already clients and skipped, then the numbers. */
+function RowsBar({ item }: { item: ClientImport }) {
+  const total = Math.max(item.rowCount, 1)
+  const parts = [
+    { key: 'added', count: item.addedCount, label: `of ${plural(item.rowCount, 'row')} added` },
+    { key: 'duplicate', count: item.duplicateCount, label: item.duplicateCount === 1 ? 'already a client' : 'already clients' },
+    { key: 'skipped', count: item.skippedCount, label: 'skipped' },
+  ]
+  return (
+    <div className="import-card__rows">
+      <span className="import-card__bar" aria-hidden="true">
+        {parts.map((part) => part.count > 0 && <span key={part.key} data-part={part.key} style={{ width: `${(part.count / total) * 100}%` }} />)}
+      </span>
+      <p className="import-card__legend">
+        {parts
+          .filter((part) => part.count > 0 || part.key === 'added')
+          .map((part) => (
+            <span key={part.key} data-part={part.key}>
+              {part.count} {part.label}
+            </span>
+          ))}
+      </p>
+    </div>
   )
 }

@@ -85,17 +85,28 @@ describe('Clients page (clients-module.md §2.7)', () => {
     expect(screen.getByRole('button', { name: 'Add client' })).toBeTruthy()
   })
 
-  it('searches on the server once typing pauses', async () => {
+  it('searches in a modal, on the server once typing pauses, and opens the pick', async () => {
     render(<ClientsPage role="manager" initial={page([client()])} />)
-    await userEvent.type(screen.getByRole('textbox', { name: 'Search clients' }), '98765')
-    await waitFor(() => expect(api.listClients).toHaveBeenCalledWith({ q: '98765', page: 1, importId: undefined }))
+    expect(screen.queryByRole('combobox', { name: 'Search clients' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Search clients' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Find a client')).toBeTruthy()
+    api.listClients.mockResolvedValue(page([client({ id: 'c9', name: 'Bina Paul' })]))
+    await userEvent.type(within(dialog).getByRole('combobox', { name: 'Search clients' }), '98765')
+    await waitFor(() => expect(api.listClients).toHaveBeenCalledWith({ q: '98765' }))
+    expect(api.listClients).toHaveBeenCalledTimes(1)
+    await userEvent.keyboard('{Enter}')
+    const drawer = await screen.findByRole('dialog')
+    expect(within(drawer).getByRole('heading', { name: 'Bina Paul' })).toBeTruthy()
   })
 
-  it('says so when nothing matches', async () => {
+  it('says so in the modal when nothing matches', async () => {
     api.listClients.mockResolvedValue(page([]))
     render(<ClientsPage role="manager" initial={page([client()])} />)
-    await userEvent.type(screen.getByRole('textbox', { name: 'Search clients' }), 'zzz')
-    expect(await screen.findByText('No clients match')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Search clients' }))
+    await userEvent.type(within(await screen.findByRole('dialog')).getByRole('combobox', { name: 'Search clients' }), 'zzz')
+    expect(await screen.findByText('No client found')).toBeTruthy()
+    expect(screen.getByText('Nothing matches “zzz”. Check the spelling, or try their phone number.')).toBeTruthy()
   })
 
   it('adds a client, and shows a duplicate under the field it names', async () => {
@@ -113,8 +124,12 @@ describe('Clients page (clients-module.md §2.7)', () => {
     expect(within(drawer).getByRole('alert').textContent).toBe('Add a phone number or an email.')
 
     await userEvent.type(within(drawer).getByRole('textbox', { name: 'Phone' }), '98765 43210')
-    await userEvent.click(within(drawer).getByRole('button', { name: 'Add field' }))
-    await userEvent.type(within(drawer).getByRole('textbox', { name: 'Field 1 name' }), 'Birthday')
+    // A blank row is ready; Enter adds another under it, Backspace in an empty row removes it.
+    await userEvent.type(within(drawer).getByRole('textbox', { name: 'Field 1 name' }), 'Birthday{Enter}')
+    expect(within(drawer).getByRole('textbox', { name: 'Field 2 name' })).toBeTruthy()
+    await userEvent.type(within(drawer).getByRole('textbox', { name: 'Field 2 name' }), '{Backspace}')
+    expect(within(drawer).queryByRole('textbox', { name: 'Field 2 name' })).toBeNull()
+    expect(within(drawer).getByRole('button', { name: 'Add field' })).toBeTruthy()
     await userEvent.click(within(drawer).getByRole('button', { name: 'Add client' }))
     expect(within(drawer).getByRole('alert').textContent).toBe('Give “Birthday” a value, or remove it.')
     await userEvent.type(within(drawer).getByRole('textbox', { name: 'Field 1 value' }), '12 Mar')
@@ -147,7 +162,12 @@ describe('Clients page (clients-module.md §2.7)', () => {
     render(<ClientsPage role="admin" initial={page([client()])} />)
     await userEvent.click(screen.getByRole('tab', { name: 'Imports' }))
     expect(await screen.findByText('November list')).toBeTruthy()
-    expect(screen.getByText(/212 added · 9 already clients · 3 skipped/)).toBeTruthy()
+    expect(screen.getByText(/^212 of \d+ rows added$/)).toBeTruthy()
+    expect(screen.getByText('9 already clients')).toBeTruthy()
+    expect(screen.getByText('3 skipped')).toBeTruthy()
+    // The whole card opens its clients; Delete is a separate tool on it.
+    expect(screen.getByRole('button', { name: /^View the \d+ clients from November list$/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Delete November list' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Import clients' })).toBeTruthy()
   })
 })

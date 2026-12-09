@@ -737,6 +737,9 @@ input {
 }
 
 .data-table tbody {
+  /* Contains absolutely positioned descendants (ui-sdk's hidden checkbox inputs): without it
+     they lay out against the page, escape this scroller and stretch the window by every row. */
+  position: relative;
   /* The whole card is always 70% of the window (never under 320px), however few
      rows there are; header and footer take ~84px. */
   min-height: max(228px, calc(70dvh - 85px));
@@ -4650,6 +4653,27 @@ a.btn {
   color: var(--bad);
 }
 
+.calendar-card__row[data-tone='warn'] {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+/* Latest activity on the Details tab: just the newest History step's card. */
+.event-latest .history {
+  margin: 0;
+  padding: 0;
+}
+
+/* Just the card here: no checkpoint circle, so it spans the tab's width like the cards below. */
+.event-latest .history__item {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.event-latest .history__dot {
+  display: none;
+}
+
+
 .calendar-schedule-drawer__date {
   display: block;
   color: var(--muted);
@@ -4749,38 +4773,162 @@ a.btn {
   padding: 0;
 }
 
-.event-history {
+/* History timeline (calendar events, clients): a checkpoint circle per step on a line, each step in its own card. */
+.history {
+  --dot: 28px;
   display: grid;
-  gap: 0;
+  gap: var(--space-3);
   margin: 0 0 var(--space-3);
-  padding: 0;
+  padding: var(--space-1) 0 0;
   list-style: none;
 }
 
-.event-history li {
-  padding: var(--space-3) 0 var(--space-3) var(--space-4);
-  border-left: 2px solid var(--line);
+.history__item {
+  --tone: var(--muted);
+  --tone-soft: var(--surface-2);
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--dot) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
 }
 
-.event-history p {
+.history__item[data-tone='accent'] { --tone: var(--accent); --tone-soft: var(--accent-soft); }
+.history__item[data-tone='info'] { --tone: var(--info); --tone-soft: var(--info-soft); }
+.history__item[data-tone='warn'] { --tone: var(--warn); --tone-soft: var(--warn-soft); }
+.history__item[data-tone='bad'] { --tone: var(--bad); --tone-soft: var(--bad-soft); }
+
+/* The line joining one checkpoint to the next. */
+.history__item:not(:last-child)::before {
+  position: absolute;
+  top: calc(var(--dot) + 4px);
+  bottom: calc(-1 * var(--space-3) - 4px);
+  left: calc(var(--dot) / 2 - 1px);
+  width: 2px;
+  border-radius: 1px;
+  background: var(--line);
+  content: '';
+}
+
+.history__dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: var(--dot);
+  height: var(--dot);
+  margin-top: var(--space-2);
+  place-items: center;
+  border: 2px solid var(--tone);
+  border-radius: 50%;
+  background: var(--tone-soft);
+  color: var(--tone);
+}
+
+/* The newest step: filled, with a soft ring. */
+.history__item[data-latest] .history__dot {
+  background: var(--tone);
+  color: var(--surface);
+  box-shadow: 0 0 0 4px var(--tone-soft);
+}
+
+.history__card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.history__item[data-latest] .history__card {
+  border-color: color-mix(in srgb, var(--tone) 40%, var(--line));
+}
+
+.history__card p {
   margin: 0;
 }
 
-.event-history__what {
-  font-size: var(--text-sm);
-  font-weight: 700;
+/* Title on the left; the status change top right, as plain text; the rest full width below. */
+.history__card > * {
+  grid-column: 1 / -1;
 }
 
-.event-history__note {
-  margin-top: 2px;
+.history__card > .history__title {
+  grid-column: 1;
+}
+
+.history__title {
   font-size: var(--text-sm);
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
-.event-history__meta {
-  margin-top: 2px;
+.history__card > .history__change {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.history__change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 600;
   color: var(--muted);
   font-size: var(--text-xs);
+}
+
+.history__status--to {
+  color: var(--tone);
+}
+
+.history__note {
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--tone);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.history__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.history__actor {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.history__avatar {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.history__time {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Event form */
@@ -5299,7 +5447,7 @@ button.image-field__action:focus-visible {
   position: relative;
   display: flex;
   align-items: center;
-  width: min(280px, 32vw);
+  width: 100%;
 }
 
 .clients-search > svg {
@@ -5335,14 +5483,50 @@ button.image-field__action:focus-visible {
   color: var(--ink);
 }
 
-.clients-filter[data-slot='select-trigger'] {
-  width: 180px;
+/* Import filter: a funnel key like Search; a dot on it while one import is picked. The select
+   trigger's own field look ([data-slot='select-trigger'], later in this file) is undone here, as
+   .checklists-actions does. Icon keys never shrink in the bar. */
+.clients-bar__actions .settings-tabs__action--icon {
+  flex: none;
 }
 
-.clients-filter [data-slot='select-value'] {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.clients-bar__actions .btn.clients-filter[data-slot='select-trigger'] {
+  position: relative;
+  justify-content: center;
+  width: 40px;
+  padding: 0;
+  border: 0;
+  background-color: var(--btn-face);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--btn-face) 86%, var(--color-pure-white)) 0%,
+    var(--btn-face) 100%
+  );
+  color: var(--btn-label);
+}
+
+.clients-bar__actions .btn.clients-filter[data-open] {
+  transform: translateY(1px);
+  filter: brightness(0.97);
+  box-shadow:
+    inset 0 1px 0 var(--bevel-highlight),
+    inset 0 2px 4px var(--bevel-shade);
+}
+
+.clients-filter[data-active]::after {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--btn-label);
+  content: '';
+}
+
+.clients-filter__menu[data-slot='select-content'] {
+  min-width: 220px;
 }
 
 .clients-table th:nth-child(1), .clients-table td:nth-child(1) { width: 30%; }
@@ -5421,15 +5605,119 @@ button.image-field__action:focus-visible {
   cursor: not-allowed;
 }
 
-/* Nothing to list: the illustration where the table would be, same height. */
+/* Search modal: centred like the Alert, results under the field, searched on the server. */
+.client-search {
+  position: fixed;
+  top: min(15dvh, 120px);
+  left: 50%;
+  z-index: 41;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(520px, calc(100vw - 2 * var(--space-4)));
+  max-height: min(70dvh, 560px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-2xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  transform: translateX(-50%);
+}
+
+.client-search__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) 0 var(--space-6);
+}
+
+.client-search__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.client-search__body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  min-height: 0;
+  padding: var(--space-3) var(--space-6) var(--space-6);
+}
+
+.client-search__results {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-height: 120px;
+  overflow-y: auto;
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.client-search__results > .empty-state {
+  padding: var(--space-6) 0 var(--space-4);
+}
+
+.client-search__note {
+  margin: 0;
+  padding: var(--space-2) 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.client-search__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.client-search__item {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.client-search__item[aria-selected='true'] {
+  background: var(--surface-2);
+}
+
+.client-search__name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.client-search__meta {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .client-search {
+    top: var(--space-4);
+    max-height: calc(100dvh - 2 * var(--space-4));
+  }
+
+  .client-search__head {
+    padding-left: var(--space-4);
+  }
+
+  .client-search__body {
+    padding: var(--space-3) var(--space-4) var(--space-4);
+  }
+}
+
+/* Nothing to list: the illustration sits on the canvas, at the table's height, with no card around it. */
 .clients-empty {
   display: grid;
   min-height: max(228px, 70dvh);
   place-items: center;
-  border: 1px solid var(--toggle-rim);
-  border-radius: var(--radius-2xl);
-  background: var(--surface);
-  box-shadow: var(--clay-card);
 }
 
 /* Contact links in the drawer read as text until hovered. */
@@ -5479,48 +5767,11 @@ button.image-field__action:focus-visible {
   font-weight: 500;
 }
 
-.client-fields__row {
+/* Name and value side by side; the − / + buttons come from the report form (.report-form__point). */
+.client-fields__pair {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 32px;
-  align-items: center;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: var(--space-2);
-}
-
-.client-fields__remove {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.client-fields__remove:hover {
-  background: var(--surface-2);
-  color: var(--bad);
-}
-
-.client-fields__add {
-  display: inline-flex;
-  justify-self: start;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) 0;
-  border: 0;
-  background: transparent;
-  color: var(--accent-text);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.client-fields__add:hover {
-  text-decoration: underline;
 }
 
 /* Imports tab: one raised card per import. */
@@ -5533,15 +5784,35 @@ button.image-field__action:focus-visible {
   list-style: none;
 }
 
+/* One card per import, in the Checklists day-card pattern: the whole card opens its clients,
+   status as coloured text top right, a 6px bar for what happened to the rows, Delete as a quiet tool. */
 .import-card {
+  position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /* Name, by, rows, then the count and Delete pinned to the foot so cards in a row line up. */
+  grid-template-rows: auto auto auto 1fr;
   align-content: start;
-  gap: var(--space-1);
-  padding: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4) var(--space-4) var(--space-3);
   border: 1px solid var(--toggle-rim);
   border-radius: var(--radius-xl);
   background: var(--surface);
   box-shadow: var(--clay-card);
+  transition: border-color 160ms ease-out, transform 160ms ease-out;
+}
+
+.import-card:not([data-empty]):hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--toggle-rim));
+}
+
+.import-card:not([data-empty]):active {
+  transform: translateY(1px);
+}
+
+.import-card:has(.import-card__open:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .import-card p {
@@ -5550,38 +5821,61 @@ button.image-field__action:focus-visible {
 
 .import-card__head {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   gap: var(--space-3);
-  margin-bottom: var(--space-2);
 }
 
-.import-card__icon {
-  display: grid;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  place-items: center;
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
-  color: var(--muted);
-}
-
-.import-card__titles {
+.import-card__open {
   flex: 1;
   min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.import-card__open::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: '';
+}
+
+.import-card__open:focus-visible {
+  outline: none;
+}
+
+.import-card__open:disabled {
+  cursor: default;
 }
 
 .import-card__name {
-  margin: 0;
+  display: block;
   overflow: hidden;
   font-family: var(--font-display);
-  font-size: var(--text-base);
+  font-size: var(--text-xl);
   font-weight: 600;
+  line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.import-card__file {
+.import-card__status {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.import-card__status[data-tone='ok'] { color: var(--ok); }
+.import-card__status[data-tone='warn'] { color: var(--warn); }
+.import-card__status[data-tone='bad'] { color: var(--bad); }
+
+.import-card__by {
+  margin-top: 2px;
   overflow: hidden;
   color: var(--muted);
   font-size: var(--text-xs);
@@ -5589,23 +5883,99 @@ button.image-field__action:focus-visible {
   white-space: nowrap;
 }
 
-.import-card__count {
-  font-size: var(--text-sm);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+.import-card__rows {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
 }
 
-.import-card__meta {
+.import-card__bar {
+  display: flex;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+
+.import-card__bar > span[data-part='added'] { background: var(--accent); }
+.import-card__bar > span[data-part='duplicate'] { background: var(--line-strong); }
+.import-card__bar > span[data-part='skipped'] { background: var(--bad); opacity: 0.55; }
+
+.import-card__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-3);
   color: var(--muted);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 
-.import-card__actions {
+.import-card__legend > [data-part='added'] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.import-card__legend > [data-part='skipped'] {
+  color: var(--bad);
+}
+
+.import-card__end {
   display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
+  align-self: end;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 32px;
   margin-top: var(--space-3);
+}
+
+.import-card__left {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.import-card[data-empty] .import-card__left {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* Above the card's click area, so it never opens the clients. */
+.import-card__delete {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  margin-right: calc(-1 * var(--space-1));
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 160ms ease-out, color 160ms ease-out;
+}
+
+.import-card__delete:hover {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.import-card__delete:focus-visible {
+  outline: 2px solid var(--bad);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .import-card,
+  .import-card__delete {
+    transition: none;
+  }
+
+  .import-card:not([data-empty]):active {
+    transform: none;
+  }
 }
 
 /* Import wizard: the steps, then the step's body, then Back / Next. */
@@ -5792,37 +6162,6 @@ button.image-field__action:focus-visible {
   transition: width 160ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-@media (max-width: 959px) {
-  /* The search takes its own row under the tabs; the filter and Add stay beside the tabs. */
-  .settings-tabs__bar.clients-bar {
-    flex-wrap: wrap;
-  }
-
-  .clients-search {
-    order: 1;
-    width: 100%;
-  }
-
-  .clients-bar__actions {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-
-  .clients-bar:has(.clients-search) .clients-bar__actions {
-    flex: 1 1 100%;
-  }
-
-  .clients-filter[data-slot='select-trigger'] {
-    width: 150px;
-  }
-
-  /* "Delete (N)" keeps its words: it is the one action while rows are ticked. */
-  .clients-bar__actions .btn[data-variant='danger'] {
-    width: auto;
-    padding: 0 var(--space-3);
-  }
-}
-
 @media (max-width: 640px) {
   .clients-table td:nth-child(n) {
     width: auto;
@@ -5834,6 +6173,23 @@ button.image-field__action:focus-visible {
 
   .clients-table__added {
     white-space: normal;
+  }
+
+  /* Admin selection: the tick sits in the card's top-right corner, clear of the name. */
+  .clients-table tbody tr {
+    position: relative;
+  }
+
+  .clients-table[data-select] tbody tr td:first-child {
+    padding-right: 32px;
+  }
+
+  .clients-table tbody .clients-tick {
+    position: absolute;
+    top: var(--space-4);
+    right: var(--space-4);
+    width: 22px;
+    height: 22px;
   }
 
   .clients-empty {

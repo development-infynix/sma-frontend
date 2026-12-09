@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Field, FieldError, FieldLabel } from '@ui-sdk/react/field'
 import { Input } from '@ui-sdk/react/input'
-import { Plus, X } from 'lucide-react'
+import { Minus, Plus } from 'lucide-react'
 import { createClient, formatPhone, updateClient, type Client } from '@/api/clients'
 import { ApiError } from '@/api/session'
 
@@ -36,7 +36,8 @@ export function ClientForm({
   const [name, setName] = useState(client?.name ?? '')
   const [phone, setPhone] = useState(formatPhone(client?.phone ?? null))
   const [email, setEmail] = useState(client?.email ?? '')
-  const [rows, setRows] = useState<Row[]>(() => Object.entries(client?.customFields ?? {}).map(([k, v]) => row(k, v)))
+  // Always one row ready to type into, as the report form's points.
+  const [rows, setRows] = useState<Row[]>(() => [...Object.entries(client?.customFields ?? {}).map(([k, v]) => row(k, v)), row()])
   const [pending, setPending] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldName, string>>>({})
@@ -44,6 +45,35 @@ export function ClientForm({
   function changeRow(key: number, patch: Partial<Row>) {
     setRows((current) => current.map((r) => (r.key === key ? { ...r, ...patch } : r)))
     setFormError(null)
+  }
+
+  /** A blank row after `afterIndex` (the end by default), with the cursor in its name. */
+  function addRow(afterIndex = rows.length - 1) {
+    if (rows.length >= MAX_FIELDS) return
+    const added = row()
+    setRows((current) => {
+      const next = [...current]
+      next.splice(afterIndex + 1, 0, added)
+      return next
+    })
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`[data-client-field="${added.key}"]`)?.focus())
+  }
+
+  function removeRow(key: number) {
+    setRows((current) => (current.length > 1 ? current.filter((r) => r.key !== key) : current))
+    setFormError(null)
+  }
+
+  /** Enter adds a row below; Backspace in an empty row removes it, as in the report form. */
+  function rowKey(event: KeyboardEvent<HTMLInputElement>, index: number, r: Row) {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      addRow(index)
+    }
+    if (event.key === 'Backspace' && !r.name && !r.value && rows.length > 1) {
+      event.preventDefault()
+      removeRow(r.key)
+    }
   }
 
   function problem(): string | null {
@@ -141,28 +171,54 @@ export function ClientForm({
 
         <fieldset className="client-fields" disabled={pending}>
           <legend className="client-fields__legend">Custom fields (optional)</legend>
-          {rows.length === 0 && <p className="client-form__hint">Anything else worth remembering: birthday, hair type, allergies.</p>}
           {rows.map((r, index) => (
-            <div key={r.key} className="client-fields__row">
-              <Input aria-label={`Field ${index + 1} name`} placeholder="Name" maxLength={100} value={r.name} onValueChange={(value) => changeRow(r.key, { name: value })} />
-              <Input aria-label={`Field ${index + 1} value`} placeholder="Value" maxLength={1000} value={r.value} onValueChange={(value) => changeRow(r.key, { value })} />
-              <button
-                type="button"
-                className="client-fields__remove"
-                aria-label={`Remove field ${index + 1}`}
-                title="Remove"
-                onClick={() => setRows((current) => current.filter((x) => x.key !== r.key))}
-              >
-                <X aria-hidden="true" size={16} />
-              </button>
+            <div key={r.key} className="report-form__point client-fields__row">
+              <div className="client-fields__pair">
+                <Input
+                  data-client-field={r.key}
+                  aria-label={`Field ${index + 1} name`}
+                  placeholder={index === 0 ? 'e.g. Birthday' : 'Name'}
+                  maxLength={100}
+                  value={r.name}
+                  onValueChange={(value) => changeRow(r.key, { name: value })}
+                  onKeyDown={(event) => rowKey(event, index, r)}
+                />
+                <Input
+                  aria-label={`Field ${index + 1} value`}
+                  placeholder={index === 0 ? 'e.g. 12 March' : 'Value'}
+                  maxLength={1000}
+                  value={r.value}
+                  onValueChange={(value) => changeRow(r.key, { value })}
+                  onKeyDown={(event) => rowKey(event, index, r)}
+                />
+              </div>
+              <div className="report-form__point-actions">
+                {index < rows.length - 1 && (
+                  <Button
+                    className="shell-icon-button report-form__point-control report-form__point-remove"
+                    type="button"
+                    aria-label={`Remove field ${index + 1}`}
+                    title={`Remove field ${index + 1}`}
+                    onClick={() => removeRow(r.key)}
+                  >
+                    <Minus aria-hidden="true" size={18} />
+                  </Button>
+                )}
+                {index === rows.length - 1 && (
+                  <Button
+                    className="shell-icon-button report-form__point-control report-form__point-add"
+                    type="button"
+                    aria-label="Add field"
+                    title="Add field"
+                    disabled={rows.length >= MAX_FIELDS}
+                    onClick={() => addRow()}
+                  >
+                    <Plus aria-hidden="true" size={18} />
+                  </Button>
+                )}
+              </div>
             </div>
           ))}
-          {rows.length < MAX_FIELDS && (
-            <button type="button" className="client-fields__add" onClick={() => setRows((current) => [...current, row()])}>
-              <Plus aria-hidden="true" size={16} />
-              Add field
-            </button>
-          )}
         </fieldset>
       </div>
 

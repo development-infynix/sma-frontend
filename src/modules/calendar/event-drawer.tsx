@@ -19,6 +19,7 @@ import {
 import { ApiError, type Role, type SalonSummary } from '@/api/session'
 import { Alert } from '@/defaultcomponents/alert'
 import { EmptyState } from '@/defaultcomponents/empty-state'
+import { HistoryTimeline, type HistoryItem } from '@/defaultcomponents/history-timeline'
 import { Loader } from '@/defaultcomponents/loader'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
@@ -116,6 +117,7 @@ export function EventDrawer({
               </TabsList>
               <TabsPanel value="details" className="user-drawer__body event-drawer__body">
                 {loaded.error && <p className="user-form__error" role="alert">{loaded.error}</p>}
+                <LatestActivity key={`latest-${current.updatedAt}`} event={current} />
                 <StatusChange key={`${current.id}-${current.status}-${current.updatedAt}`} event={current} onChanged={changed} />
                 <EventDetails event={current} />
               </TabsPanel>
@@ -184,9 +186,7 @@ function EventDetails({ event }: { event: CalendarEvent }) {
               {event.priority && <Row label="Priority">{event.priority[0]!.toUpperCase() + event.priority.slice(1)}</Row>}
               {event.hold && <Row label="On hold until">{formatMoment(event.hold.until)}{event.hold.reason ? ` · ${event.hold.reason}` : ''}</Row>}
               {event.cancelReason && <Row label={event.status === 'cancelled' ? 'Cancelled because' : 'Cancel asked because'}>{event.cancelReason}</Row>}
-              {event.extension && (
-                <Row label="More time asked">{formatMoment(event.extension.until)} · {event.extension.reason}</Row>
-              )}
+              {event.extension && <Row label="More time asked">{formatMoment(event.extension.until)} · {event.extension.reason}</Row>}
               {event.remarks && <Row label="Remarks">{event.remarks}</Row>}
             </>
           )}
@@ -352,6 +352,34 @@ function StatusChange({ event, onChanged }: { event: CalendarEvent; onChanged: (
   )
 }
 
+/** One History entry as a timeline step. */
+function toStep(entry: HistoryEntry, type: CalendarEvent['type']): HistoryItem {
+  return {
+    id: entry.id,
+    action: entry.action,
+    title: historyLabel(entry, type),
+    change:
+      entry.fromStatus && entry.toStatus && entry.fromStatus !== entry.toStatus
+        ? { from: statusName(entry.fromStatus), to: statusName(entry.toStatus) }
+        : null,
+    note: entry.note,
+    actor: entry.actor?.name ?? null,
+    at: formatMoment(entry.createdAt),
+  }
+}
+
+/** The newest History step on the Details tab, with its note, so nobody has to open History to see what just happened. */
+function LatestActivity({ event }: { event: CalendarEvent }) {
+  const history = useLoad(`${event.id}:${event.updatedAt}`, () => eventHistory(event.id, 1))
+  const latest = history.data?.items[0]
+  if (!latest) return null
+  return (
+    <div className="event-latest">
+      <HistoryTimeline items={[toStep(latest, event.type)]} />
+    </div>
+  )
+}
+
 function EventHistory({ event }: { event: CalendarEvent }) {
   const [pages, setPages] = useState<HistoryEntry[][]>([])
   const [hasMore, setHasMore] = useState(false)
@@ -374,17 +402,7 @@ function EventHistory({ event }: { event: CalendarEvent }) {
   if (!entries.length) return <EmptyState message="No history yet" />
   return (
     <>
-      <ol className="event-history">
-        {entries.map((entry) => (
-          <li key={entry.id}>
-            <p className="event-history__what">{historyLabel(entry, event.type)}</p>
-            {entry.note && <p className="event-history__note">“{entry.note}”</p>}
-            <p className="event-history__meta">
-              {entry.actor?.name ?? 'System'} · {formatMoment(entry.createdAt)}
-            </p>
-          </li>
-        ))}
-      </ol>
+      <HistoryTimeline items={entries.map((entry) => toStep(entry, event.type))} />
       {(pages.length ? hasMore : first.data.hasMore) && (
         <Button className="btn drawer-action" data-variant="secondary" type="button" onClick={() => void more()}>
           Load older

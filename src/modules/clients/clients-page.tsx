@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
-import { Input } from '@ui-sdk/react/input'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui-sdk/react/select'
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@ui-sdk/react/select'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, Minus, Pencil, Search, Trash2, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, Funnel, Minus, Pencil, Search, Trash2, X } from 'lucide-react'
 import { FaUserPlus } from 'react-icons/fa'
 import { deleteClients, formatPhone, listClients, listImports, type Client, type ClientImport, type ClientPage } from '@/api/clients'
 import type { Role } from '@/api/session'
@@ -18,9 +17,9 @@ import { AddClientDrawer, ClientDrawer } from './client-drawer'
 import { ImportWizard } from './import-wizard'
 import { ImportsPanel } from './imports-panel'
 import { formatDate, mayDelete, mayImport, plural } from './labels'
+import { SearchDialog } from './search-dialog'
 
 const ALL = '__all__'
-const SEARCH_DELAY = 300
 
 /**
  * Clients (clients-module.md §2.7): the chain's directory and its spreadsheet imports, as two tabs.
@@ -28,8 +27,7 @@ const SEARCH_DELAY = 300
  */
 export function ClientsPage({ role, initial }: { role: Role; initial: ClientPage }) {
   const [tab, setTab] = useState<'clients' | 'imports'>('clients')
-  const [typed, setTyped] = useState('')
-  const [q, setQ] = useState('')
+  const [searching, setSearching] = useState(false)
   const [page, setPage] = useState(1)
   const [importId, setImportId] = useState(ALL)
   const [version, setVersion] = useState(0)
@@ -44,18 +42,9 @@ export function ClientsPage({ role, initial }: { role: Role; initial: ClientPage
   const canDelete = mayDelete(role)
   const canImport = mayImport(role)
 
-  // Search as they type, once they pause; a new search starts at page 1.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setQ(typed.trim())
-      setPage(1)
-    }, SEARCH_DELAY)
-    return () => clearTimeout(timer)
-  }, [typed])
-
-  const key = `${q}|${page}|${importId}|${version}`
-  const clients = useLoad(key, () => listClients({ q, page, importId: importId === ALL ? undefined : importId }), {
-    key: `|1|${ALL}|0`,
+  const key = `${page}|${importId}|${version}`
+  const clients = useLoad(key, () => listClients({ page, importId: importId === ALL ? undefined : importId }), {
+    key: `1|${ALL}|0`,
     data: initial,
   })
   const imports = useLoad(`imports:${importsVersion}`, listImports)
@@ -89,7 +78,7 @@ export function ClientsPage({ role, initial }: { role: Role; initial: ClientPage
     })
 
   const importOptions = [{ value: ALL, label: 'All clients' }, ...(imports.data ?? []).map((item) => ({ value: item.id, label: item.name }))]
-  const filtered = Boolean(q) || importId !== ALL
+  const filtered = importId !== ALL
 
   return (
     <Tabs className="settings-tabs clients-page" value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
@@ -114,22 +103,17 @@ export function ClientsPage({ role, initial }: { role: Role; initial: ClientPage
                   setConfirmingBulk(true)
                 }}
                 aria-label={`Delete ${plural(selected.size, 'client')}`}
+                title={`Delete ${plural(selected.size, 'client')}`}
               >
                 <Trash2 aria-hidden="true" size={16} />
-                <span>Delete ({selected.size})</span>
+                <span className="settings-tabs__action-label">Delete ({selected.size})</span>
               </Button>
             </>
           ) : tab === 'clients' ? (
             <>
-              <label className="clients-search">
+              <Button className="btn settings-tabs__action settings-tabs__action--icon" data-variant="primary" type="button" onClick={() => setSearching(true)} aria-label="Search clients" title="Search clients">
                 <Search aria-hidden="true" size={16} />
-                <Input aria-label="Search clients" placeholder="Search name, phone or email" value={typed} onValueChange={setTyped} maxLength={100} />
-                {typed && (
-                  <button type="button" className="clients-search__clear" aria-label="Clear search" onClick={() => setTyped('')}>
-                    <X aria-hidden="true" size={14} />
-                  </button>
-                )}
-              </label>
+              </Button>
               {(imports.data?.length ?? 0) > 0 && (
                 <Select
                   items={importOptions}
@@ -139,11 +123,16 @@ export function ClientsPage({ role, initial }: { role: Role; initial: ClientPage
                     setPage(1)
                   }}
                 >
-                  <SelectTrigger className="clients-filter" aria-label="Show clients from">
-                    <SelectValue />
-                    <ChevronDown aria-hidden="true" size={16} />
+                  <SelectTrigger
+                    className="btn settings-tabs__action settings-tabs__action--icon clients-filter"
+                    data-variant="primary"
+                    data-active={importId !== ALL || undefined}
+                    aria-label={importId === ALL ? 'Filter clients by import' : `Filtered: ${importOptions.find((option) => option.value === importId)?.label ?? 'one import'}`}
+                    title={importId === ALL ? 'Filter by import' : `Showing ${importOptions.find((option) => option.value === importId)?.label ?? 'one import'}`}
+                  >
+                    <Funnel aria-hidden="true" size={16} />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="clients-filter__menu">
                     {importOptions.map((option) => (
                       <SelectItem key={option.value} value={option.value}>
                         {option.label}
@@ -173,8 +162,8 @@ export function ClientsPage({ role, initial }: { role: Role; initial: ClientPage
         ) : data.total === 0 ? (
           <div className="clients-empty">
             <EmptyState
-              message={filtered ? 'No clients match' : 'No clients yet'}
-              detail={filtered ? 'Try another name, phone number or email, or show all clients.' : 'Add the first client, or import a spreadsheet.'}
+              message={filtered ? 'No clients in this import' : 'No clients yet'}
+              detail={filtered ? 'Its clients have been deleted. Show all clients to see the rest.' : 'Add the first client, or import a spreadsheet.'}
             />
           </div>
         ) : (
@@ -289,8 +278,6 @@ export function ClientsPage({ role, initial }: { role: Role; initial: ClientPage
             canDelete={canDelete}
             onView={(item: ClientImport) => {
               setImportId(item.id)
-              setTyped('')
-              setQ('')
               setPage(1)
               setTab('clients')
             }}
@@ -303,6 +290,7 @@ export function ClientsPage({ role, initial }: { role: Role; initial: ClientPage
         )}
       </TabsPanel>
 
+      <SearchDialog open={searching} onOpenChange={setSearching} onSelect={setOpen} />
       <AddClientDrawer
         open={adding}
         onOpenChange={setAdding}

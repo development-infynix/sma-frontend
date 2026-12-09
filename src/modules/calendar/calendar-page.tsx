@@ -10,13 +10,13 @@ import {
 } from '@ui-sdk/react/calendar'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
-import { CalendarRange, ChevronLeft, ChevronRight, Clock, MapPin, Plus, RefreshCw, Store, User, Users, X } from 'lucide-react'
+import { AlarmClock, CalendarRange, ChevronLeft, ChevronRight, Clock, MapPin, Plus, RefreshCw, Store, User, Users, X } from 'lucide-react'
 import { listEvents, type CalendarEvent, type EventType } from '@/api/calendar'
 import { ApiError, type Actor, type SalonSummary } from '@/api/session'
 import { Loader } from '@/defaultcomponents/loader'
 import { formatDay, formatTime, todayInKolkata } from '@/lib/dates'
 import { EventDrawer, type DrawerMode } from './event-drawer'
-import { eventDays, eventLabel, monthRange, statusLabel, statusTone, TYPE_LABEL } from './labels'
+import { eventDays, eventLabel, formatMoment, monthRange, statusLabel, statusTone, TYPE_LABEL } from './labels'
 
 const TYPES: EventType[] = ['task', 'meeting', 'announcement']
 
@@ -40,10 +40,11 @@ function shiftMonth(day: string, by: number): string {
 }
 
 /** A card's detail lines, by type. */
-function cardRows(event: CalendarEvent): Array<{ icon: typeof Clock; text: string; tone?: 'bad' }> {
+function cardRows(event: CalendarEvent): Array<{ icon: typeof Clock; text: string; tone?: 'bad' | 'warn' }> {
   if (event.type === 'task') {
     return [
       { icon: Clock, text: `Due ${formatTime(event.endsAt)}`, tone: event.status === 'failed' ? 'bad' : undefined },
+      ...(event.extension ? [{ icon: AlarmClock, text: `More time asked, to ${formatMoment(event.extension.until)}`, tone: 'warn' as const }] : []),
       ...(event.assignee ? [{ icon: User, text: event.assignee.name }] : []),
       ...(event.salon ? [{ icon: Store, text: event.salon.name }] : []),
     ]

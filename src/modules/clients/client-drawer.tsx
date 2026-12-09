@@ -7,6 +7,7 @@ import { clientHistory, deleteClient, formatPhone, type Client, type ClientHisto
 import { ApiError, type Role } from '@/api/session'
 import { Alert } from '@/defaultcomponents/alert'
 import { EmptyState } from '@/defaultcomponents/empty-state'
+import { HistoryTimeline } from '@/defaultcomponents/history-timeline'
 import { Loader } from '@/defaultcomponents/loader'
 import { useLoad } from '@/lib/use-load'
 import { toast } from '@/lib/toast'
@@ -237,16 +238,15 @@ function ClientHistory({ client }: { client: Client }) {
   if (!entries.length) return <EmptyState message="No history yet" />
   return (
     <>
-      <ol className="event-history">
-        {entries.map((entry) => (
-          <li key={entry.id}>
-            <p className="event-history__what">{historyLabel(entry)}</p>
-            <p className="event-history__meta">
-              {entry.actor?.name ?? 'System'} · {formatMoment(entry.createdAt)}
-            </p>
-          </li>
-        ))}
-      </ol>
+      <HistoryTimeline
+        items={entries.map((entry) => ({
+          id: entry.id,
+          action: entry.action === 'created' && entry.meta.source === 'imported' ? 'imported' : entry.action,
+          title: historyLabel(entry),
+          actor: entry.actor?.name ?? null,
+          at: formatMoment(entry.createdAt),
+        }))}
+      />
       {(pages.length ? hasMore : first.data.hasMore) && (
         <Button className="btn drawer-action" data-variant="secondary" type="button" onClick={() => void more()}>
           Load older
