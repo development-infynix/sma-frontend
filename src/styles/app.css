@@ -5284,3 +5284,565 @@ button.image-field__action:focus-visible {
 .event-form__kind .day-drawer__tabs {
   margin: 0;
 }
+
+/* ---------------------------------------------------------------------------
+   Clients (clients-module.md §2.7): Settings' tab bar and table, plus search,
+   an import filter, row selection (admin), import cards and the import wizard.
+   --------------------------------------------------------------------------- */
+
+.clients-bar__actions {
+  align-items: center;
+  min-width: 0;
+}
+
+.clients-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: min(280px, 32vw);
+}
+
+.clients-search > svg {
+  position: absolute;
+  left: var(--space-3);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.clients-search [data-slot='input'] {
+  width: 100%;
+  padding-left: 36px;
+  padding-right: 32px;
+}
+
+.clients-search__clear {
+  position: absolute;
+  right: var(--space-2);
+  display: grid;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.clients-search__clear:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.clients-filter[data-slot='select-trigger'] {
+  width: 180px;
+}
+
+.clients-filter [data-slot='select-value'] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clients-table th:nth-child(1), .clients-table td:nth-child(1) { width: 30%; }
+.clients-table th:nth-child(2), .clients-table td:nth-child(2) { width: 18%; }
+.clients-table th:nth-child(3), .clients-table td:nth-child(3) { width: 30%; }
+.clients-table th:nth-child(4), .clients-table td:nth-child(4) { width: 22%; }
+.clients-table tfoot td { width: auto; }
+
+.clients-table__name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.clients-table__name .row-link {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clients-table tbody tr[data-selected] td {
+  background: var(--accent-soft);
+}
+
+.clients-table__added {
+  white-space: nowrap;
+}
+
+.clients-table__where {
+  display: block;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+}
+
+.clients-table__where:empty {
+  display: none;
+}
+
+/* Row selection: an 18px box, coral when ticked (design.md: success is the primary colour). */
+.clients-tick {
+  display: grid;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  place-items: center;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--btn-label);
+  cursor: pointer;
+}
+
+.clients-tick[aria-checked='true'],
+.clients-tick[aria-checked='mixed'] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.clients-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.clients-pager .shell-icon-button {
+  width: 32px;
+  height: 32px;
+}
+
+.clients-pager .shell-icon-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Nothing to list: the illustration where the table would be, same height. */
+.clients-empty {
+  display: grid;
+  min-height: max(228px, 70dvh);
+  place-items: center;
+  border: 1px solid var(--toggle-rim);
+  border-radius: var(--radius-2xl);
+  background: var(--surface);
+  box-shadow: var(--clay-card);
+}
+
+/* Contact links in the drawer read as text until hovered. */
+.client-link {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.client-link:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+
+.client-value {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.drawer-card__empty {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.client-form__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* Custom fields: name and value side by side, a quiet remove, then "Add field". */
+.client-fields {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.client-fields__legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.client-fields__row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 32px;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.client-fields__remove {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.client-fields__remove:hover {
+  background: var(--surface-2);
+  color: var(--bad);
+}
+
+.client-fields__add {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.client-fields__add:hover {
+  text-decoration: underline;
+}
+
+/* Imports tab: one raised card per import. */
+.import-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px solid var(--toggle-rim);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: var(--clay-card);
+}
+
+.import-card p {
+  margin: 0;
+}
+
+.import-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.import-card__icon {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.import-card__titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.import-card__name {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.import-card__file {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.import-card__count {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.import-card__meta {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.import-card__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* Import wizard: the steps, then the step's body, then Back / Next. */
+.import-drawer {
+  width: min(480px, 100vw);
+}
+
+.import-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+
+.import-steps li {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.import-steps__dot {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.import-steps li[data-state='current'] {
+  color: var(--ink);
+}
+
+.import-steps li[data-state='current'] .import-steps__dot {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.import-steps li[data-state='done'] .import-steps__dot {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--btn-label);
+}
+
+.import-body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.import-drop {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-4);
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.import-drop:hover,
+.import-drop[data-dragging] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.import-drop:disabled {
+  cursor: progress;
+}
+
+.import-drop__title {
+  color: var(--ink);
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+.import-drop__hint {
+  font-size: var(--text-xs);
+}
+
+.import-columns {
+  display: grid;
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-2);
+  list-style: none;
+}
+
+.import-columns__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.import-columns li:first-child .import-columns__item {
+  border-top: 0;
+}
+
+.import-match {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.import-preview {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-preview li {
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.import-preview li:first-child {
+  border-top: 0;
+}
+
+.import-preview p {
+  margin: 0;
+}
+
+.import-preview__name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.import-preview__meta {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.import-progress,
+.import-done {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-6) 0;
+}
+
+.import-progress p,
+.import-done p {
+  margin: 0;
+}
+
+.import-progress__label,
+.import-done__title {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.import-done__summary {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.import-progress__bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+
+.import-progress__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (max-width: 959px) {
+  /* The search takes its own row under the tabs; the filter and Add stay beside the tabs. */
+  .settings-tabs__bar.clients-bar {
+    flex-wrap: wrap;
+  }
+
+  .clients-search {
+    order: 1;
+    width: 100%;
+  }
+
+  .clients-bar__actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .clients-bar:has(.clients-search) .clients-bar__actions {
+    flex: 1 1 100%;
+  }
+
+  .clients-filter[data-slot='select-trigger'] {
+    width: 150px;
+  }
+
+  /* "Delete (N)" keeps its words: it is the one action while rows are ticked. */
+  .clients-bar__actions .btn[data-variant='danger'] {
+    width: auto;
+    padding: 0 var(--space-3);
+  }
+}
+
+@media (max-width: 640px) {
+  .clients-table td:nth-child(n) {
+    width: auto;
+  }
+
+  .clients-table {
+    margin-bottom: calc(52px + env(safe-area-inset-bottom));
+  }
+
+  .clients-table__added {
+    white-space: normal;
+  }
+
+  .clients-empty {
+    min-height: 60dvh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .import-progress__bar > span {
+    transition: none;
+  }
+}

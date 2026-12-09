@@ -51,6 +51,7 @@ const expectedNavigation: Record<Role, string[]> = {
   admin: [
     'Dashboard',
     'Sales',
+    'Clients',
     'Approvals',
     'Calendar',
     'Deep clean',

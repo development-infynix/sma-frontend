@@ -15,6 +15,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthedApprovalsRouteImport } from './routes/_authed/approvals'
 import { Route as AuthedCalendarRouteImport } from './routes/_authed/calendar'
 import { Route as AuthedChecklistsRouteImport } from './routes/_authed/checklists'
+import { Route as AuthedClientsRouteImport } from './routes/_authed/clients'
 import { Route as AuthedContestsRouteImport } from './routes/_authed/contests'
 import { Route as AuthedDashboardRouteImport } from './routes/_authed/dashboard'
 import { Route as AuthedDeepcleanRouteImport } from './routes/_authed/deepclean'
@@ -56,6 +57,11 @@ const AuthedCalendarRoute = AuthedCalendarRouteImport.update({
 const AuthedChecklistsRoute = AuthedChecklistsRouteImport.update({
   id: '/checklists',
   path: '/checklists',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedClientsRoute = AuthedClientsRouteImport.update({
+  id: '/clients',
+  path: '/clients',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedContestsRoute = AuthedContestsRouteImport.update({
@@ -130,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/approvals': typeof AuthedApprovalsRoute
   '/calendar': typeof AuthedCalendarRoute
   '/checklists': typeof AuthedChecklistsRoute
+  '/clients': typeof AuthedClientsRoute
   '/contests': typeof AuthedContestsRoute
   '/dashboard': typeof AuthedDashboardRoute
   '/deepclean': typeof AuthedDeepcleanRoute
@@ -150,6 +157,7 @@ export interface FileRoutesByTo {
   '/approvals': typeof AuthedApprovalsRoute
   '/calendar': typeof AuthedCalendarRoute
   '/checklists': typeof AuthedChecklistsRoute
+  '/clients': typeof AuthedClientsRoute
   '/contests': typeof AuthedContestsRoute
   '/dashboard': typeof AuthedDashboardRoute
   '/deepclean': typeof AuthedDeepcleanRoute
@@ -172,6 +180,7 @@ export interface FileRoutesById {
   '/_authed/approvals': typeof AuthedApprovalsRoute
   '/_authed/calendar': typeof AuthedCalendarRoute
   '/_authed/checklists': typeof AuthedChecklistsRoute
+  '/_authed/clients': typeof AuthedClientsRoute
   '/_authed/contests': typeof AuthedContestsRoute
   '/_authed/dashboard': typeof AuthedDashboardRoute
   '/_authed/deepclean': typeof AuthedDeepcleanRoute
@@ -194,6 +203,7 @@ export interface FileRouteTypes {
     | '/approvals'
     | '/calendar'
     | '/checklists'
+    | '/clients'
     | '/contests'
     | '/dashboard'
     | '/deepclean'
@@ -214,6 +224,7 @@ export interface FileRouteTypes {
     | '/approvals'
     | '/calendar'
     | '/checklists'
+    | '/clients'
     | '/contests'
     | '/dashboard'
     | '/deepclean'
@@ -235,6 +246,7 @@ export interface FileRouteTypes {
     | '/_authed/approvals'
     | '/_authed/calendar'
     | '/_authed/checklists'
+    | '/_authed/clients'
     | '/_authed/contests'
     | '/_authed/dashboard'
     | '/_authed/deepclean'
@@ -298,6 +310,13 @@ declare module '@tanstack/react-router' {
       path: '/checklists'
       fullPath: '/checklists'
       preLoaderRoute: typeof AuthedChecklistsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/clients': {
+      id: '/_authed/clients'
+      path: '/clients'
+      fullPath: '/clients'
+      preLoaderRoute: typeof AuthedClientsRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/contests': {
@@ -398,6 +417,7 @@ interface AuthedRouteChildren {
   AuthedApprovalsRoute: typeof AuthedApprovalsRoute
   AuthedCalendarRoute: typeof AuthedCalendarRoute
   AuthedChecklistsRoute: typeof AuthedChecklistsRoute
+  AuthedClientsRoute: typeof AuthedClientsRoute
   AuthedContestsRoute: typeof AuthedContestsRoute
   AuthedDashboardRoute: typeof AuthedDashboardRoute
   AuthedDeepcleanRoute: typeof AuthedDeepcleanRoute
@@ -417,6 +437,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedApprovalsRoute: AuthedApprovalsRoute,
   AuthedCalendarRoute: AuthedCalendarRoute,
   AuthedChecklistsRoute: AuthedChecklistsRoute,
+  AuthedClientsRoute: AuthedClientsRoute,
   AuthedContestsRoute: AuthedContestsRoute,
   AuthedDashboardRoute: AuthedDashboardRoute,
   AuthedDeepcleanRoute: AuthedDeepcleanRoute,

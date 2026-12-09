@@ -4,6 +4,7 @@ import type { Actor, Role } from '@/api/session'
 export const MENU_KEYS = [
   'dashboard',
   'sales',
+  'clients',
   'calendar',
   'deepclean',
   'contests',
@@ -26,6 +27,7 @@ export type MenuRole = (typeof MENU_ROLES)[number]
 const labels: Record<ScreenKey, string> = {
   dashboard: 'Dashboard',
   sales: 'Sales',
+  clients: 'Clients',
   calendar: 'Calendar',
   deepclean: 'Deep clean',
   contests: 'Contests',
@@ -53,17 +55,17 @@ export function lockedReason(key: MenuKey): string {
 }
 
 const adminScreens: ScreenKey[] = [
-  'dashboard', 'sales', 'approvals', 'calendar', 'deepclean', 'contests',
+  'dashboard', 'sales', 'clients', 'approvals', 'calendar', 'deepclean', 'contests',
   'incentives', 'checklists', 'reports', 'settings',
 ]
 
 /** The order each role's usual menus appear in; any others they are given follow. */
 const usualOrder: Record<MenuRole, MenuKey[]> = {
   cluster: [
-    'dashboard', 'sales', 'approvals', 'calendar', 'deepclean',
+    'dashboard', 'sales', 'clients', 'approvals', 'calendar', 'deepclean',
     'contests', 'incentives', 'checklists', 'reports',
   ],
-  manager: ['checklists', 'reports', 'sales', 'calendar', 'deepclean', 'contests', 'history', 'staff'],
+  manager: ['checklists', 'reports', 'sales', 'clients', 'calendar', 'deepclean', 'contests', 'history', 'staff'],
   staff: ['reports', 'calendar'],
 }
 
