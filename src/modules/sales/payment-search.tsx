@@ -6,7 +6,7 @@ import { formatPhone } from '@/api/clients'
 import { listPayments, rupees, type Payment } from '@/api/sales'
 import { ApiError } from '@/api/session'
 import { EmptyState } from '@/defaultcomponents/empty-state'
-import { Loader } from '@/defaultcomponents/loader'
+import { SearchSkeleton } from '@/defaultcomponents/search-skeleton'
 import { dayLabel, monthLabel } from './labels'
 
 const SEARCH_DELAY = 300
@@ -132,7 +132,7 @@ function SearchPanel({ month, salonId, onSelect }: { month: string; salonId?: st
         {!text.trim() ? (
           <EmptyState art="search" message="Find a payment" detail={`Search ${monthName} by the client's name or phone number.`} />
         ) : waiting ? (
-          <Loader small label="Searching…" />
+          <SearchSkeleton amount label="Searching payments…" />
         ) : current && 'error' in current ? (
           <p className="user-form__error" role="alert">{current.error}</p>
         ) : !items.length ? (

@@ -6973,9 +6973,22 @@ button.image-field__action:focus-visible {
 }
 
 /* The client picker's search spinner sits centred under the field. */
-.client-search__results > .loader {
-  display: grid;
-  margin: var(--space-3) auto;
+/* Search lists while they load: skeleton rows in the shape of the results. */
+.search-skeleton .client-search__item {
+  gap: 8px;
+  cursor: default;
+}
+
+.search-skeleton__amount {
+  grid-row: 1;
+  grid-column: 2;
+  justify-self: end;
+  width: 56px;
+  height: 12px;
+}
+
+.search-skeleton.client-search__list .payment-search__item .skeleton--meta {
+  grid-column: 1 / -1;
 }
 
 /* The client list while it loads: skeleton rows shaped like a name over a phone number. */

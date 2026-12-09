@@ -5,7 +5,7 @@ import { Search, X } from 'lucide-react'
 import { formatPhone, listClients, type Client } from '@/api/clients'
 import { ApiError } from '@/api/session'
 import { EmptyState } from '@/defaultcomponents/empty-state'
-import { Loader } from '@/defaultcomponents/loader'
+import { SearchSkeleton } from '@/defaultcomponents/search-skeleton'
 import { plural } from './labels'
 
 const SEARCH_DELAY = 300
@@ -117,7 +117,7 @@ function SearchPanel({ onSelect }: { onSelect: (client: Client) => void }) {
         {!text.trim() ? (
           <EmptyState art="search" message="Find a client" detail="Search by name, phone number or email, across every salon." />
         ) : waiting ? (
-          <Loader label="Searching…" />
+          <SearchSkeleton label="Searching clients…" />
         ) : current && 'error' in current ? (
           <p className="user-form__error" role="alert">{current.error}</p>
         ) : !items.length ? (
