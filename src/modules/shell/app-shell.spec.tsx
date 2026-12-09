@@ -29,11 +29,9 @@ vi.mock('@/api/session', async (importOriginal) => {
 })
 
 const expectedNavigation: Record<Role, string[]> = {
-  staff: ['Calendar', 'Notifications'],
+  staff: ['Calendar'],
   manager: [
-    'Today',
     'Sales',
-    'Notifications',
     'Calendar',
     'Deep clean',
     'Contests',
@@ -43,11 +41,9 @@ const expectedNavigation: Record<Role, string[]> = {
   cluster: [
     'Dashboard',
     'Sales',
-    'Notifications',
     'Approvals',
     'Calendar',
     'Deep clean',
-    'Records',
     'Contests',
     'Incentives',
     'Salons & Staffs',
@@ -56,7 +52,6 @@ const expectedNavigation: Record<Role, string[]> = {
     'Dashboard',
     'Sales',
     'Approvals',
-    'Records',
     'Calendar',
     'Deep clean',
     'Contests',
@@ -69,9 +64,9 @@ const expectedNavigation: Record<Role, string[]> = {
 
 const defaultMenus: Record<Role, MenuKey[]> = {
   admin: [],
-  staff: ['notifications', 'calendar'],
-  manager: ['today', 'sales', 'notifications', 'calendar', 'deepclean', 'contests', 'history', 'staff'],
-  cluster: ['dashboard', 'sales', 'notifications', 'calendar', 'deepclean', 'contests', 'approvals', 'records', 'incentives'],
+  staff: ['calendar'],
+  manager: ['sales', 'calendar', 'deepclean', 'contests', 'history', 'staff'],
+  cluster: ['dashboard', 'sales', 'calendar', 'deepclean', 'contests', 'approvals', 'incentives'],
 }
 
 function actor(role: Role, salonIds: string[] = ['salon-1'], menus = defaultMenus[role]): Actor {
@@ -171,11 +166,11 @@ describe('authenticated routes', () => {
   })
 
   it('shows only the menus turned on, and sends other screens away', async () => {
-    const router = await openRole('manager', ['salon-1'], ['sales', 'records'])
+    const router = await openRole('manager', ['salon-1'], ['sales', 'history'])
     expect(router.state.location.pathname).toBe('/sales')
     const links = Array.from(screen.getByRole('navigation', { name: 'Primary navigation' }).querySelectorAll('a'))
-    expect(links.map((link) => link.textContent)).toEqual(['Sales', 'Records'])
-    for (const to of ['/today', '/staff', '/settings'] as const) {
+    expect(links.map((link) => link.textContent)).toEqual(['Sales', 'History'])
+    for (const to of ['/calendar', '/staff', '/settings'] as const) {
       await router.navigate({ to })
       expect(router.state.location.pathname).toBe('/sales')
     }
@@ -226,7 +221,7 @@ describe('authenticated routes', () => {
     expect(apiMocks.logout).not.toHaveBeenCalled()
     await user.click(alert.getByRole('button', { name: 'Cancel' }))
     expect(apiMocks.logout).not.toHaveBeenCalled()
-    expect(router.state.location.pathname).toBe('/today')
+    expect(router.state.location.pathname).toBe('/sales')
   })
 
   it('shows a failed sign-out in the confirmation, then signs out', async () => {
@@ -237,7 +232,7 @@ describe('authenticated routes', () => {
     const alert = within(screen.getByRole('alertdialog'))
     await user.click(alert.getByRole('button', { name: 'Sign out' }))
     expect((await alert.findByRole('alert')).textContent).toBe('Server is down.')
-    expect(router.state.location.pathname).toBe('/today')
+    expect(router.state.location.pathname).toBe('/sales')
 
     apiMocks.sessionQuery.mockResolvedValue(null)
     await user.click(alert.getByRole('button', { name: 'Sign out' }))
@@ -248,7 +243,7 @@ describe('authenticated routes', () => {
   it('redirects protected routes without an authenticated actor', async () => {
     apiMocks.sessionQuery.mockResolvedValue(null)
     const router = createRouter({ routeTree })
-    await router.navigate({ to: '/today' })
+    await router.navigate({ to: '/sales' })
     expect(router.state.location.pathname).toBe('/login')
   })
 

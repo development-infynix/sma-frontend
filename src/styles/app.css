@@ -443,27 +443,6 @@ input {
   color: var(--btn-label);
 }
 
-.shell-nav__badge {
-  display: inline-grid;
-  min-width: 22px;
-  height: 22px;
-  margin-left: auto;
-  padding: 0 6px;
-  place-items: center;
-  border-radius: var(--radius-pill);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.shell-nav__link[aria-current='page'] .shell-nav__badge {
-  background: color-mix(in srgb, var(--btn-label) 22%, transparent);
-  color: var(--btn-label);
-}
-
 .shell-account {
   display: grid;
   flex: 0 0 auto;
@@ -596,15 +575,6 @@ input {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-.app-shell[data-collapsed] .shell-nav__badge {
-  position: absolute;
-  top: 4px;
-  right: 6px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
 }
 
 .shell-main {

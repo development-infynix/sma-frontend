@@ -10,14 +10,14 @@ describe('BR-42 menus', () => {
   it('lands on the usual screen, or the first one still allowed', () => {
     expect(landingRoute(who('admin'))).toBe('/dashboard')
     expect(landingRoute(who('cluster', ['sales', 'dashboard']))).toBe('/dashboard')
-    expect(landingRoute(who('manager', ['today', 'sales']))).toBe('/today')
+    expect(landingRoute(who('manager', ['checklists', 'sales']))).toBe('/checklists')
     expect(landingRoute(who('staff', ['calendar']))).toBe('/calendar')
     expect(landingRoute(who('manager', ['history', 'calendar']))).toBe('/calendar')
     expect(landingRoute(who('staff', ['contests']))).toBe('/contests')
   })
 
   it('keeps the usual order, with other menus after', () => {
-    expect(screensFor(who('manager', ['dashboard', 'staff', 'today', 'records']))).toEqual(['today', 'staff', 'dashboard', 'records'])
+    expect(screensFor(who('manager', ['dashboard', 'staff', 'checklists', 'approvals']))).toEqual(['checklists', 'staff', 'dashboard', 'approvals'])
   })
 
   it('gives cluster managers the fixed Settings view without a salons permission', () => {
@@ -28,8 +28,8 @@ describe('BR-42 menus', () => {
   })
 
   it('opens only allowed screens; Settings is admin only', () => {
-    const manager = who('manager', ['today'])
-    expect(mayOpen(manager, '/today/')).toBe(true)
+    const manager = who('manager', ['calendar'])
+    expect(mayOpen(manager, '/calendar/')).toBe(true)
     expect(mayOpen(manager, '/sales')).toBe(false)
     expect(mayOpen(manager, '/settings')).toBe(false)
     expect(mayOpen(manager, '/unknown')).toBe(true)

@@ -48,11 +48,10 @@ type NavItem = { key: ReturnType<typeof screensFor>[number]; label: string; to: 
 
 type NavListProps = {
   items: NavItem[]
-  unreadCount: number
   onNavigate?: () => void
 }
 
-function NavList({ items, unreadCount, onNavigate }: NavListProps) {
+function NavList({ items, onNavigate }: NavListProps) {
   return (
     <ul className="shell-nav__list">
       {items.map((item) => {
@@ -70,9 +69,6 @@ function NavList({ items, unreadCount, onNavigate }: NavListProps) {
                 <MenuGlyph menu={item.key} size={ICON_SIZE} />
               </span>
               <span className="shell-nav__label">{item.label}</span>
-              {item.to === '/notifications' && unreadCount > 0 && (
-                <span className="shell-nav__badge">{unreadCount}</span>
-              )}
             </Link>
           </li>
         )
@@ -83,10 +79,9 @@ function NavList({ items, unreadCount, onNavigate }: NavListProps) {
 
 type AppShellProps = {
   actor: Actor
-  unreadCount: number
 }
 
-export function AppShell({ actor, unreadCount }: AppShellProps) {
+export function AppShell({ actor }: AppShellProps) {
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const [confirmingLogout, setConfirmingLogout] = useState(false)
@@ -188,7 +183,7 @@ export function AppShell({ actor, unreadCount }: AppShellProps) {
         </div>
 
         <nav className="shell-nav" aria-label="Primary navigation">
-          <NavList items={items} unreadCount={unreadCount} />
+          <NavList items={items} />
         </nav>
 
         {account}
@@ -216,7 +211,6 @@ export function AppShell({ actor, unreadCount }: AppShellProps) {
                 <nav className="shell-nav" aria-label="All screens">
                   <NavList
                     items={items}
-                    unreadCount={unreadCount}
                     onNavigate={() => setDrawerOpen(false)}
                   />
                 </nav>

@@ -3,16 +3,13 @@ import type { Actor, Role } from '@/api/session'
 /** Every sidebar menu the admin can give a role (BR-42), in display order. */
 export const MENU_KEYS = [
   'dashboard',
-  'today',
   'sales',
-  'notifications',
   'calendar',
   'deepclean',
   'contests',
   'history',
   'staff',
   'approvals',
-  'records',
   'incentives',
   'checklists',
   'reports',
@@ -28,16 +25,13 @@ export type MenuRole = (typeof MENU_ROLES)[number]
 
 const labels: Record<ScreenKey, string> = {
   dashboard: 'Dashboard',
-  today: 'Today',
   sales: 'Sales',
-  notifications: 'Notifications',
   calendar: 'Calendar',
   deepclean: 'Deep clean',
   contests: 'Contests',
   history: 'History',
   staff: 'Staff',
   approvals: 'Approvals',
-  records: 'Records',
   incentives: 'Incentives',
   checklists: 'Checklists',
   reports: 'Reports',
@@ -59,18 +53,18 @@ export function lockedReason(key: MenuKey): string {
 }
 
 const adminScreens: ScreenKey[] = [
-  'dashboard', 'sales', 'approvals', 'records', 'calendar', 'deepclean', 'contests',
+  'dashboard', 'sales', 'approvals', 'calendar', 'deepclean', 'contests',
   'incentives', 'checklists', 'reports', 'settings',
 ]
 
 /** The order each role's usual menus appear in; any others they are given follow. */
 const usualOrder: Record<MenuRole, MenuKey[]> = {
   cluster: [
-    'dashboard', 'sales', 'notifications', 'approvals', 'calendar', 'deepclean', 'records',
+    'dashboard', 'sales', 'approvals', 'calendar', 'deepclean',
     'contests', 'incentives', 'checklists', 'reports',
   ],
-  manager: ['today', 'checklists', 'reports', 'sales', 'notifications', 'calendar', 'deepclean', 'contests', 'history', 'staff'],
-  staff: ['reports', 'calendar', 'notifications'],
+  manager: ['checklists', 'reports', 'sales', 'calendar', 'deepclean', 'contests', 'history', 'staff'],
+  staff: ['reports', 'calendar'],
 }
 
 /** What the signed-in person's sidebar shows, in order. */
@@ -85,7 +79,7 @@ export function screensFor(actor: Actor): ScreenKey[] {
 /** Their usual starting screen, or the first one they still have. */
 export function landingRoute(actor: Actor): ScreenPath {
   const screens = screensFor(actor)
-  const usual = actor.role === 'staff' ? 'calendar' : actor.role === 'manager' ? 'today' : 'dashboard'
+  const usual = actor.role === 'staff' ? 'calendar' : actor.role === 'manager' ? 'checklists' : 'dashboard'
   return `/${screens.includes(usual) ? usual : (screens[0] ?? usual)}`
 }
 

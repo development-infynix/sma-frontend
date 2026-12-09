@@ -1,16 +1,14 @@
 import type { ComponentType } from 'react'
 import { BiCalendar } from 'react-icons/bi'
-import { FaClipboardList, FaFolderOpen, FaListUl } from 'react-icons/fa'
+import { FaClipboardList, FaListUl } from 'react-icons/fa'
 import { GiBroom } from 'react-icons/gi'
 import {
   MdEmojiEvents,
   MdGroups,
   MdHistory,
-  MdNotifications,
   MdRedeem,
   MdSettings,
   MdSpaceDashboard,
-  MdToday,
 } from 'react-icons/md'
 import { SiMoneygram, SiTicktick } from 'react-icons/si'
 import type { ScreenKey } from '@/lib/menus'
@@ -31,15 +29,12 @@ type NavIconSpec = { icon: NavIcon; scale: number }
 
 const icons: Record<ScreenKey, NavIconSpec> = {
   dashboard: { icon: MdSpaceDashboard, scale: 1.07 },
-  today: { icon: MdToday, scale: 1.02 },
   sales: { icon: SiMoneygram, scale: 0.81 },
-  notifications: { icon: MdNotifications, scale: 1.1 },
   calendar: { icon: BiCalendar, scale: 1.02 },
   deepclean: { icon: GiBroom, scale: 1 },
   contests: { icon: MdEmojiEvents, scale: 1.07 },
   history: { icon: MdHistory, scale: 0.99 },
   approvals: { icon: SiTicktick, scale: 0.81 },
-  records: { icon: FaFolderOpen, scale: 0.99 },
   incentives: { icon: MdRedeem, scale: 0.99 },
   staff: { icon: MdGroups, scale: 1 },
   checklists: { icon: FaListUl, scale: 0.9 },

@@ -1,6 +1,10 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { AuthenticatedScreen } from '@/modules/shell/authenticated-screen'
+import { createFileRoute, redirect } from '@tanstack/react-router'
+import { landingRoute } from '@/lib/menus'
 
+/** The Today menu was removed; old links go to the person's usual screen. */
 export const Route = createFileRoute('/_authed/today')({
-  component: () => <AuthenticatedScreen title="Today" />,
+  beforeLoad: ({ context }) => {
+    throw redirect({ to: landingRoute(context.actor) })
+  },
+  component: () => null,
 })
