@@ -317,7 +317,7 @@ function RecordForm({
           <Tabs className="event-form__kind" value={mode} onValueChange={(value) => setMode(value === 'new' ? 'new' : 'pick')}>
             <TabsList aria-label="Client" className="day-drawer__tabs">
               <TabsTab value="pick" disabled={pending}>
-                Pick from clients
+                Select client
               </TabsTab>
               <TabsTab value="new" disabled={pending}>
                 Add new client

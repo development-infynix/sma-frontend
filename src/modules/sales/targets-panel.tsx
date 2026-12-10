@@ -54,7 +54,7 @@ export function TargetsPanel({ actor, actions }: { actor: Actor; actions: HTMLEl
         onChange={setMonth}
       />
       {isAdmin && (
-        <Button className="btn settings-tabs__action settings-tabs__action--icon" data-variant="primary" type="button" aria-label="Sales settings" title="Sales settings" onClick={() => setSettingsOpen(true)}>
+        <Button className="btn settings-tabs__action settings-tabs__action--icon" data-variant="primary" type="button" aria-label="Target settings" title="Target settings" onClick={() => setSettingsOpen(true)}>
           <MdSettings aria-hidden="true" size={18} />
         </Button>
       )}
@@ -123,7 +123,7 @@ export function TargetsPanel({ actor, actions }: { actor: Actor; actions: HTMLEl
         onOpenChange={setSettingsOpen}
         onSaved={() => {
           setSettingsOpen(false)
-          toast.success('Sales settings saved')
+          toast.success('Target settings saved')
           reload()
         }}
       />
@@ -138,6 +138,8 @@ export function TargetsPanel({ actor, actions }: { actor: Actor; actions: HTMLEl
 function TargetCard({ salon, canEdit, onOpen }: { salon: TargetSalon; canEdit: boolean; onOpen: () => void }) {
   const total = salon.service + salon.product
   const empty = total === 0
+  // Paid sales against the target; the bar stops at full, the figure does not.
+  const percent = empty ? 0 : Math.round((salon.achieved / total) * 100)
 
   return (
     <button
@@ -145,44 +147,44 @@ function TargetCard({ salon, canEdit, onOpen }: { salon: TargetSalon; canEdit: b
       className="role-card day-card sales-card"
       data-empty={empty || undefined}
       onClick={onOpen}
-      aria-label={`${salon.name}: ${empty ? 'no target set' : `${rupees(total)} target`}`}
+      aria-label={`${salon.name}: ${empty ? `no target set, ${rupees(salon.achieved)} sales` : `${rupees(salon.achieved)} of ${rupees(total)} target, ${percent}%`}`}
     >
       <span className="sales-card__head">
         <span className="sales-card__who">
           <span className="role-card__name day-card__title">{salon.name}</span>
-          <span className="role-card__meta">{salon.managerName ?? 'No manager yet'}</span>
+          <span className="sales-card__progress" aria-hidden="true">
+            <span className="sales-card__bar" data-done={percent >= 100 || undefined}>
+              <span style={{ width: `${Math.min(percent, 100)}%` }} />
+            </span>
+            <span className="sales-card__percent">{empty ? '—' : `${percent}%`}</span>
+          </span>
         </span>
         <ChevronRight className="sales-card__go" aria-hidden="true" size={18} />
       </span>
-      {empty ? (
-        <span className="sales-card__set">
-          {canEdit ? (
-            <>
-              <Plus aria-hidden="true" size={16} />
-              Set target
-            </>
-          ) : (
-            'No target set'
-          )}
+      {/* An empty card keeps the filled card's rows, so every card in a row is the same height; the target is the card's footer. */}
+      <span className="sales-card__split">
+        <span>
+          <span className="sales-card__label">Service</span>
+          <strong>{empty ? '—' : rupees(salon.service)}</strong>
         </span>
-      ) : (
-        <>
-          <span className="sales-card__total">
-            <span className="sales-card__label">Target</span>
-            <strong>{rupees(total)}</strong>
-          </span>
-          <span className="sales-card__split">
-            <span>
-              <span className="sales-card__label">Service</span>
-              <strong>{rupees(salon.service)}</strong>
+        <span>
+          <span className="sales-card__label">Product</span>
+          <strong>{empty ? '—' : rupees(salon.product)}</strong>
+        </span>
+      </span>
+      <span className="sales-card__total">
+        <span className="sales-card__label">Target</span>
+        <strong>
+          {empty ? (
+            <span className="sales-card__set">
+              {canEdit && <Plus aria-hidden="true" size={16} />}
+              {canEdit ? 'Set target' : 'Not set'}
             </span>
-            <span>
-              <span className="sales-card__label">Product</span>
-              <strong>{rupees(salon.product)}</strong>
-            </span>
-          </span>
-        </>
-      )}
+          ) : (
+            rupees(total)
+          )}
+        </strong>
+      </span>
     </button>
   )
 }

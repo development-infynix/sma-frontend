@@ -12,6 +12,8 @@ export type TargetSalon = {
   clusterName: string | null
   service: number
   product: number
+  /** Paid sales this month (service + product). */
+  achieved: number
 }
 
 export type TargetsView = {
@@ -98,12 +100,32 @@ export function getTargets(month?: string): Promise<TargetsView> {
   return requestData<TargetsView>(`/sales/targets${month ? `?month=${month}` : ''}`)
 }
 
-export function saveTarget(salonId: string, month: string, input: { service: number; product: number }): Promise<unknown> {
-  return requestData(`/sales/targets/${salonId}/${month.slice(0, 7)}`, { method: 'PUT', body: JSON.stringify(input) })
+/** A salon manager's or staff member's target at a salon (S19), with last month's for import. */
+export type Amounts = { service: number; product: number }
+
+/** One role's target this month and last (S19). */
+export type RoleTarget = Amounts & { lastService: number; lastProduct: number }
+
+/** A salon's role targets (S19): the salon manager's, and the one each of its staff is to reach. */
+export type SalonRoles = {
+  salonId: string
+  month: string
+  managerName: string | null
+  /** Active staff at the salon: the staff target counts once for each. */
+  staffCount: number
+  manager: RoleTarget
+  staff: RoleTarget
+  /** The salon manager, then the staff, with the paid sales each recorded at the salon this month. */
+  people: Array<{ userId: string; name: string; role: 'manager' | 'staff'; achieved: number }>
 }
 
-export function copyTargets(month: string): Promise<{ month: string; copied: number }> {
-  return requestData('/sales/targets/copy', { method: 'POST', body: JSON.stringify({ month: month.slice(0, 7) }) })
+export function getRoles(salonId: string, month: string): Promise<SalonRoles> {
+  return requestData(`/sales/targets/${salonId}/${month.slice(0, 7)}/roles`)
+}
+
+/** Saves a salon's role targets; the server sets the salon's target from them (S19). */
+export function saveTarget(salonId: string, month: string, input: { manager: Amounts; staff: Amounts }): Promise<unknown> {
+  return requestData(`/sales/targets/${salonId}/${month.slice(0, 7)}`, { method: 'PUT', body: JSON.stringify(input) })
 }
 
 export function getSalesSettings(): Promise<{ targetCloseDay: number }> {

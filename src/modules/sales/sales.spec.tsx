@@ -11,7 +11,7 @@ import { indiaMonth } from './labels'
 const api = vi.hoisted(() => ({
   getTargets: vi.fn(),
   saveTarget: vi.fn(),
-  copyTargets: vi.fn(),
+  getRoles: vi.fn(),
   getSalesSettings: vi.fn(),
   saveSalesSettings: vi.fn(),
   listPayments: vi.fn(),
@@ -24,7 +24,25 @@ const api = vi.hoisted(() => ({
 vi.mock('@/api/sales', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/sales')>()), ...api }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('@/lib/toast', () => ({ toast }))
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  api.getRoles.mockResolvedValue(roles())
+})
+
+const role = (over: Record<string, number> = {}) => ({ service: 0, product: 0, lastService: 0, lastProduct: 0, ...over })
+const roles = (over: Record<string, unknown> = {}) => ({
+  salonId: 's1',
+  month: '',
+  managerName: 'Anjali Krishnan',
+  staffCount: 3,
+  manager: role(),
+  staff: role(),
+  people: [
+    { userId: 'm1', name: 'Anjali Krishnan', role: 'manager', achieved: 50000 },
+    { userId: 'st1', name: 'Nisha', role: 'staff', achieved: 120000 },
+  ],
+  ...over,
+})
 
 /** The Sales bar the panels render their filters and actions into. */
 function Bar({ children }: { children: (actions: HTMLElement | null) => ReactNode }) {
@@ -58,8 +76,8 @@ const view = (over: Partial<TargetsView> = {}): TargetsView => ({
   targetCloseDay: 5,
   hasAny: true,
   salons: [
-    { id: 's1', name: 'Edappally', managerName: 'Anjali Krishnan', clusterId: 'c1', clusterName: 'Rahul Menon', service: 600000, product: 100000 },
-    { id: 's2', name: 'Kakkanad', managerName: 'Fathima Rasheed', clusterId: 'c1', clusterName: 'Rahul Menon', service: 200000, product: 0 },
+    { id: 's1', name: 'Edappally', managerName: 'Anjali Krishnan', clusterId: 'c1', clusterName: 'Rahul Menon', service: 600000, product: 100000, achieved: 0 },
+    { id: 's2', name: 'Kakkanad', managerName: 'Fathima Rasheed', clusterId: 'c1', clusterName: 'Rahul Menon', service: 200000, product: 0, achieved: 0 },
   ],
   ...over,
 })
@@ -89,30 +107,50 @@ const page = (items: Payment[]): PaymentPage => ({
 })
 
 describe('Sales targets', () => {
-  it('opens a salon and saves an admin edit from its drawer', async () => {
+  it('sets the salon manager’s and the staff target; the salon target is manager + staff × staff count', async () => {
     api.getTargets.mockResolvedValue(view())
+    api.getRoles.mockResolvedValue(roles({ manager: role({ service: 200000, product: 20000 }), staff: role({ service: 150000 }) }))
     const user = userEvent.setup()
     render(targets(admin))
     await user.click(await screen.findByRole('button', { name: /^Edappally:/ }))
     const drawer = within(await screen.findByRole('dialog'))
-    const service = drawer.getByLabelText('Service')
-    await user.clear(service)
-    await user.type(service, '700')
+    // A salon with a target opens in view mode: each person's sales against their role's target.
+    expect(await drawer.findByText('Nisha')).toBeTruthy()
+    expect(drawer.getByText('80%')).toBeTruthy()
+    expect(drawer.queryByRole('button', { name: 'Save' })).toBeNull()
+    await user.click(drawer.getByRole('button', { name: 'Edit targets' }))
+    const staff = within(await drawer.findByRole('group', { name: 'Staff' }))
+    expect(drawer.queryByText('Nisha')).toBeNull()
+    await user.clear(staff.getByLabelText('Service'))
+    await user.type(staff.getByLabelText('Service'), '50000')
+    expect(drawer.getByText(/salon target$/).closest('.target-drawer__sum')?.textContent).toContain('₹3,70,000')
+    expect(staff.getByText('₹1,50,000')).toBeTruthy()
     await user.click(drawer.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(api.saveTarget).toHaveBeenCalledWith('s1', indiaMonth(), { service: 700, product: 100000 }))
+    await waitFor(() =>
+      expect(api.saveTarget).toHaveBeenCalledWith('s1', indiaMonth(), {
+        manager: { service: 200000, product: 20000 },
+        staff: { service: 50000, product: 0 },
+      }),
+    )
   })
 
-  it('imports one salon from last month in its drawer, saved only on Save', async () => {
-    const lastMonth = view({ salons: view().salons.map((salon) => ({ ...salon, service: 500000, product: 80000 })) })
-    api.getTargets.mockImplementation((month?: string) => Promise.resolve(month === indiaMonth() ? view() : lastMonth))
+  it('imports both role targets from last month, saved only on Save', async () => {
+    api.getTargets.mockResolvedValue(view())
+    api.getRoles.mockResolvedValue(roles({ manager: role({ lastService: 90000 }), staff: role({ lastService: 40000, lastProduct: 2000 }) }))
     const user = userEvent.setup()
     render(targets(admin))
     await user.click(await screen.findByRole('button', { name: /^Kakkanad:/ }))
     const drawer = within(await screen.findByRole('dialog'))
+    await user.click(await drawer.findByRole('button', { name: 'Edit targets' }))
     await user.click(await drawer.findByRole('button', { name: 'Import' }))
     expect(api.saveTarget).not.toHaveBeenCalled()
     await user.click(drawer.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(api.saveTarget).toHaveBeenCalledWith('s2', indiaMonth(), { service: 500000, product: 80000 }))
+    await waitFor(() =>
+      expect(api.saveTarget).toHaveBeenCalledWith('s2', indiaMonth(), {
+        manager: { service: 90000, product: 0 },
+        staff: { service: 40000, product: 2000 },
+      }),
+    )
   })
 
   it('gives a cluster manager the cluster total, view only', async () => {
@@ -125,6 +163,9 @@ describe('Sales targets', () => {
     const drawer = within(await screen.findByRole('dialog'))
     expect(drawer.queryByLabelText('Service')).toBeNull()
     expect(drawer.queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(await drawer.findByText('Each staff member')).toBeTruthy()
+    // Only admin edits targets: a cluster manager (as a salon manager) gets view mode with no Edit.
+    expect(drawer.queryByRole('button', { name: 'Edit targets' })).toBeNull()
   })
 
   it('shows a closed month read-only, with its closing day', async () => {

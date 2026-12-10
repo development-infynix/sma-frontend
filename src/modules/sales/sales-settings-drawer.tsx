@@ -9,14 +9,14 @@ import { ApiError } from '@/api/session'
 import { Loader } from '@/defaultcomponents/loader'
 import { useLoad } from '@/lib/use-load'
 
-/** The Sales settings (S17): the day of the month after which targets are read-only. Admin only. */
+/** The Target settings (S17): the day of the month after which targets are read-only. Admin only. */
 export function SalesSettingsDrawer({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => void }) {
   return (
     <Drawer side="right" open={open} onOpenChange={onOpenChange}>
       <DrawerBackdrop className="shell-drawer__backdrop" />
       <DrawerContent className="user-drawer">
         <div className="user-drawer__head user-drawer__head--compact">
-          <DrawerTitle className="user-drawer__title">Sales settings</DrawerTitle>
+          <DrawerTitle className="user-drawer__title">Target settings</DrawerTitle>
           <DrawerClose className="shell-icon-button" aria-label="Close sales settings" title="Close">
             <X aria-hidden="true" size={20} />
           </DrawerClose>
