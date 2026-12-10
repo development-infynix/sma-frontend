@@ -1078,6 +1078,14 @@ input {
   scrollbar-width: thin;
 }
 
+/* Desktop: Sales' cards sit clear of the bar above them (the scroller's padding alone leaves them close). */
+@media (min-width: 960px) {
+  .sales-page > :not(.sales-bar) {
+    /* 50px from the bar to the cards: 16px page gap, less the scroller's -12px margin, plus this. */
+    padding-top: 46px;
+  }
+}
+
 @media (max-width: 959px) {
   .checklists-page,
   .sales-page {
