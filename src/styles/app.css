@@ -6910,35 +6910,36 @@ button.image-field__action:focus-visible {
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
 }
 
-/* Sales bar on phones: tabs and the four keys scale down to share one row down to 360px instead of
-   wrapping to a second row. */
+/* Tab bars on phones (Settings, Sales, Clients and the rest): the tabs and the icon keys scale down
+   so the bar fits one row down to 360px instead of scrolling sideways. */
 @media (max-width: 640px) {
-  .settings-tabs__bar.sales-bar {
+  .settings-tabs__bar {
     gap: var(--space-2);
   }
 
-  .sales-bar [data-slot='tabs-list'] {
+  .settings-tabs__bar [data-slot='tabs-list'] {
     padding: 3px;
   }
 
-  .sales-bar [data-slot='tabs-tab'] {
+  .settings-tabs__bar [data-slot='tabs-tab'] {
     min-height: 28px;
     padding: 0 10px;
     font-size: 11px;
   }
 
-  .sales-bar .checklists-actions.sales-actions {
+  .settings-tabs__bar .settings-tabs__actions {
     gap: 6px;
   }
 
-  .sales-bar .sales-actions .settings-tabs__action,
-  .sales-bar .sales-actions .btn.checklists-filter[data-slot='select-trigger'] {
+  .settings-tabs__bar .settings-tabs__action,
+  .settings-tabs__bar .btn.checklists-filter[data-slot='select-trigger'] {
     width: 34px;
     min-height: 34px;
     height: 34px;
   }
 
-  .sales-bar .sales-actions svg {
+  .settings-tabs__bar .settings-tabs__action svg,
+  .settings-tabs__bar .settings-tabs__action-icon {
     width: 16px;
     height: 16px;
   }
