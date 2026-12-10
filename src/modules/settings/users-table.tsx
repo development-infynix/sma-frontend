@@ -9,6 +9,7 @@ const roleLabel: Record<Role, string> = {
   cluster: 'Cluster manager',
   manager: 'Salon manager',
   staff: 'Staff',
+  hr: 'HR',
 }
 
 function plural(count: number, one: string, many: string) {

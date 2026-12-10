@@ -14,6 +14,7 @@ export const MENU_KEYS = [
   'incentives',
   'checklists',
   'reports',
+  'leaves',
 ] as const
 export type MenuKey = (typeof MENU_KEYS)[number]
 
@@ -38,7 +39,7 @@ export type ScreenKey = MenuKey | 'settings'
 export type ScreenPath = `/${ScreenKey}`
 
 /** The roles whose menus can be changed. */
-export const MENU_ROLES = ['cluster', 'manager', 'staff'] as const
+export const MENU_ROLES = ['cluster', 'manager', 'staff', 'hr'] as const
 export type MenuRole = (typeof MENU_ROLES)[number]
 
 const labels: Record<ScreenKey, string> = {
@@ -54,6 +55,7 @@ const labels: Record<ScreenKey, string> = {
   incentives: 'Incentives',
   checklists: 'Checklists',
   reports: 'Reports',
+  leaves: 'Leaves',
   settings: 'Settings',
 }
 
@@ -66,13 +68,18 @@ export function tabLabel(key: SalesTab): string {
   return key === 'sales:targets' ? 'Targets' : 'Payments'
 }
 
-/** Menus or tabs a role may never have: staff cannot manage accounts (BR-39), fill in the checklist, or see targets (S16). */
+/**
+ * Menus or tabs a role may never have: staff cannot manage accounts (BR-39), fill in the checklist,
+ * or see targets (S16); HR has Leaves only (leave-module.md L17).
+ */
 export function isLocked(role: MenuRole, key: PermissionKey): boolean {
+  if (role === 'hr') return key !== 'leaves'
   return role === 'staff' && (key === 'staff' || key === 'checklists' || key === 'sales:targets')
 }
 
-/** Why a menu is locked for staff. */
-export function lockedReason(key: PermissionKey): string {
+/** Why a menu is locked for that role. */
+export function lockedReason(role: MenuRole, key: PermissionKey): string {
+  if (role === 'hr') return 'HR handles leave only.'
   if (key === 'checklists') return 'The salon manager fills in the checklist.'
   if (key === 'sales:targets') return 'Staff never get targets.'
   return 'Staff cannot manage accounts.'
@@ -80,7 +87,7 @@ export function lockedReason(key: PermissionKey): string {
 
 const adminScreens: ScreenKey[] = [
   'dashboard', 'sales', 'clients', 'approvals', 'calendar', 'deepclean', 'contests',
-  'incentives', 'checklists', 'reports', 'settings',
+  'incentives', 'checklists', 'reports', 'leaves', 'settings',
 ]
 
 /** The order each role's usual menus appear in; any others they are given follow. */
@@ -91,6 +98,7 @@ const usualOrder: Record<MenuRole, MenuKey[]> = {
   ],
   manager: ['checklists', 'reports', 'sales', 'clients', 'calendar', 'deepclean', 'contests', 'history', 'staff'],
   staff: ['reports', 'calendar'],
+  hr: ['leaves'],
 }
 
 /** A menu with tabs shows only when it is on and at least one of its tabs is. */
@@ -112,7 +120,11 @@ export function screensFor(actor: Actor): ScreenKey[] {
 /** Their usual starting screen, or the first one they still have. */
 export function landingRoute(actor: Actor): ScreenPath {
   const screens = screensFor(actor)
-  const usual = actor.role === 'staff' ? 'calendar' : actor.role === 'manager' ? 'checklists' : 'dashboard'
+  const usual =
+    actor.role === 'staff' ? 'calendar'
+    : actor.role === 'manager' ? 'checklists'
+    : actor.role === 'hr' ? 'leaves'
+    : 'dashboard'
   return `/${screens.includes(usual) ? usual : (screens[0] ?? usual)}`
 }
 

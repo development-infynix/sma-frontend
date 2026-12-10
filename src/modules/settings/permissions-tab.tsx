@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@ui-sdk/react/button'
-import { MdGroups, MdHub, MdStorefront } from 'react-icons/md'
+import { MdBadge, MdGroups, MdHub, MdStorefront } from 'react-icons/md'
 import { listPermissions, type Permissions } from '@/api/permissions'
 import { ApiError } from '@/api/session'
 import type { UserRow } from '@/api/users'
@@ -12,6 +12,7 @@ const roles = {
   cluster: { name: 'Cluster manager', one: 'cluster manager', many: 'cluster managers', icon: MdHub },
   manager: { name: 'Salon manager', one: 'salon manager', many: 'salon managers', icon: MdStorefront },
   staff: { name: 'Staff', one: 'staff member', many: 'staff members', icon: MdGroups },
+  hr: { name: 'HR', one: 'HR account', many: 'HR accounts', icon: MdBadge },
 } satisfies Record<MenuRole, object>
 
 /** Admin only: which sidebar menus each role has (BR-42). A card per role opens its menus. */

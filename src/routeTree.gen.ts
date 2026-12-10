@@ -21,6 +21,7 @@ import { Route as AuthedDashboardRouteImport } from './routes/_authed/dashboard'
 import { Route as AuthedDeepcleanRouteImport } from './routes/_authed/deepclean'
 import { Route as AuthedHistoryRouteImport } from './routes/_authed/history'
 import { Route as AuthedIncentivesRouteImport } from './routes/_authed/incentives'
+import { Route as AuthedLeavesRouteImport } from './routes/_authed/leaves'
 import { Route as AuthedNotificationsRouteImport } from './routes/_authed/notifications'
 import { Route as AuthedRecordsRouteImport } from './routes/_authed/records'
 import { Route as AuthedReportsRouteImport } from './routes/_authed/reports'
@@ -89,6 +90,11 @@ const AuthedIncentivesRoute = AuthedIncentivesRouteImport.update({
   path: '/incentives',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedLeavesRoute = AuthedLeavesRouteImport.update({
+  id: '/leaves',
+  path: '/leaves',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedNotificationsRoute = AuthedNotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
@@ -142,6 +148,7 @@ export interface FileRoutesByFullPath {
   '/deepclean': typeof AuthedDeepcleanRoute
   '/history': typeof AuthedHistoryRoute
   '/incentives': typeof AuthedIncentivesRoute
+  '/leaves': typeof AuthedLeavesRoute
   '/notifications': typeof AuthedNotificationsRoute
   '/records': typeof AuthedRecordsRoute
   '/reports': typeof AuthedReportsRoute
@@ -163,6 +170,7 @@ export interface FileRoutesByTo {
   '/deepclean': typeof AuthedDeepcleanRoute
   '/history': typeof AuthedHistoryRoute
   '/incentives': typeof AuthedIncentivesRoute
+  '/leaves': typeof AuthedLeavesRoute
   '/notifications': typeof AuthedNotificationsRoute
   '/records': typeof AuthedRecordsRoute
   '/reports': typeof AuthedReportsRoute
@@ -186,6 +194,7 @@ export interface FileRoutesById {
   '/_authed/deepclean': typeof AuthedDeepcleanRoute
   '/_authed/history': typeof AuthedHistoryRoute
   '/_authed/incentives': typeof AuthedIncentivesRoute
+  '/_authed/leaves': typeof AuthedLeavesRoute
   '/_authed/notifications': typeof AuthedNotificationsRoute
   '/_authed/records': typeof AuthedRecordsRoute
   '/_authed/reports': typeof AuthedReportsRoute
@@ -209,6 +218,7 @@ export interface FileRouteTypes {
     | '/deepclean'
     | '/history'
     | '/incentives'
+    | '/leaves'
     | '/notifications'
     | '/records'
     | '/reports'
@@ -230,6 +240,7 @@ export interface FileRouteTypes {
     | '/deepclean'
     | '/history'
     | '/incentives'
+    | '/leaves'
     | '/notifications'
     | '/records'
     | '/reports'
@@ -252,6 +263,7 @@ export interface FileRouteTypes {
     | '/_authed/deepclean'
     | '/_authed/history'
     | '/_authed/incentives'
+    | '/_authed/leaves'
     | '/_authed/notifications'
     | '/_authed/records'
     | '/_authed/reports'
@@ -354,6 +366,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedIncentivesRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/leaves': {
+      id: '/_authed/leaves'
+      path: '/leaves'
+      fullPath: '/leaves'
+      preLoaderRoute: typeof AuthedLeavesRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/notifications': {
       id: '/_authed/notifications'
       path: '/notifications'
@@ -423,6 +442,7 @@ interface AuthedRouteChildren {
   AuthedDeepcleanRoute: typeof AuthedDeepcleanRoute
   AuthedHistoryRoute: typeof AuthedHistoryRoute
   AuthedIncentivesRoute: typeof AuthedIncentivesRoute
+  AuthedLeavesRoute: typeof AuthedLeavesRoute
   AuthedNotificationsRoute: typeof AuthedNotificationsRoute
   AuthedRecordsRoute: typeof AuthedRecordsRoute
   AuthedReportsRoute: typeof AuthedReportsRoute
@@ -443,6 +463,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedDeepcleanRoute: AuthedDeepcleanRoute,
   AuthedHistoryRoute: AuthedHistoryRoute,
   AuthedIncentivesRoute: AuthedIncentivesRoute,
+  AuthedLeavesRoute: AuthedLeavesRoute,
   AuthedNotificationsRoute: AuthedNotificationsRoute,
   AuthedRecordsRoute: AuthedRecordsRoute,
   AuthedReportsRoute: AuthedReportsRoute,

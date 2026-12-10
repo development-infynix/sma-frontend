@@ -11,6 +11,7 @@ import {
   DrawerTrigger,
 } from '@ui-sdk/react/drawer'
 import { LogOut, Menu as MenuIcon, PanelLeft, X } from 'lucide-react'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/react/tooltip'
 import { FaRegPenToSquare } from 'react-icons/fa6'
 import { Alert } from '@/defaultcomponents/alert'
 import { ThemeToggle } from '@/defaultcomponents/theme-toggle'
@@ -24,6 +25,7 @@ const roleLabel: Record<Role, string> = {
   cluster: 'Cluster',
   manager: 'Manager',
   staff: 'Staff',
+  hr: 'HR',
 }
 
 const ICON_SIZE = 18
@@ -49,27 +51,42 @@ type NavItem = { key: ReturnType<typeof screensFor>[number]; label: string; to: 
 type NavListProps = {
   items: NavItem[]
   onNavigate?: () => void
+  /** Collapsed rail: rows are icons only, so each one names itself in a tooltip. */
+  tips?: boolean
 }
 
-function NavList({ items, onNavigate }: NavListProps) {
+function NavList({ items, onNavigate, tips = false }: NavListProps) {
   return (
     <ul className="shell-nav__list">
       {items.map((item) => {
+        const linkProps = {
+          activeOptions: { exact: true },
+          activeProps: { 'aria-current': 'page' as const },
+          className: 'shell-nav__link',
+          onClick: onNavigate,
+          to: item.to,
+        }
+        const content = (
+          <>
+            <span className="shell-nav__icon">
+              <MenuGlyph menu={item.key} size={ICON_SIZE} />
+            </span>
+            <span className="shell-nav__label">{item.label}</span>
+          </>
+        )
+
         return (
           <li key={item.to}>
-            <Link
-              activeOptions={{ exact: true }}
-              activeProps={{ 'aria-current': 'page' }}
-              className="shell-nav__link"
-              onClick={onNavigate}
-              title={item.label}
-              to={item.to}
-            >
-              <span className="shell-nav__icon">
-                <MenuGlyph menu={item.key} size={ICON_SIZE} />
-              </span>
-              <span className="shell-nav__label">{item.label}</span>
-            </Link>
+            {tips ? (
+              <Tooltip type="label" delay={120} closeDelay={60}>
+                <TooltipTrigger render={<Link {...linkProps} />}>{content}</TooltipTrigger>
+                <TooltipContent className="shell-nav__tip" side="right" sideOffset={14}>
+                  {item.label}
+                </TooltipContent>
+              </Tooltip>
+            ) : (
+              <Link {...linkProps}>{content}</Link>
+            )}
           </li>
         )
       })}
@@ -183,7 +200,7 @@ export function AppShell({ actor }: AppShellProps) {
         </div>
 
         <nav className="shell-nav" aria-label="Primary navigation">
-          <NavList items={items} />
+          <NavList items={items} tips={collapsed} />
         </nav>
 
         {account}

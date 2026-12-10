@@ -145,6 +145,43 @@ function OffDayIllustration() {
   return <span className="empty-state__art empty-state__art--scene" aria-hidden="true" dangerouslySetInnerHTML={{ __html: offDayArt }} />
 }
 
+/**
+ * The illustration for leave: a wall calendar with a run of days booked off, beside a packed
+ * suitcase. Drawn with design tokens, so it follows the theme (design.md §2).
+ */
+function LeavesIllustration() {
+  const cells = [0, 1, 2, 3].flatMap((col) => [0, 1, 2].map((row) => ({ x: 31 + col * 17, y: 46 + row * 15, key: `${col}-${row}` })))
+  return (
+    <svg className="empty-state__art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      {/* Soft ground shadow */}
+      <ellipse cx="80" cy="108" rx="56" ry="6" fill="var(--line)" />
+      {/* Wall calendar: page, header band, rings */}
+      <rect x="22" y="18" width="82" height="84" rx="8" fill="var(--surface)" stroke="var(--line-strong)" strokeWidth="2" />
+      <path d="M22 26 a8 8 0 0 1 8 -8 H96 a8 8 0 0 1 8 8 V36 H22 Z" fill="var(--accent-soft)" stroke="var(--line-strong)" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M42 12 V24 M84 12 V24" stroke="var(--line-strong)" strokeWidth="4" strokeLinecap="round" />
+      <rect x="52" y="24" width="22" height="5" rx="2.5" fill="var(--accent)" opacity="0.7" />
+      {/* Days */}
+      {cells.map((cell) => (
+        <rect key={cell.key} x={cell.x} y={cell.y} width="11" height="9" rx="2.5" fill="var(--line)" />
+      ))}
+      {/* The days off: a highlighted run across the middle row */}
+      <rect x="44" y="58" width="49" height="15" rx="7.5" fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth="2" />
+      <circle cx="53.5" cy="65.5" r="3" fill="var(--accent)" />
+      <circle cx="68.5" cy="65.5" r="3" fill="var(--accent)" />
+      <circle cx="83.5" cy="65.5" r="3" fill="var(--accent)" />
+      {/* Suitcase, standing in front of the calendar's corner */}
+      <g>
+        <path d="M112 62 V55 a4 4 0 0 1 4 -4 H128 a4 4 0 0 1 4 4 V62" fill="none" stroke="var(--line-strong)" strokeWidth="3" strokeLinecap="round" />
+        <rect x="100" y="62" width="44" height="38" rx="7" fill="var(--secondary)" stroke="var(--line-strong)" strokeWidth="2" />
+        <path d="M113 62 V100 M131 62 V100" stroke="var(--accent)" strokeWidth="4" />
+        <path d="M100 74 H144" stroke="var(--line-strong)" strokeWidth="2" opacity="0.5" />
+        <circle cx="108" cy="103" r="3" fill="var(--surface)" stroke="var(--line-strong)" strokeWidth="2" />
+        <circle cx="136" cy="103" r="3" fill="var(--surface)" stroke="var(--line-strong)" strokeWidth="2" />
+      </g>
+    </svg>
+  )
+}
+
 /** An empty state: a message (and an optional line under it), centred under its illustration. */
 export function EmptyState({
   message,
@@ -153,14 +190,14 @@ export function EmptyState({
 }: {
   message: string
   detail?: string
-  /** Which illustration: an empty checklist (default), a day off, reports, a search, payments or targets. */
-  art?: 'checklist' | 'off-day' | 'no-reports' | 'search' | 'payments' | 'targets'
+  /** Which illustration: an empty checklist (default), a day off, reports, a search, payments, targets or leave. */
+  art?: 'checklist' | 'off-day' | 'no-reports' | 'search' | 'payments' | 'targets' | 'no-leaves'
 }) {
   return (
     <div className="empty-state">
       {art === 'off-day' ? <OffDayIllustration /> : art === 'no-reports' ? (
         <img className="empty-state__art empty-state__art--scene" src={noReportsArt} alt="" />
-      ) : art === 'search' ? <SearchIllustration /> : art === 'payments' ? <PaymentsIllustration /> : art === 'targets' ? <TargetsIllustration /> : <EmptyIllustration />}
+      ) : art === 'no-leaves' ? <LeavesIllustration /> : art === 'search' ? <SearchIllustration /> : art === 'payments' ? <PaymentsIllustration /> : art === 'targets' ? <TargetsIllustration /> : <EmptyIllustration />}
       <p className={detail ? 'empty-state__title' : 'empty-state__text'}>{message}</p>
       {detail && <p className="empty-state__text">{detail}</p>}
     </div>

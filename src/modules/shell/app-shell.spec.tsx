@@ -29,6 +29,7 @@ vi.mock('@/api/session', async (importOriginal) => {
 })
 
 const expectedNavigation: Record<Role, string[]> = {
+  hr: ['Leaves'],
   staff: ['Calendar'],
   manager: [
     'Sales',
@@ -59,12 +60,14 @@ const expectedNavigation: Record<Role, string[]> = {
     'Incentives',
     'Checklists',
     'Reports',
+    'Leaves',
     'Settings',
   ],
 }
 
 const defaultMenus: Record<Role, MenuKey[]> = {
   admin: [],
+  hr: ['leaves'],
   staff: ['calendar'],
   manager: ['sales', 'calendar', 'deepclean', 'contests', 'history', 'staff'],
   cluster: ['dashboard', 'sales', 'calendar', 'deepclean', 'contests', 'approvals', 'incentives'],
@@ -213,6 +216,19 @@ describe('authenticated routes', () => {
     await openRole(role)
     await userEvent.setup().click(screen.getByRole('button', { name: 'Change password' }))
     expect(screen.getByRole('dialog', { name: 'Change password' })).toBeTruthy()
+  })
+
+  it('names a collapsed-rail icon in a tooltip, and drops the tips once expanded', async () => {
+    const user = userEvent.setup()
+    await openRole('manager')
+    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    const rail = screen.getByRole('navigation', { name: 'Primary navigation' })
+
+    await user.hover(within(rail).getByRole('link', { name: 'Sales' }))
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Sales')
+
+    await user.click(screen.getByRole('button', { name: 'Expand sidebar' }))
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
   })
 
   it('asks before signing out, and Cancel keeps the session', async () => {

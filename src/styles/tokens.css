@@ -64,10 +64,6 @@
   --toggle-bevel-light: rgb(255 255 255 / 0.95);
   --toggle-bevel-dark: rgb(133 121 106 / 0.55);
 
-  /* Neumorphic (soft UI) highlight + shade: an element the same colour as its
-     surface, shaped only by a light glow top-left and a soft shade bottom-right. */
-  --neu-light: rgb(255 255 255 / 0.85);
-  --neu-shade: rgb(133 121 106 / 0.38);
   /* Recessed tracks (Settings tabs, phone theme/menu pill): inner highlight. */
   --track-light: var(--toggle-shadow-light);
   --track-rim: var(--toggle-rim);
@@ -199,8 +195,6 @@
   --card-bg: var(--bg);
   --card-head-bg: var(--surface-2);
 
-  --neu-light: rgb(255 255 255 / 0.06);
-  --neu-shade: rgb(0 0 0 / 0.55);
   /* Much softer than the toggle's 0.16 glow, which reads as a white halo on dark tracks. */
   --track-light: rgb(255 255 255 / 0.05);
   --track-rim: color-mix(in srgb, var(--surface) 88%, var(--color-pure-white));

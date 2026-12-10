@@ -92,7 +92,7 @@ function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormP
                       <span id={`menu-${key}`}>{menuLabel(key)}</span>
                       {locked && (
                         <span id={`menu-${key}-why`} className="menu-switch__why">
-                          {lockedReason(key)}
+                          {lockedReason(role, key)}
                         </span>
                       )}
                     </span>
@@ -117,7 +117,7 @@ function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormP
                               <span id={`menu-${tab}`}>{tabLabel(tab)}</span>
                               {tabLocked && (
                                 <span id={`menu-${tab}-why`} className="menu-switch__why">
-                                  {lockedReason(tab)}
+                                  {lockedReason(role, tab)}
                                 </span>
                               )}
                             </span>

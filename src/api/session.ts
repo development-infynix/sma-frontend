@@ -1,6 +1,6 @@
 import type { PermissionKey } from '@/lib/menus'
 
-export type Role = 'admin' | 'cluster' | 'manager' | 'staff'
+export type Role = 'admin' | 'cluster' | 'manager' | 'staff' | 'hr'
 
 export type Actor = {
   id: string

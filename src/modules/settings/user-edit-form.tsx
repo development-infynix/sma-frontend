@@ -21,6 +21,7 @@ const ROLES: Array<{ value: Role; label: string; hint: string }> = [
   { value: 'manager', label: 'Salon manager', hint: 'Runs one salon' },
   { value: 'cluster', label: 'Cluster manager', hint: 'Supervises a group of salons' },
   { value: 'staff', label: 'Staff', hint: 'Works at one salon' },
+  { value: 'hr', label: 'HR', hint: 'Handles leave for every salon' },
   { value: 'admin', label: 'Admin', hint: 'Only one admin account' },
 ]
 

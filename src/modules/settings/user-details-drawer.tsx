@@ -19,6 +19,7 @@ const roleLabel: Record<Role, string> = {
   cluster: 'Cluster manager',
   manager: 'Salon manager',
   staff: 'Staff',
+  hr: 'HR',
 }
 
 const scopeLabel: Record<Role, string> = {
@@ -26,6 +27,7 @@ const scopeLabel: Record<Role, string> = {
   cluster: 'Salons in their cluster',
   manager: 'Their own salon',
   staff: 'Their own work',
+  hr: 'Leave, for every salon',
 }
 
 const allocationLabel: Record<Role, string> = {
@@ -33,6 +35,7 @@ const allocationLabel: Record<Role, string> = {
   cluster: 'Supervises',
   manager: 'Manages',
   staff: 'Works at',
+  hr: '',
 }
 
 type UserDetailsDrawerProps = {

@@ -8,6 +8,7 @@ const roleNames: Record<Role, string> = {
   cluster: 'cluster manager',
   manager: 'salon manager',
   staff: 'staff',
+  hr: 'HR',
 }
 
 const fieldNames: Record<string, string> = {

@@ -3,6 +3,7 @@ import { BiCalendar } from 'react-icons/bi'
 import { FaClipboardList, FaListUl } from 'react-icons/fa'
 import { GiBroom } from 'react-icons/gi'
 import {
+  MdEventBusy,
   MdContacts,
   MdEmojiEvents,
   MdGroups,
@@ -41,6 +42,7 @@ const icons: Record<ScreenKey, NavIconSpec> = {
   staff: { icon: MdGroups, scale: 1 },
   checklists: { icon: FaListUl, scale: 0.9 },
   reports: { icon: FaClipboardList, scale: 0.9 },
+  leaves: { icon: MdEventBusy, scale: 1.02 },
   settings: { icon: MdSettings, scale: 1.02 },
 }
 

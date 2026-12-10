@@ -13,7 +13,18 @@ import { monthLabel, monthOptions } from './labels'
 export const ALL = '__all__'
 
 /** The month picker; `note` (e.g. "Open until 5 Dec") shows at the foot of its menu and in its tooltip. */
-export function MonthFilter({ value, note, onChange }: { value: string; note?: string; onChange: (month: string) => void }) {
+export function MonthFilter({
+  value,
+  note,
+  menuClassName,
+  onChange,
+}: {
+  value: string
+  note?: string
+  /** Extra class on the open list (Leaves styles it as the Reports popups). */
+  menuClassName?: string
+  onChange: (month: string) => void
+}) {
   const options = useMemo(() => monthOptions(), [])
   const label = monthLabel(value)
   return (
@@ -23,7 +34,7 @@ export function MonthFilter({ value, note, onChange }: { value: string; note?: s
         <span className="settings-tabs__action-label">{label}</span>
         <ChevronDown className="filter-chevron" aria-hidden="true" size={16} />
       </SelectTrigger>
-      <SelectContent className="clients-filter__menu sales-month-menu">
+      <SelectContent className={`clients-filter__menu sales-month-menu${menuClassName ? ` ${menuClassName}` : ''}`} align={menuClassName ? 'end' : undefined} sideOffset={menuClassName ? 8 : undefined}>
         {options.map((option) => (
           <SelectItem key={option.value} value={option.value}>
             {option.label}

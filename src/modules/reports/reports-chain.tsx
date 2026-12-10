@@ -1,3 +1,4 @@
+import type { Role } from '@/api/session'
 import { Check } from 'lucide-react'
 import type { ReportChainStep } from '@/api/reports'
 import { formatTime } from '@/lib/dates'
@@ -17,7 +18,7 @@ export function ReportChain({
   approving,
 }: {
   chain: ReportChainStep[]
-  role: 'admin' | 'cluster' | 'manager' | 'staff'
+  role: Role
   onApprove: (step: ReportChainStep) => void
   approving: boolean
 }) {
