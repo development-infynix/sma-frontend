@@ -3,30 +3,12 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
 import type { Actor, SalonSummary } from '@/api/session'
 import { EmptyState } from '@/defaultcomponents/empty-state'
 import { tabLabel, type SalesTab } from '@/lib/menus'
+import { useStoredTab } from '@/lib/stored-tab'
 import { PaymentsPanel } from './payments-panel'
 import { TargetsPanel } from './targets-panel'
 
 /** Payments first (the daily tab), then Targets. */
 const ORDER: SalesTab[] = ['sales:payments', 'sales:targets']
-
-const TAB_KEY = 'sales:tab'
-
-function readTab(): SalesTab | null {
-  try {
-    const stored = localStorage.getItem(TAB_KEY)
-    return ORDER.includes(stored as SalesTab) ? (stored as SalesTab) : null
-  } catch {
-    return null
-  }
-}
-
-function saveTab(tab: SalesTab) {
-  try {
-    localStorage.setItem(TAB_KEY, tab)
-  } catch {
-    // Storage off (private mode): the tab simply is not remembered.
-  }
-}
 
 /**
  * Sales (sales-module.md): one bar, as Clients and Checklists: the tabs this person has on the left,
@@ -35,7 +17,7 @@ function saveTab(tab: SalesTab) {
 export function SalesPage({ actor, salons }: { actor: Actor; salons: SalonSummary[] }) {
   const allowed = ORDER.filter((tab) => actor.role === 'admin' || actor.menus.includes(tab))
   // The last tab opened, kept in this browser so a reload reopens it (a tab no longer allowed is ignored).
-  const [chosen, setChosen] = useState<SalesTab | null>(readTab)
+  const [current, setCurrent] = useStoredTab<SalesTab>('sales:tab', allowed)
   const [actions, setActions] = useState<HTMLDivElement | null>(null)
 
   if (!allowed.length) {
@@ -46,13 +28,8 @@ export function SalesPage({ actor, salons }: { actor: Actor; salons: SalonSummar
     )
   }
 
-  const current = chosen && allowed.includes(chosen) ? chosen : allowed[0]!
-
   return (
-    <Tabs className="settings-tabs sales-page" value={current} onValueChange={(value) => {
-        setChosen(value as SalesTab)
-        saveTab(value as SalesTab)
-      }}>
+    <Tabs className="settings-tabs sales-page" value={current} onValueChange={(value) => setCurrent(value as SalesTab)}>
       <div className="settings-tabs__bar sales-bar">
         <TabsList aria-label="Sales sections">
           {allowed.map((key) => (

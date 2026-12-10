@@ -38,4 +38,8 @@ document.head.append(
   }),
 )
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  // Pages remember their open tab in localStorage; each test starts from the default tab.
+  localStorage.clear()
+})

@@ -24,6 +24,10 @@ import { DayStatusPill } from './day-status'
 import { DayCards } from './day-cards'
 import { ListEditorDrawer } from './list-editor-drawer'
 import { TodayChecklist } from './today-checklist'
+import { useStoredTab } from '@/lib/stored-tab'
+
+/** Today first; the last one opened is reopened on reload. */
+const CHECKLIST_TABS = ['today', 'past'] as const
 
 type Pages = { items: DaySummary[]; nextBefore: string | null }
 
@@ -219,13 +223,13 @@ function SalonDays({ role, salons, initial }: { role: Role; salons: SalonSummary
 
 /** The salon manager: today's checklist, and their salon's past days. */
 function ManagerChecklist({ initial }: { initial: Day }) {
-  const [section, setSection] = useState('today')
+  const [section, setSection] = useStoredTab('checklists:tab', CHECKLIST_TABS)
   const [day, setDay] = useState(initial)
   const view = useDayView(null, section === 'past')
 
 
   return (
-    <Tabs className="settings-tabs checklists-page" value={section} onValueChange={(value) => setSection(String(value))}>
+    <Tabs className="settings-tabs checklists-page" value={section} onValueChange={(value) => setSection(value as (typeof CHECKLIST_TABS)[number])}>
       <div className="settings-tabs__bar checklists-bar">
         <TabsList aria-label="Checklist sections">
           <TabsTab value="today">Today</TabsTab>

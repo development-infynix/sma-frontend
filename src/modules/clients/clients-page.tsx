@@ -18,6 +18,7 @@ import { ImportWizard } from './import-wizard'
 import { ImportsPanel } from './imports-panel'
 import { formatDate, mayDelete, mayImport, plural } from './labels'
 import { SearchDialog } from './search-dialog'
+import { useStoredTab } from '@/lib/stored-tab'
 
 const ALL = '__all__'
 
@@ -46,8 +47,11 @@ function writeSelection(ids: Set<string>) {
  * Clients (clients-module.md §2.7): the chain's directory and its spreadsheet imports, as two tabs.
  * Everyone with the menu searches and adds; managers edit in the drawer; admin deletes and imports.
  */
+/** Clients first; the last one opened is reopened on reload. */
+const CLIENT_TABS = ['clients', 'imports'] as const
+
 export function ClientsPage({ role, initial }: { role: Role; initial: ClientPage }) {
-  const [tab, setTab] = useState<'clients' | 'imports'>('clients')
+  const [tab, setTab] = useStoredTab('clients:tab', CLIENT_TABS)
   const [searching, setSearching] = useState(false)
   const [page, setPage] = useState(1)
   const [importId, setImportId] = useState(ALL)

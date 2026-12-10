@@ -243,7 +243,6 @@ describe('Sales payments', () => {
 
 describe('Sales tabs', () => {
   it('reopens the last tab after a reload', async () => {
-    localStorage.removeItem('sales:tab')
     api.listPayments.mockResolvedValue(page([]))
     api.getTargets.mockResolvedValue(view())
     const user = userEvent.setup()
@@ -254,6 +253,5 @@ describe('Sales tabs', () => {
 
     render(<SalesPage actor={admin} salons={salons} />)
     expect(screen.getByRole('tab', { name: 'Targets' }).getAttribute('aria-selected')).toBe('true')
-    localStorage.removeItem('sales:tab')
   })
 })
