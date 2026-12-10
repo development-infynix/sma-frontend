@@ -9,13 +9,33 @@ import { TargetsPanel } from './targets-panel'
 /** Payments first (the daily tab), then Targets. */
 const ORDER: SalesTab[] = ['sales:payments', 'sales:targets']
 
+const TAB_KEY = 'sales:tab'
+
+function readTab(): SalesTab | null {
+  try {
+    const stored = localStorage.getItem(TAB_KEY)
+    return ORDER.includes(stored as SalesTab) ? (stored as SalesTab) : null
+  } catch {
+    return null
+  }
+}
+
+function saveTab(tab: SalesTab) {
+  try {
+    localStorage.setItem(TAB_KEY, tab)
+  } catch {
+    // Storage off (private mode): the tab simply is not remembered.
+  }
+}
+
 /**
  * Sales (sales-module.md): one bar, as Clients and Checklists: the tabs this person has on the left,
  * the open tab's filters and action on the right (each panel renders them into `actions`).
  */
 export function SalesPage({ actor, salons }: { actor: Actor; salons: SalonSummary[] }) {
   const allowed = ORDER.filter((tab) => actor.role === 'admin' || actor.menus.includes(tab))
-  const [chosen, setChosen] = useState<SalesTab | null>(null)
+  // The last tab opened, kept in this browser so a reload reopens it (a tab no longer allowed is ignored).
+  const [chosen, setChosen] = useState<SalesTab | null>(readTab)
   const [actions, setActions] = useState<HTMLDivElement | null>(null)
 
   if (!allowed.length) {
@@ -29,7 +49,10 @@ export function SalesPage({ actor, salons }: { actor: Actor; salons: SalonSummar
   const current = chosen && allowed.includes(chosen) ? chosen : allowed[0]!
 
   return (
-    <Tabs className="settings-tabs sales-page" value={current} onValueChange={(value) => setChosen(value as SalesTab)}>
+    <Tabs className="settings-tabs sales-page" value={current} onValueChange={(value) => {
+        setChosen(value as SalesTab)
+        saveTab(value as SalesTab)
+      }}>
       <div className="settings-tabs__bar sales-bar">
         <TabsList aria-label="Sales sections">
           {allowed.map((key) => (

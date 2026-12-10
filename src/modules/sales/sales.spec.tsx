@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Payment, PaymentPage, TargetsView } from '@/api/sales'
 import type { Actor, SalonSummary } from '@/api/session'
 import { PaymentsPanel } from './payments-panel'
+import { SalesPage } from './sales-page'
 import { TargetsPanel } from './targets-panel'
 import { indiaMonth } from './labels'
 
@@ -237,5 +238,22 @@ describe('Sales payments', () => {
     await waitFor(() =>
       expect(api.recordPayment).toHaveBeenCalledWith(expect.objectContaining({ clientId: 'cl1', salonId: 's1', service: 1000, product: 200, method: 'cash' })),
     )
+  })
+})
+
+describe('Sales tabs', () => {
+  it('reopens the last tab after a reload', async () => {
+    localStorage.removeItem('sales:tab')
+    api.listPayments.mockResolvedValue(page([]))
+    api.getTargets.mockResolvedValue(view())
+    const user = userEvent.setup()
+    const first = render(<SalesPage actor={admin} salons={salons} />)
+    expect(screen.getByRole('tab', { name: 'Payments' }).getAttribute('aria-selected')).toBe('true')
+    await user.click(screen.getByRole('tab', { name: 'Targets' }))
+    first.unmount()
+
+    render(<SalesPage actor={admin} salons={salons} />)
+    expect(screen.getByRole('tab', { name: 'Targets' }).getAttribute('aria-selected')).toBe('true')
+    localStorage.removeItem('sales:tab')
   })
 })

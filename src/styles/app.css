@@ -1059,15 +1059,17 @@ input {
   min-height: 44px;
 }
 
-/* Checklists (every role): the page fits the window, so the window never scrolls. The bar of tabs, salon
-   picker, calendar and Edit checklists stays on top; only the cards area under it scrolls, with the app's thin
-   scrollbar (as the sidebar). The scroller's padding keeps the cards' shadows from being clipped. */
-.checklists-page {
+/* Checklists and Sales (every role): the page fits the window, so the window never scrolls. The bar of
+   tabs, filters and actions stays on top; only the area under it scrolls, with the app's thin scrollbar (as
+   the sidebar). The scroller's padding keeps the cards' shadows from being clipped. */
+.checklists-page,
+.sales-page {
   grid-template-rows: auto minmax(0, 1fr);
   height: calc(100dvh - 64px - 2 * var(--space-6));
 }
 
-.checklists-page > :not(.checklists-bar) {
+.checklists-page > :not(.checklists-bar),
+.sales-page > :not(.sales-bar) {
   min-height: 0;
   margin: calc(-1 * var(--space-3));
   padding: var(--space-3);
@@ -1077,12 +1079,14 @@ input {
 }
 
 @media (max-width: 959px) {
-  .checklists-page {
+  .checklists-page,
+  .sales-page {
     height: calc(100dvh - 56px - 2 * var(--space-4) - env(safe-area-inset-bottom));
   }
 
-  /* Phones pin every tab bar to the window; this page's bar needs no pinning. */
-  .settings-tabs__bar.checklists-bar {
+  /* Phones pin every tab bar to the window; these pages' bars need no pinning. */
+  .settings-tabs__bar.checklists-bar,
+  .settings-tabs__bar.sales-bar {
     position: static;
     margin: 0;
     padding: 0;
