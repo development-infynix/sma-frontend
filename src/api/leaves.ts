@@ -1,6 +1,6 @@
 import { requestData } from './session'
 
-export type LeaveType = 'casual' | 'sick' | 'earned' | 'emergency' | 'comp_off' | 'unpaid' | 'parental'
+export type LeaveType = 'casual' | 'sick' | 'emergency' | 'comp_off' | 'unpaid'
 export type LeaveStatus = 'pending' | 'hr_approved' | 'approved' | 'rejected' | 'cancelled'
 export type Half = 'full' | 'first' | 'second'
 export type AttendanceMark = 'onsite' | 'unapproved'
@@ -79,11 +79,9 @@ export type LeaveHistoryEntry = {
 export const LEAVE_TYPES: Array<{ value: LeaveType; label: string }> = [
   { value: 'casual', label: 'Casual leave' },
   { value: 'sick', label: 'Sick leave' },
-  { value: 'earned', label: 'Earned / annual leave' },
   { value: 'emergency', label: 'Emergency leave' },
   { value: 'comp_off', label: 'Comp off' },
   { value: 'unpaid', label: 'Unpaid leave' },
-  { value: 'parental', label: 'Maternity / paternity leave' },
 ]
 
 export function leaveTypeLabel(type: LeaveType): string {
