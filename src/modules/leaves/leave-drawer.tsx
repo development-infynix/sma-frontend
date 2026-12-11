@@ -20,7 +20,7 @@ import { ApiError } from '@/api/session'
 import { Loader } from '@/defaultcomponents/loader'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
-import { daysLabel, leaveDates, moment, STATUS_LABEL } from './labels'
+import { daysLabel, leaveDates, moment, statusLabel } from './labels'
 
 /**
  * One application as a thread (leave-module.md): Requested, then each attachment, HR's step and
@@ -67,7 +67,7 @@ export function LeaveDetailsDrawer({
       <DrawerBackdrop className="shell-drawer__backdrop" />
       <DrawerContent className="user-drawer event-drawer">
         <div className="user-drawer__head user-drawer__head--compact">
-          <DrawerTitle className="user-drawer__title">{data?.person.name ?? leave?.person.name ?? 'Leave'}</DrawerTitle>
+          <DrawerTitle className="user-drawer__title">{data?.person.name ?? leave?.person.name ?? 'Off day'}</DrawerTitle>
           <DrawerClose className="shell-icon-button" aria-label="Close details" title="Close" disabled={busy}>
             <X aria-hidden="true" size={20} />
           </DrawerClose>
@@ -86,7 +86,7 @@ export function LeaveDetailsDrawer({
               <p className="leave-thread__status">
                 {leaveTypeLabel(data.type)} · {daysLabel(data.days)} ·{' '}
                 <span className="leaves-status" data-status={data.status}>
-                  {STATUS_LABEL[data.status]}
+                  {statusLabel(data)}
                 </span>
               </p>
               <Thread
@@ -190,7 +190,7 @@ function Thread({
               <dl className="leave-step__rows">
                 <div><dt>Days</dt><dd>{daysLabel(leave.days)}</dd></div>
                 <div><dt>Salon</dt><dd>{leave.salon?.name ?? 'Cluster manager'}</dd></div>
-                <div><dt>Reason</dt><dd>{leave.reason}</dd></div>
+                {leave.reason && <div><dt>Reason</dt><dd>{leave.reason}</dd></div>}
               </dl>
             </details>
           ),

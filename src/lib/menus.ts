@@ -55,7 +55,7 @@ const labels: Record<ScreenKey, string> = {
   incentives: 'Incentives',
   checklists: 'Checklists',
   reports: 'Reports',
-  leaves: 'Leaves',
+  leaves: 'Off days',
   settings: 'Settings',
 }
 
@@ -79,7 +79,7 @@ export function isLocked(role: MenuRole, key: PermissionKey): boolean {
 
 /** Why a menu is locked for that role. */
 export function lockedReason(role: MenuRole, key: PermissionKey): string {
-  if (role === 'hr') return 'HR handles leave only.'
+  if (role === 'hr') return 'HR handles off days only.'
   if (key === 'checklists') return 'The salon manager fills in the checklist.'
   if (key === 'sales:targets') return 'Staff never get targets.'
   return 'Staff cannot manage accounts.'

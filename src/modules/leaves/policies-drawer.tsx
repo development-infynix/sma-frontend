@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Button } from '@ui-sdk/react/button'
+import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { Input } from '@ui-sdk/react/input'
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio'
-import { Check, Plus, Trash2, X } from 'lucide-react'
-import { getLeavePolicies, LEAVE_TYPES, leaveTypeLabel, saveLeavePolicies, type LeavePolicy, type LeaveSettings, type LeaveType } from '@/api/leaves'
+import { Check, X } from 'lucide-react'
+import { getLeavePolicies, LEAVE_TYPES, leaveTypeLabel, saveLeavePolicies, type LeaveSettings, type LeaveType } from '@/api/leaves'
 import { ApiError, type Actor } from '@/api/session'
 import { Loader } from '@/defaultcomponents/loader'
 import { toast } from '@/lib/toast'
@@ -88,8 +89,8 @@ function days(count: number): string {
 }
 
 /**
- * Leave policies: everyone reads them; admin edits the notice, the medical-report rule, the leave
- * types on offer and the written policies.
+ * Leave policies: everyone reads them; admin edits the rules (notice, casual leave per month,
+ * deleting, types on offer, approval, documents).
  */
 export function LeavePoliciesDrawer({
   open,
@@ -121,8 +122,8 @@ export function LeavePoliciesDrawer({
       <DrawerBackdrop className="shell-drawer__backdrop" />
       <DrawerContent className="user-drawer">
         <div className="user-drawer__head user-drawer__head--compact">
-          <DrawerTitle className="user-drawer__title">{editing ? 'Edit leave policies' : 'Leave policies'}</DrawerTitle>
-          <DrawerClose className="shell-icon-button" aria-label="Close leave policies" title="Close" disabled={busy}>
+          <DrawerTitle className="user-drawer__title">{editing ? 'Edit off day policies' : 'Off day policies'}</DrawerTitle>
+          <DrawerClose className="shell-icon-button" aria-label="Close off day policies" title="Close" disabled={busy}>
             <X aria-hidden="true" size={20} />
           </DrawerClose>
         </div>
@@ -140,7 +141,7 @@ export function LeavePoliciesDrawer({
             onBusyChange={setBusy}
             onCancel={() => setEditing(false)}
             onSaved={(saved) => {
-              toast.success('Leave policies saved')
+              toast.success('Off day policies saved')
               setEditing(false)
               setVersion((value) => value + 1)
               onSaved?.(saved)
@@ -169,9 +170,14 @@ function PoliciesView({ settings }: { settings: LeaveSettings }) {
       <section className="drawer-card" aria-labelledby="policy-rules">
         <h3 id="policy-rules" className="drawer-card__title">Rules</h3>
         <dl className="drawer-card__rows">
+          <Row label="Casual leave">
+            {settings.casualPerMonth > 0
+              ? `${settings.casualPerMonth} a month per person. A rejected or cancelled one frees the place.`
+              : 'No monthly limit'}
+          </Row>
           <Row label="Prior notice">
             {settings.noticeDays > 0
-              ? `Apply at least ${days(settings.noticeDays)} before leave starts. Sick and emergency leave need no notice.`
+              ? `Apply at least ${days(settings.noticeDays)} before the off day starts. Sick and emergency leave need no notice.`
               : 'No notice needed'}
           </Row>
           <Row label="Medical certificate">
@@ -186,31 +192,18 @@ function PoliciesView({ settings }: { settings: LeaveSettings }) {
             {settings.adminApproval ? 'HR approves first, then admin. HR rejecting is final.' : "HR approves or rejects; HR's decision is final."}
           </Row>
           <Row label="Rejecting">Needs a note to the applicant</Row>
+          <Row label="Deleting">{settings.hrCanDelete ? 'Admin and HR can hard delete leave records' : 'Only admin can hard delete leave records'}</Row>
         </dl>
       </section>
 
       <section className="drawer-card" aria-labelledby="policy-types">
-        <h3 id="policy-types" className="drawer-card__title">Leave types</h3>
+        <h3 id="policy-types" className="drawer-card__title">Off day types</h3>
         <ul className="leaves-type-list">
           {settings.leaveTypes.map((type) => (
             <li key={type}>{leaveTypeLabel(type)}</li>
           ))}
         </ul>
       </section>
-
-      {settings.policies.length > 0 && (
-        <section className="drawer-card" aria-labelledby="policy-written">
-          <h3 id="policy-written" className="drawer-card__title">Policies</h3>
-          <ol className="leaves-policies">
-            {settings.policies.map((policy, index) => (
-              <li key={`${index}-${policy.title}`}>
-                <strong>{policy.title}</strong>
-                <span>{policy.text}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
 
       {settings.updatedBy && (
         <p className="leaves-policies__updated">
@@ -233,28 +226,27 @@ function PoliciesForm({
   onSaved: (settings: LeaveSettings) => void
 }) {
   const [notice, setNotice] = useState(String(settings.noticeDays))
+  const [casual, setCasual] = useState(String(settings.casualPerMonth))
   const [report, setReport] = useState(settings.sickReportRequired)
   const [proof, setProof] = useState(settings.emergencyProofRequired)
   const [adminStep, setAdminStep] = useState(settings.adminApproval)
+  const [hrDelete, setHrDelete] = useState(settings.hrCanDelete)
   const [types, setTypes] = useState<LeaveType[]>(settings.leaveTypes)
-  const [policies, setPolicies] = useState<LeavePolicy[]>(settings.policies)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const setPolicy = (index: number, change: Partial<LeavePolicy>) =>
-    setPolicies((current) => current.map((policy, at) => (at === index ? { ...policy, ...change } : policy)))
 
   async function save() {
     const noticeDays = Number(notice || 0)
     if (!Number.isInteger(noticeDays) || noticeDays < 0 || noticeDays > 60) return setError('Notice can be 0 to 60 days.')
-    if (!types.length) return setError('Keep at least one leave type available.')
-    const written = policies.map((policy) => ({ title: policy.title.trim(), text: policy.text.trim() })).filter((policy) => policy.title || policy.text)
-    if (written.some((policy) => !policy.title || !policy.text)) return setError('Give each policy a title and its text.')
+    const casualPerMonth = Number(casual || 0)
+    if (!Number.isInteger(casualPerMonth) || casualPerMonth < 0 || casualPerMonth > 31) return setError('Casual leave per month can be 0 to 31.')
+    if (!types.length) return setError('Keep at least one type available.')
     setPending(true)
     onBusyChange(true)
     setError(null)
     try {
-      onSaved(await saveLeavePolicies({ noticeDays, sickReportRequired: report, emergencyProofRequired: proof, adminApproval: adminStep, leaveTypes: types, policies: written }))
+      onSaved(await saveLeavePolicies({ noticeDays, sickReportRequired: report, emergencyProofRequired: proof, adminApproval: adminStep, hrCanDelete: hrDelete, casualPerMonth, leaveTypes: types }))
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Could not save the policies.')
     } finally {
@@ -282,7 +274,7 @@ function PoliciesForm({
         <section className="drawer-card" aria-labelledby="edit-notice">
           <h3 id="edit-notice" className="drawer-card__title">Prior notice</h3>
           <label className="leaves-notice">
-            <span>Apply at least</span>
+            <span>Prior notice:</span>
             <Input
               className="input leaves-notice__input"
               inputMode="numeric"
@@ -291,14 +283,59 @@ function PoliciesForm({
               aria-label="Notice in days"
               onValueChange={(value) => setNotice(value.replace(/\D/g, '').slice(0, 2))}
             />
-            <span>days before leave starts</span>
+            <span>days</span>
           </label>
           <p className="deadlines-form__note">0 means no notice. Sick and emergency leave never need notice.</p>
         </section>
 
+        <section className="drawer-card" aria-labelledby="edit-casual">
+          <h3 id="edit-casual" className="drawer-card__title">Casual leave per month</h3>
+          <label className="leaves-notice">
+            <span>Each person:</span>
+            <Input
+              className="input leaves-notice__input"
+              inputMode="numeric"
+              value={casual}
+              disabled={pending}
+              aria-label="Casual leave per person per month"
+              onValueChange={(value) => setCasual(value.replace(/\D/g, '').slice(0, 2))}
+            />
+            <span>a month</span>
+          </label>
+          <p className="deadlines-form__note">
+            Counted by the month the leave starts in. Waiting and approved ones count; a rejected or cancelled one frees the place. 0 means no limit.
+          </p>
+        </section>
+
+        <section className="drawer-card" aria-labelledby="edit-delete">
+          <h3 id="edit-delete" className="drawer-card__title">Deleting</h3>
+          <ul className="menu-switches">
+            <li className="menu-switch menu-switch--plain">
+              <span className="menu-switch__text">
+                <span id="hr-delete">HR can delete leave records</span>
+                <span id="hr-delete-why" className="menu-switch__why">
+                  {hrDelete
+                    ? 'HR will be granted permission to hard delete leave records, as admin can. A deleted record is removed for good, with its history and attachment.'
+                    : 'Only admin can hard delete leave records. Turn on to grant HR the same permission.'}
+                </span>
+              </span>
+              <Switch
+                className="switch"
+                aria-labelledby="hr-delete"
+                aria-describedby="hr-delete-why"
+                checked={hrDelete}
+                disabled={pending}
+                onCheckedChange={setHrDelete}
+              >
+                <SwitchThumb className="switch__thumb" />
+              </Switch>
+            </li>
+          </ul>
+        </section>
+
         <section className="drawer-card" aria-labelledby="edit-types">
-          <h3 id="edit-types" className="drawer-card__title">Leave types</h3>
-          <p className="deadlines-form__note">People can apply only for the ticked types. Leave already applied for keeps its type.</p>
+          <h3 id="edit-types" className="drawer-card__title">Off day types</h3>
+          <p className="deadlines-form__note">People can apply only for the ticked types. Off days already applied for keep their type.</p>
           <ul className="day-items">
             {LEAVE_TYPES.map((option) => (
               <li key={option.value}>
@@ -347,59 +384,6 @@ function PoliciesForm({
           onChange={setProof}
         />
 
-        <section className="drawer-card" aria-labelledby="edit-policies">
-          <h3 id="edit-policies" className="drawer-card__title">Policies</h3>
-          <ol className="leaves-policy-edit">
-            {policies.map((policy, index) => (
-              <li key={index}>
-                <div className="leaves-policy-edit__head">
-                  <Input
-                    className="input"
-                    value={policy.title}
-                    maxLength={80}
-                    placeholder="Title"
-                    aria-label={`Policy ${index + 1} title`}
-                    disabled={pending}
-                    onValueChange={(title) => setPolicy(index, { title })}
-                  />
-                  <button
-                    type="button"
-                    className="shell-icon-button"
-                    aria-label={`Remove policy ${index + 1}`}
-                    title="Remove"
-                    disabled={pending}
-                    onClick={() => setPolicies((current) => current.filter((_, at) => at !== index))}
-                  >
-                    <Trash2 aria-hidden="true" size={16} />
-                  </button>
-                </div>
-                <label className="event-form__textarea">
-                  <span className="visually-hidden">Policy {index + 1}</span>
-                  <textarea
-                    value={policy.text}
-                    rows={3}
-                    maxLength={500}
-                    placeholder="What people need to know"
-                    disabled={pending}
-                    onChange={(event) => setPolicy(index, { text: event.target.value })}
-                  />
-                </label>
-              </li>
-            ))}
-          </ol>
-          {policies.length < 20 && (
-            <Button
-              className="btn drawer-action leaves-policy-edit__add"
-              data-variant="secondary"
-              type="button"
-              disabled={pending}
-              onClick={() => setPolicies((current) => [...current, { title: '', text: '' }])}
-            >
-              <Plus aria-hidden="true" size={16} />
-              Add policy
-            </Button>
-          )}
-        </section>
       </div>
       <div className="user-form__actions">
         <Button className="btn drawer-action" data-variant="neutral" type="button" disabled={pending} onClick={onCancel}>

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Button } from '@ui-sdk/react/button'
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { BsPersonFillExclamation } from 'react-icons/bs'
-import { deleteLeave, leaveTypeLabel, listLeaves, type Leave, type LeaveStatus } from '@/api/leaves'
+import { deleteLeave, getLeavePolicies, leaveTypeLabel, listLeaves, type Leave, type LeaveStatus } from '@/api/leaves'
 import type { Actor, SalonSummary } from '@/api/session'
 import { Alert } from '@/defaultcomponents/alert'
 import { EmptyState } from '@/defaultcomponents/empty-state'
@@ -16,7 +16,7 @@ import { MonthFilter } from '@/modules/sales/filters'
 import { indiaMonth, monthLabel } from '@/modules/sales/labels'
 import { LeaveFilter } from './leave-filter'
 import { LeavePoliciesDrawer } from './policies-drawer'
-import { daysLabel, leaveDates, STATUS_LABEL } from './labels'
+import { daysLabel, leaveDates, statusLabel } from './labels'
 
 type StatusFilter = LeaveStatus | 'all'
 
@@ -64,6 +64,9 @@ export function LeaveListPanel({
     page,
   }
   const leaves = useLoad(`leaves:${JSON.stringify(filters)}:${version}`, () => listLeaves(filters))
+  // HR deletes only when admin's policy allows it; admin always can.
+  const rules = useLoad(actor.role === 'hr' ? `leave-policies:list:${version}` : null, getLeavePolicies)
+  const canDelete = actor.role === 'admin' || (actor.role === 'hr' && rules.data?.hrCanDelete === true)
   const data = leaves.data
   const reload = () => setVersion((value) => value + 1)
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
@@ -77,20 +80,20 @@ export function LeaveListPanel({
   const bar = (
     <>
       {canApply && (
-        <Button className="btn settings-tabs__action" data-variant="primary" type="button" onClick={() => setApplying(true)} aria-label="Add leave" title="Add leave">
+        <Button className="btn settings-tabs__action" data-variant="primary" type="button" onClick={() => setApplying(true)} aria-label="Add off day" title="Add off day">
           <Plus aria-hidden="true" size={16} />
-          <span className="settings-tabs__action-label">Leave</span>
+          <span className="settings-tabs__action-label">Off day</span>
         </Button>
       )}
       <LeaveFilter
-        label="Filter leave"
+        label="Filter off days"
         groups={[
           ...(showSalon ? [{ label: 'Salon', value: salonId, fallback: '', options: salonOptions, onChange: (value: string) => { setSalonId(value); setPage(1) } }] : []),
           { label: 'Status', value: status, fallback: 'all', options: STATUSES, onChange: (value: string) => { setStatus(value as StatusFilter); setPage(1) } },
         ]}
       />
       <MonthFilter value={month} menuClassName="leaves-month-menu" onChange={(value) => { setMonth(value); setPage(1) }} />
-      <Button className="btn settings-tabs__action" data-variant="primary" type="button" aria-label="Leave policies" title="Leave policies" onClick={() => setPolicies(true)}>
+      <Button className="btn settings-tabs__action" data-variant="primary" type="button" aria-label="Off day policies" title="Off day policies" onClick={() => setPolicies(true)}>
         <BsPersonFillExclamation aria-hidden="true" size={19} />
         <span className="settings-tabs__action-label">Policies</span>
       </Button>
@@ -104,23 +107,23 @@ export function LeaveListPanel({
       {leaves.error ? (
         <p className="user-form__error" role="alert">{leaves.error}</p>
       ) : !data ? (
-        <Loader fill label="Loading leave…" />
+        <Loader fill label="Loading off days…" />
       ) : (
         <div className="leaves-view">
           {data.total === 0 ? (
             <div className="clients-empty">
               <EmptyState
                 art="no-leaves"
-                message={`No leave in ${monthLabel(month)}`}
-                detail={status !== 'all' || salonId ? 'Change the filter or the month from the bar.' : canApply ? 'Add your leave from the bar. HR approves it and you see the answer here.' : 'Applications show here as people send them.'}
+                message={`No off days in ${monthLabel(month)}`}
+                detail={status !== 'all' || salonId ? 'Change the filter or the month from the bar.' : canApply ? 'Add your off day from the bar. HR approves it and you see the answer here.' : 'Applications show here as people send them.'}
               />
             </div>
           ) : (
             <>
-              <ul className="payments-cards" aria-label="Leave applications">
+              <ul className="payments-cards" aria-label="Off day requests">
                 {data.items.map((leave) => (
                   <li key={leave.id}>
-                    <LeaveCard leave={leave} actor={actor} onOpen={() => setOpen(leave)} onDelete={actor.role === 'admin' ? () => setDeleting(leave) : undefined} />
+                    <LeaveCard leave={leave} actor={actor} onOpen={() => setOpen(leave)} onDelete={canDelete ? () => setDeleting(leave) : undefined} />
                   </li>
                 ))}
               </ul>
@@ -156,15 +159,15 @@ export function LeaveListPanel({
       <Alert
         open={deleting !== null}
         onOpenChange={(next) => { if (!next) setDeleting(null) }}
-        title="Delete this leave?"
+        title="Delete this off day?"
         description={deleting ? `${deleting.person.name}'s ${leaveTypeLabel(deleting.type).toLowerCase()}, ${leaveDates(deleting)}, is removed for good with its history and attachment. It cannot be undone.` : ''}
-        confirmLabel="Delete leave"
+        confirmLabel="Delete off day"
         pendingLabel="Deleting…"
         tone="danger"
         onConfirm={async () => {
           if (!deleting) return
           await deleteLeave(deleting.id)
-          toast.success('Leave deleted', { description: `${deleting.person.name} · ${leaveDates(deleting)}` })
+          toast.success('Off day deleted', { description: `${deleting.person.name} · ${leaveDates(deleting)}` })
           setDeleting(null)
           reload()
         }}
@@ -196,13 +199,13 @@ function LeaveCard({ leave, actor, onOpen, onDelete }: { leave: Leave; actor: Ac
             {leaveDates(leave)} ({daysLabel(leave.days)})
           </span>
           <span className="leaves-status" data-status={leave.status}>
-            {STATUS_LABEL[leave.status]}
+            {statusLabel(leave)}
           </span>
         </span>
       </button>
       {/* Admin only: a hard delete, beside the card rather than inside its button. */}
       {onDelete && (
-        <button type="button" className="shell-icon-button leave-card__delete" aria-label={`Delete ${leave.person.name}'s leave`} title="Delete leave" onClick={onDelete}>
+        <button type="button" className="shell-icon-button leave-card__delete" aria-label={`Delete ${leave.person.name}'s off day`} title="Delete off day" onClick={onDelete}>
           <Trash2 aria-hidden="true" size={16} />
         </button>
       )}

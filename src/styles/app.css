@@ -7316,23 +7316,8 @@ button.image-field__action:hover {
   font-weight: 600;
 }
 
-.leaves-policies {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) + 18px);
-  font-size: var(--text-sm);
-}
 
-.leaves-policies > li {
-  display: grid;
-  gap: 2px;
-}
 
-.leaves-policies span {
-  color: var(--muted);
-  font-weight: 500;
-}
 
 .leaves-policies__updated {
   margin: 0;
@@ -7355,37 +7340,11 @@ button.image-field__action:hover {
   text-align: center;
 }
 
-.leaves-policy-edit {
-  display: grid;
-  gap: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.leaves-policy-edit > li {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--line);
-}
-
-.leaves-policy-edit__head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.leaves-policy-edit__add {
-  margin: var(--space-3) var(--space-4);
-}
 
 
-.leaves-policy-edit textarea {
-  min-height: 64px;
-  field-sizing: content;
-}
+
+
+
 
 /* The Leaves month list, styled as the Reports filter popups. */
 .leaves-month-menu[data-slot='select-content'] {

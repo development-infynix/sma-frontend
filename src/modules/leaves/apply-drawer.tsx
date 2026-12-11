@@ -34,7 +34,7 @@ export function ApplyLeaveDrawer({
       <DrawerBackdrop className="shell-drawer__backdrop" />
       <DrawerContent className="user-drawer">
         <div className="user-drawer__head user-drawer__head--compact">
-          <DrawerTitle className="user-drawer__title">Apply for leave</DrawerTitle>
+          <DrawerTitle className="user-drawer__title">Apply for an off day</DrawerTitle>
           <DrawerClose className="shell-icon-button" aria-label="Close" title="Close" disabled={busy}>
             <X aria-hidden="true" size={20} />
           </DrawerClose>
@@ -93,7 +93,7 @@ function ApplyForm({
 
   async function submit() {
     if (!valid) return setError('The To date is before the From date.')
-    if (!reason.trim()) return setError('Write the reason for leave.')
+    if (type !== 'casual' && !reason.trim()) return setError('Write the reason for the off day.')
     setPending(true)
     onBusyChange(true)
     setError(null)
@@ -104,7 +104,7 @@ function ApplyForm({
           from,
           to,
           half: single ? half : 'full',
-          reason: reason.trim(),
+          reason: reason.trim() || undefined,
         }),
       )
     } catch (caught) {
@@ -136,9 +136,9 @@ function ApplyForm({
           </p>
         )}
         <Field name="type">
-          <FieldLabel>Leave type</FieldLabel>
+          <FieldLabel>Type</FieldLabel>
           <Select items={typeOptions} value={type} onValueChange={(value) => setType(value as LeaveType)}>
-            <SelectTrigger className="input sales-select" aria-label="Leave type" disabled={busy}>
+            <SelectTrigger className="input sales-select" aria-label="Type" disabled={busy}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="clients-filter__menu">
@@ -193,18 +193,23 @@ function ApplyForm({
             {leaveTypeLabel(type)} needs {notice} day{notice === 1 ? '' : 's'}' notice: start on {weekdayDay(addDays(today, notice))} or later.
           </p>
         )}
+        {type === 'casual' && rules.data && rules.data.casualPerMonth > 0 && (
+          <p className="leaves-days">
+            Casual leave: {rules.data.casualPerMonth} a month. A rejected or cancelled one frees the place.
+          </p>
+        )}
         <p className="leaves-days" aria-live="polite">
           {valid ? `${daysLabel(countDays(from, to, single ? half : 'full'))} · ${leaveDates({ from, to, half: single ? half : 'full' })}` : 'The To date is before the From date.'}
         </p>
         <label className="event-form__textarea">
-          Reason for leave
+          {type === 'casual' ? 'Reason (optional)' : 'Reason'}
           <textarea value={reason} rows={3} maxLength={1000} disabled={busy} placeholder="e.g. Fever, doctor advised rest" onChange={(event) => setReason(event.target.value)} />
         </label>
         {document && (
           <p className="leaves-later">
             {mandatory
-              ? `Send this now. Once you have the ${document}, open this leave and submit it: HR approves ${type} leave only after that.`
-              : `Send this now. If you get a ${document}, open this leave and submit it there.`}
+              ? `Send this now. Once you have the ${document}, open this off day and submit it: HR approves ${type} leave only after that.`
+              : `Send this now. If you get a ${document}, open this off day and submit it there.`}
           </p>
         )}
       </div>

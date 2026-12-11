@@ -17,7 +17,7 @@ export type Leave = {
   to: string
   half: Half
   days: number
-  reason: string
+  reason: string | null
   attachment: { name: string; size: number; contentType: string; url?: string } | null
   status: LeaveStatus
   decidedBy: Named | null
@@ -28,6 +28,8 @@ export type Leave = {
   hrDecidedAt: string | null
   hrNote: string | null
   createdAt: string
+  /** Waiting, and a mandatory medical certificate or proof is not submitted yet. */
+  waitingForDocument: boolean
   canDecide: boolean
   canCancel: boolean
 }
@@ -50,7 +52,8 @@ export type LeaveInput = {
   from: string
   to: string
   half: Half
-  reason: string
+  /** Optional for casual leave. */
+  reason?: string
 }
 
 export type LeaveHistoryEntry = {
@@ -114,7 +117,6 @@ export function cancelLeave(id: string, note?: string): Promise<LeaveDetail> {
   return requestData<LeaveDetail>(`/leaves/${id}/cancel`, { method: 'POST', body: JSON.stringify(note ? { note } : {}) })
 }
 
-export type LeavePolicy = { title: string; text: string }
 
 /** The leave policies (everyone reads them; admin edits). */
 export type LeaveSettings = {
@@ -126,9 +128,12 @@ export type LeaveSettings = {
   emergencyProofRequired: boolean
   /** HR approves, then admin; off: HR's approval is final. */
   adminApproval: boolean
+  /** HR may hard-delete off days, as admin can. */
+  hrCanDelete: boolean
+  /** Casual leave a person may apply for per month (waiting or approved count); 0 = no limit. */
+  casualPerMonth: number
   /** The types people may apply for. */
   leaveTypes: LeaveType[]
-  policies: LeavePolicy[]
   updatedAt: string | null
   updatedBy: string | null
 }
@@ -137,7 +142,7 @@ export function getLeavePolicies(): Promise<LeaveSettings> {
   return requestData<LeaveSettings>('/leaves/policies')
 }
 
-export function saveLeavePolicies(input: Pick<LeaveSettings, 'noticeDays' | 'sickReportRequired' | 'emergencyProofRequired' | 'adminApproval' | 'leaveTypes' | 'policies'>): Promise<LeaveSettings> {
+export function saveLeavePolicies(input: Pick<LeaveSettings, 'noticeDays' | 'sickReportRequired' | 'emergencyProofRequired' | 'adminApproval' | 'hrCanDelete' | 'casualPerMonth' | 'leaveTypes'>): Promise<LeaveSettings> {
   return requestData<LeaveSettings>('/leaves/policies', { method: 'PATCH', body: JSON.stringify(input) })
 }
 
