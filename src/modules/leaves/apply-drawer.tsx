@@ -161,7 +161,7 @@ function ApplyForm({
               type="date"
               value={from}
               min={addDays(today, -7)}
-              max={addDays(today, 180)}
+              max={addDays(today, 30)}
               disabled={busy}
               onValueChange={(value) => {
                 setDatesPicked(true)
@@ -212,7 +212,7 @@ function ApplyForm({
           <textarea value={reason} rows={3} maxLength={1000} disabled={busy} placeholder="e.g. Fever, doctor advised rest" onChange={(event) => setReason(event.target.value)} />
         </label>
         {compOff && (
-          <p className="leaves-later">Send this now, then open this off day and pick the day you worked. HR approves a comp off only after that.</p>
+          <p className="leaves-later">Send this now, then open this off day and pick the day you worked, earlier in the same month. HR approves a comp off only after that.</p>
         )}
         {document && (
           <p className="leaves-later">

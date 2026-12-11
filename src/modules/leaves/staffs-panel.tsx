@@ -5,15 +5,17 @@ import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from 
 import { Input } from '@ui-sdk/react/input'
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@ui-sdk/react/popover'
 import { Info, Search, X } from 'lucide-react'
-import { listLeavePeople, personLeaves, type Leave, type LeavePerson, type LeaveSummary } from '@/api/leaves'
+import { deleteLeave, getLeavePolicies, leaveTypeLabel, listLeavePeople, personLeaves, type Leave, type LeavePerson, type LeaveSummary } from '@/api/leaves'
 import type { Actor, SalonSummary } from '@/api/session'
+import { Alert } from '@/defaultcomponents/alert'
 import { EmptyState } from '@/defaultcomponents/empty-state'
 import { Loader } from '@/defaultcomponents/loader'
+import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
 import { LeaveThread } from './leave-drawer'
 import { LeaveFilter } from './leave-filter'
 import { LeaveCard } from './leave-list'
-import { daysLabel } from './labels'
+import { daysLabel, leaveDates } from './labels'
 import { MonthFilter } from '@/modules/sales/filters'
 import { indiaMonth, monthLabel } from '@/modules/sales/labels'
 
@@ -169,6 +171,10 @@ function PersonLeavesDrawer({ person, actor, onClose, onChanged }: { person: Lea
   const [version, setVersion] = useState(0)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [deleting, setDeleting] = useState<Leave | null>(null)
+  // Admin deletes; HR only when admin's policy allows it (L14).
+  const rules = useLoad(actor.role === 'hr' && person ? 'leave-policies:staffs' : null, getLeavePolicies)
+  const canDelete = actor.role === 'admin' || (actor.role === 'hr' && rules.data?.hrCanDelete === true)
   if (person !== prev) {
     setPrev(person)
     if (person) {
@@ -232,6 +238,7 @@ function PersonLeavesDrawer({ person, actor, onClose, onChanged }: { person: Lea
                   last={index + 1 === pages}
                   expanded={expanded}
                   onToggle={(id) => { if (!busy) setExpanded(expanded === id ? null : id) }}
+                  onDelete={canDelete ? setDeleting : undefined}
                   onBusyChange={setBusy}
                   onChanged={changed}
                   onMore={() => setPages(pages + 1)}
@@ -240,6 +247,23 @@ function PersonLeavesDrawer({ person, actor, onClose, onChanged }: { person: Lea
             </ul>
           )}
         </div>
+        <Alert
+          open={deleting !== null}
+          onOpenChange={(next) => { if (!next) setDeleting(null) }}
+          title="Delete this off day?"
+          description={deleting ? `${deleting.person.name}'s ${leaveTypeLabel(deleting.type).toLowerCase()}, ${leaveDates(deleting)}, is removed for good with its history and attachment. It cannot be undone.` : ''}
+          confirmLabel="Delete off day"
+          pendingLabel="Deleting…"
+          tone="danger"
+          onConfirm={async () => {
+            if (!deleting) return
+            await deleteLeave(deleting.id)
+            toast.success('Off day deleted', { description: `${deleting.person.name} · ${leaveDates(deleting)}` })
+            if (expanded === deleting.id) setExpanded(null)
+            setDeleting(null)
+            changed()
+          }}
+        />
       </DrawerContent>
     </Drawer>
   )
@@ -255,10 +279,12 @@ function RecordPage({
   last,
   expanded,
   onToggle,
+  onDelete,
   onBusyChange,
   onChanged,
   onMore,
 }: {
+  onDelete?: (leave: Leave) => void
   group: string
   load: () => Promise<{ items: Leave[]; hasMore: boolean }>
   page: number
@@ -286,6 +312,7 @@ function RecordPage({
           actor={actor}
           open={expanded === leave.id}
           onToggle={() => onToggle(leave.id)}
+          onDelete={onDelete ? () => onDelete(leave) : undefined}
           onBusyChange={onBusyChange}
           onChanged={onChanged}
         />
@@ -354,6 +381,7 @@ function RecordItem({
   actor,
   open,
   onToggle,
+  onDelete,
   onBusyChange,
   onChanged,
 }: {
@@ -361,6 +389,8 @@ function RecordItem({
   actor: Actor
   open: boolean
   onToggle: () => void
+  /** Admin, or HR when allowed: the card's trash icon. */
+  onDelete?: () => void
   onBusyChange: (busy: boolean) => void
   onChanged: () => void
 }) {
@@ -374,7 +404,7 @@ function RecordItem({
   const shown = open && ready
   return (
     <li className="staffs-record" data-expanded={shown || undefined}>
-      <LeaveCard leave={leave} actor={actor} byType expanded={shown} loading={open && !ready} onOpen={onToggle} />
+      <LeaveCard leave={leave} actor={actor} byType expanded={shown} loading={open && !ready} onOpen={onToggle} onDelete={onDelete} />
       {open && (
         <div className="staffs-record__thread" hidden={!ready}>
           <LeaveThread leaveId={leave.id} actorId={actor.id} bodyClassName="staffs-record__body" onBusyChange={onBusyChange} onChanged={onChanged} onReady={markReady} />

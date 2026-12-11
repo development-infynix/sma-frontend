@@ -484,7 +484,7 @@ function PickWorkedDay({
     <div className="leave-decide">
       <label className="leave-worked">
         <span className="visually-hidden">The day you worked</span>
-        <Input type="date" className="input" value={date} max={latest} disabled={pending} onValueChange={setDate} />
+        <Input type="date" className="input" value={date} min={`${leave.from.slice(0, 7)}-01`} max={latest} disabled={pending} onValueChange={setDate} />
       </label>
       {error && (
         <p className="user-form__error" role="alert">
