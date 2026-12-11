@@ -3,6 +3,7 @@ import { requestData } from './session'
 export type LeaveType = 'casual' | 'sick' | 'earned' | 'emergency' | 'comp_off' | 'unpaid' | 'parental'
 export type LeaveStatus = 'pending' | 'hr_approved' | 'approved' | 'rejected' | 'cancelled'
 export type Half = 'full' | 'first' | 'second'
+export type AttendanceMark = 'onsite' | 'unapproved'
 
 type Named = { id: string; name: string }
 
@@ -18,7 +19,7 @@ export type Leave = {
   half: Half
   days: number
   reason: string | null
-  attachment: { name: string; size: number; contentType: string; url?: string } | null
+  attachment: { name: string; size: number; contentType: string } | null
   status: LeaveStatus
   decidedBy: Named | null
   decidedAt: string | null
@@ -30,6 +31,18 @@ export type Leave = {
   createdAt: string
   /** Waiting, and a mandatory medical certificate or proof is not submitted yet. */
   waitingForDocument: boolean
+  /** Comp off: the past day the applicant worked; null until they pick it. */
+  workedOn: string | null
+  /** Comp off, waiting, and the worked day is not picked yet. */
+  waitingForWorkedDay: boolean
+  /** After a rejection: was the person at work? Null until HR or admin marks it. */
+  attendance: AttendanceMark | null
+  attendanceBy: { id: string; name: string } | null
+  attendanceAt: string | null
+  /** HR or admin, on a rejected sick or emergency leave not yet marked, whose first day has come. */
+  canMarkAttendance: boolean
+  /** For HR or admin on a rejected off day: the day marking opens; null for everyone else. */
+  attendanceOpensOn: string | null
   canDecide: boolean
   canCancel: boolean
 }
@@ -42,10 +55,9 @@ export type LeavePage = {
   page: number
   total: number
   hasMore: boolean
-  counts: { pending: number; onLeaveToday: number; approvedThisMonth: number }
 }
 
-export type LeaveFilters = { status?: LeaveStatus | 'all'; salonId?: string; month?: string; page?: number }
+export type LeaveFilters = { status?: LeaveStatus | 'document' | 'unapproved' | 'all'; salonId?: string; month?: string; page?: number }
 
 export type LeaveInput = {
   type: LeaveType
@@ -57,7 +69,7 @@ export type LeaveInput = {
 }
 
 export type LeaveHistoryEntry = {
-  action: 'applied' | 'attached' | 'hr_approved' | 'approved' | 'rejected' | 'cancelled'
+  action: 'applied' | 'attached' | 'hr_approved' | 'approved' | 'rejected' | 'cancelled' | 'onsite' | 'unapproved_leave' | 'worked_on'
   note: string | null
   at: string
   actor: string | null
@@ -147,6 +159,21 @@ export function saveLeavePolicies(input: Pick<LeaveSettings, 'noticeDays' | 'sic
 }
 
 /** The applicant adds a report to their waiting application. */
+/** Comp off: the applicant picks (or changes) the past day they worked. */
+export function setLeaveWorkedOn(id: string, date: string): Promise<LeaveDetail> {
+  return requestData<LeaveDetail>(`/leaves/${id}/worked-on`, { method: 'POST', body: JSON.stringify({ date }) })
+}
+
+/** A fresh download link for a leave's attachment (valid a few minutes): fetched when Download is clicked. */
+export function leaveFileUrl(id: string): Promise<{ url: string }> {
+  return requestData<{ url: string }>(`/leaves/${id}/file`)
+}
+
+/** After a rejection, HR or admin marks whether the person was at work. */
+export function markLeaveAttendance(id: string, mark: AttendanceMark): Promise<LeaveDetail> {
+  return requestData<LeaveDetail>(`/leaves/${id}/attendance`, { method: 'POST', body: JSON.stringify({ mark }) })
+}
+
 /** Admin only: removes the application for good, with its history and file. */
 export function deleteLeave(id: string): Promise<{ id: string }> {
   return requestData(`/leaves/${id}`, { method: 'DELETE' })

@@ -1,26 +1,32 @@
 import { useEffect, useState, type ComponentType } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
-import { Ban, Check, ChevronDown, Clock, Download, FileText, Paperclip, Pencil, X } from 'lucide-react'
+import { Input } from '@ui-sdk/react/input'
+import { Ban, CalendarCheck, Check, ChevronDown, Clock, Download, FileText, Paperclip, Pencil, UserCheck, UserX, X } from 'lucide-react'
 import {
   attachLeaveReport,
   cancelLeave,
   decideLeave,
   getLeave,
   getLeavePolicies,
+  leaveFileUrl,
   leaveHistory,
   leaveTypeLabel,
+  markLeaveAttendance,
+  setLeaveWorkedOn,
   uploadLeaveFile,
+  type AttendanceMark,
   type Leave,
   type LeaveDetail,
   type LeaveHistoryEntry,
   type LeaveSettings,
 } from '@/api/leaves'
 import { ApiError } from '@/api/session'
+import { addDays, todayInKolkata } from '@/lib/dates'
 import { Loader } from '@/defaultcomponents/loader'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
-import { daysLabel, leaveDates, moment, statusLabel } from './labels'
+import { daysLabel, leaveDates, moment, statusLabel, weekdayDay } from './labels'
 
 /**
  * One application as a thread (leave-module.md): Requested, then each attachment, HR's step and
@@ -101,6 +107,12 @@ export function LeaveDetailsDrawer({
                 decide={
                   data.canDecide ? <Decide leave={data} rules={rules.data ?? null} onBusyChange={setBusy} onChanged={changed} /> : null
                 }
+                pickDay={
+                  waiting && data.type === 'comp_off' && data.person.id === actorId
+                    ? <PickWorkedDay leave={data} onBusyChange={setBusy} onChanged={changed} />
+                    : null
+                }
+                attendance={data.canMarkAttendance ? <MarkAttendance leave={data} onBusyChange={setBusy} onChanged={changed} /> : null}
               />
             </div>
             {waiting && data.person.id === actorId && (
@@ -153,6 +165,8 @@ function Thread({
   rules,
   submit,
   decide,
+  attendance,
+  pickDay,
 }: {
   leave: LeaveDetail
   entries: LeaveHistoryEntry[]
@@ -161,6 +175,10 @@ function Thread({
   submit: React.ReactNode
   /** Approve / Reject for whoever decides now (HR, or admin); null for everyone else. */
   decide: React.ReactNode
+  /** After a rejection: Onsite / Unapproved leave for HR and admin; null for everyone else. */
+  attendance: React.ReactNode
+  /** Comp off: the applicant's picker for the day they worked, while it waits; null for everyone else. */
+  pickDay: React.ReactNode
 }) {
   const ordered = [...entries].reverse()
   const lastAttached = ordered.map((entry) => entry.action).lastIndexOf('attached')
@@ -195,6 +213,17 @@ function Thread({
             </details>
           ),
         }
+      case 'worked_on': {
+        const latest = index === ordered.map((item) => item.action).lastIndexOf('worked_on')
+        return {
+          key: `${index}`,
+          icon: CalendarCheck,
+          tone: latest ? 'accent' : 'muted',
+          title: entry.note ? `Worked on ${weekdayDay(entry.note)}` : 'Worked day picked',
+          meta,
+          body: latest && leave.workedOn ? pickDay ?? undefined : <p className="leave-step__note leave-step__muted">Changed later</p>,
+        }
+      }
       case 'attached': {
         const current = index === lastAttached && leave.attachment
         return {
@@ -206,11 +235,7 @@ function Thread({
           // The current file: download (everyone who sees it) and edit (the applicant, while it waits).
           aside: current ? (
             <span className="leave-step__tools">
-              {leave.attachment?.url && (
-                <a className="shell-icon-button" href={leave.attachment.url} target="_blank" rel="noreferrer" aria-label={`Download the ${named?.toLowerCase() ?? 'attachment'}`} title="Download">
-                  <Download aria-hidden="true" size={18} />
-                </a>
-              )}
+              {leave.attachment && <DownloadFile leaveId={leave.id} label={`Download the ${named?.toLowerCase() ?? 'attachment'}`} />}
               {submit}
             </span>
           ) : undefined,
@@ -223,6 +248,10 @@ function Thread({
         return { key: `${index}`, icon: Check, tone: 'ok', title: `Approved by ${who(entry.actorRole) || 'HR'}`, meta, body: note }
       case 'rejected':
         return { key: `${index}`, icon: X, tone: 'bad', title: `Not approved by ${who(entry.actorRole) || 'HR'}`, meta, body: note }
+      case 'onsite':
+        return { key: `${index}`, icon: UserCheck, tone: 'ok', title: 'Marked onsite', meta }
+      case 'unapproved_leave':
+        return { key: `${index}`, icon: UserX, tone: 'bad', title: 'Marked unapproved leave', meta }
       default:
         return { key: `${index}`, icon: Ban, tone: 'muted', title: 'Cancelled', meta, body: note }
     }
@@ -231,6 +260,14 @@ function Thread({
   const waiting = leave.status === 'pending' || leave.status === 'hr_approved'
   const missing = needsDocument(leave, rules)
   // The certificate step: the applicant submits it here; others see it only while HR needs it.
+  // Comp off: the applicant picks the day they worked; HR approves only after that.
+  if (waiting && leave.type === 'comp_off' && !leave.workedOn) {
+    steps.push(
+      pickDay
+        ? { key: 'worked', icon: CalendarCheck, tone: 'next', title: 'Day you worked', meta: 'HR approves after you pick it', body: pickDay }
+        : { key: 'worked', icon: CalendarCheck, tone: 'wait', title: 'Waiting for the day worked', meta: 'HR approves after the applicant picks it' },
+    )
+  }
   if (waiting && named && !leave.attachment && (submit || missing)) {
     steps.push({
       key: 'doc',
@@ -253,6 +290,19 @@ function Thread({
     if (rules?.adminApproval) steps.push({ key: 'admin', icon: Clock, tone: 'wait', title: 'Then admin' })
   } else if (leave.status === 'hr_approved') {
     steps.push({ key: 'admin', icon: Clock, ...yours('Waiting for admin') })
+  }
+  // After a rejection, HR or admin records whether the person was at work, from the off day's first day.
+  if (!attendance && leave.attendanceOpensOn && !leave.attendance) {
+    steps.push({
+      key: 'attendance',
+      icon: Clock,
+      tone: 'wait',
+      title: `Was ${leave.person.name} at work?`,
+      meta: `You can mark onsite or unapproved leave from ${weekdayDay(leave.attendanceOpensOn)}`,
+    })
+  }
+  if (attendance) {
+    steps.push({ key: 'attendance', icon: Clock, tone: 'next', title: `Was ${leave.person.name} at work on these days?`, body: attendance })
   }
 
   return (
@@ -358,6 +408,139 @@ function Actions({
   )
 }
 
+/** Comp off: the applicant picks the past day they worked (before today and before the day off). Shown open until picked, then behind an edit icon. */
+function PickWorkedDay({
+  leave,
+  onBusyChange,
+  onChanged,
+}: {
+  leave: LeaveDetail
+  onBusyChange: (busy: boolean) => void
+  onChanged: (saved: LeaveDetail, message: string) => void
+}) {
+  const [open, setOpen] = useState(!leave.workedOn)
+  const [date, setDate] = useState(leave.workedOn ?? '')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const yesterday = addDays(todayInKolkata(), -1)
+  const latest = leave.from <= yesterday ? addDays(leave.from, -1) : yesterday
+
+  async function save() {
+    if (!date) return setError('Choose the day you worked.')
+    setPending(true)
+    onBusyChange(true)
+    setError(null)
+    try {
+      onChanged(await setLeaveWorkedOn(leave.id, date), 'Worked day saved')
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : 'Something went wrong. Try again.')
+    } finally {
+      setPending(false)
+      onBusyChange(false)
+    }
+  }
+
+  if (!open) {
+    return (
+      <span className="leave-step__tools">
+        <button type="button" className="shell-icon-button leave-step__edit" aria-label="Change the day you worked" title="Change the day you worked" onClick={() => setOpen(true)}>
+          <Pencil aria-hidden="true" size={16} />
+        </button>
+      </span>
+    )
+  }
+  return (
+    <div className="leave-decide">
+      <label className="leave-worked">
+        <span className="visually-hidden">The day you worked</span>
+        <Input type="date" className="input" value={date} max={latest} disabled={pending} onValueChange={setDate} />
+      </label>
+      {error && (
+        <p className="user-form__error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="leave-decide__buttons">
+        {leave.workedOn && (
+          <Button className="btn drawer-action" data-variant="secondary" type="button" disabled={pending} onClick={() => { setOpen(false); setDate(leave.workedOn ?? ''); setError(null) }}>
+            Back
+          </Button>
+        )}
+        <Button className="btn drawer-action" data-variant="primary" type="button" disabled={pending} onClick={() => void save()}>
+          {pending ? 'Saving…' : 'Submit'}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** Download: asks for a fresh link when clicked, so it works however long the drawer has been open. */
+function DownloadFile({ leaveId, label }: { leaveId: string; label: string }) {
+  const [pending, setPending] = useState(false)
+  async function download() {
+    setPending(true)
+    try {
+      const { url } = await leaveFileUrl(leaveId)
+      window.location.assign(url) // served as an attachment: it downloads and the page stays
+    } catch (caught) {
+      toast.error(caught instanceof ApiError ? caught.message : 'Could not download the file. Try again.')
+    } finally {
+      setPending(false)
+    }
+  }
+  return (
+    <button type="button" className="shell-icon-button" aria-label={label} title="Download" aria-busy={pending || undefined} disabled={pending} onClick={() => void download()}>
+      <Download aria-hidden="true" size={18} />
+    </button>
+  )
+}
+
+/** After a rejection: was the person onsite, or on unapproved leave? Marked once. */
+function MarkAttendance({
+  leave,
+  onBusyChange,
+  onChanged,
+}: {
+  leave: LeaveDetail
+  onBusyChange: (busy: boolean) => void
+  onChanged: (saved: LeaveDetail, message: string) => void
+}) {
+  const [pending, setPending] = useState<AttendanceMark | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  async function mark(value: AttendanceMark) {
+    setPending(value)
+    onBusyChange(true)
+    setError(null)
+    try {
+      onChanged(await markLeaveAttendance(leave.id, value), value === 'onsite' ? 'Marked onsite' : 'Marked unapproved leave')
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : 'Something went wrong. Try again.')
+    } finally {
+      setPending(null)
+      onBusyChange(false)
+    }
+  }
+
+  return (
+    <div className="leave-decide">
+      {error && (
+        <p className="user-form__error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="leave-decide__buttons">
+        <Button className="btn drawer-action" data-variant="danger" type="button" disabled={pending !== null} onClick={() => void mark('unapproved')}>
+          {pending === 'unapproved' ? 'Marking…' : 'Unapproved leave'}
+        </Button>
+        <Button className="btn drawer-action" data-variant="primary" type="button" disabled={pending !== null} onClick={() => void mark('onsite')}>
+          {pending === 'onsite' ? 'Marking…' : 'Onsite'}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 /** Approve, or Reject with a reason, inside the thread step that waits on this person (L5, L13). */
 function Decide({
   leave,
@@ -375,6 +558,7 @@ function Decide({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const missing = needsDocument(leave, rules)
+  const noDay = leave.type === 'comp_off' && !leave.workedOn
 
   async function decide(approve: boolean) {
     const note = reason.trim()
@@ -396,6 +580,7 @@ function Decide({
   return (
     <div className="leave-decide">
       {missing && !rejecting && <p className="leave-step__note leave-step__muted">No {missing} yet: approve once the applicant submits it.</p>}
+      {noDay && !rejecting && <p className="leave-step__note leave-step__muted">No worked day yet: approve once the applicant picks it.</p>}
       {rejecting && (
         <label className="event-form__textarea">
           Reason for rejecting
@@ -429,7 +614,7 @@ function Decide({
             <Button className="btn drawer-action" data-variant="danger" type="button" disabled={pending} onClick={() => setRejecting(true)}>
               Reject
             </Button>
-            <Button className="btn drawer-action" data-variant="primary" type="button" disabled={pending || Boolean(missing)} onClick={() => void decide(true)}>
+            <Button className="btn drawer-action" data-variant="primary" type="button" disabled={pending || Boolean(missing) || noDay} onClick={() => void decide(true)}>
               {pending ? 'Approving…' : 'Approve'}
             </Button>
           </>

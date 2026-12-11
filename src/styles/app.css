@@ -7697,3 +7697,16 @@ button.image-field__action:hover {
 .leave-card__delete:hover {
   color: var(--bad);
 }
+
+/* Comp off: the day the applicant worked, picked in the thread. */
+.leave-worked {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.leave-worked .input {
+  max-width: 220px;
+  background: var(--surface);
+}

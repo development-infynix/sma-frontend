@@ -10,9 +10,13 @@ export const STATUS_LABEL: Record<LeaveStatus, string> = {
 }
 
 /** A leave's status as it reads: a mandatory document not yet submitted comes before HR. */
-export function statusLabel(leave: Pick<Leave, 'status' | 'waitingForDocument'>): string {
-  return leave.waitingForDocument ? 'Waiting for document' : STATUS_LABEL[leave.status]
+export function statusLabel(leave: Pick<Leave, 'status' | 'waitingForDocument' | 'waitingForWorkedDay' | 'attendance'>): string {
+  if (leave.waitingForDocument) return 'Waiting for document'
+  if (leave.waitingForWorkedDay) return 'Waiting for worked day'
+  if (leave.status === 'rejected' && leave.attendance === 'unapproved') return 'Unapproved leave'
+  return STATUS_LABEL[leave.status]
 }
+
 
 function parts(date: string): Date {
   const [year, month, day] = date.split('-').map(Number) as [number, number, number]

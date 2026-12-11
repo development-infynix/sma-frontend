@@ -18,13 +18,15 @@ import { LeaveFilter } from './leave-filter'
 import { LeavePoliciesDrawer } from './policies-drawer'
 import { daysLabel, leaveDates, statusLabel } from './labels'
 
-type StatusFilter = LeaveStatus | 'all'
+type StatusFilter = LeaveStatus | 'document' | 'unapproved' | 'all'
 
 const STATUSES: Array<{ value: StatusFilter; label: string }> = [
+  { value: 'document', label: 'Waiting for applicant' },
   { value: 'pending', label: 'Waiting for HR' },
   { value: 'hr_approved', label: 'Waiting for admin' },
   { value: 'approved', label: 'Approved' },
   { value: 'rejected', label: 'Not approved' },
+  { value: 'unapproved', label: 'Unapproved leave' },
   { value: 'cancelled', label: 'Cancelled' },
   { value: 'all', label: 'All' },
 ]

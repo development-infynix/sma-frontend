@@ -74,7 +74,11 @@ function ApplyForm({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const single = from === to
+  // A comp off is one day, for one day worked: it has no To date.
+  const compOff = type === 'comp_off'
+  const end = compOff ? from : to
+  const reasonOptional = type === 'casual' || compOff
+  const single = from === end
   const typeOptions = rules.data ? LEAVE_TYPES.filter((option) => rules.data!.leaveTypes.includes(option.value)) : LEAVE_TYPES
   // A type admin has switched off since: fall back to the first one on offer.
   if (rules.data && typeOptions.length && !typeOptions.some((option) => option.value === type)) setType(typeOptions[0]!.value)
@@ -88,12 +92,12 @@ function ApplyForm({
     setFrom(addDays(today, notice))
     setTo(addDays(today, notice))
   }
-  const valid = Boolean(from && to && to >= from)
+  const valid = Boolean(from && end && end >= from)
   const busy = pending
 
   async function submit() {
     if (!valid) return setError('The To date is before the From date.')
-    if (type !== 'casual' && !reason.trim()) return setError('Write the reason for the off day.')
+    if (!reasonOptional && !reason.trim()) return setError('Write the reason for the off day.')
     setPending(true)
     onBusyChange(true)
     setError(null)
@@ -102,7 +106,7 @@ function ApplyForm({
         await applyLeave({
           type,
           from,
-          to,
+          to: end,
           half: single ? half : 'full',
           reason: reason.trim() || undefined,
         }),
@@ -152,7 +156,7 @@ function ApplyForm({
         </Field>
         <div className="sales-form__pair">
           <Field name="from">
-            <FieldLabel>From</FieldLabel>
+            <FieldLabel>{compOff ? 'Day off' : 'From'}</FieldLabel>
             <Input
               type="date"
               value={from}
@@ -166,10 +170,12 @@ function ApplyForm({
               }}
             />
           </Field>
-          <Field name="to">
-            <FieldLabel>To</FieldLabel>
-            <Input type="date" value={to} min={from || undefined} disabled={busy} onValueChange={(value) => { setDatesPicked(true); setTo(value) }} />
-          </Field>
+          {!compOff && (
+            <Field name="to">
+              <FieldLabel>To</FieldLabel>
+              <Input type="date" value={to} min={from || undefined} disabled={busy} onValueChange={(value) => { setDatesPicked(true); setTo(value) }} />
+            </Field>
+          )}
         </div>
         {single && (
           <Field name="half">
@@ -199,12 +205,15 @@ function ApplyForm({
           </p>
         )}
         <p className="leaves-days" aria-live="polite">
-          {valid ? `${daysLabel(countDays(from, to, single ? half : 'full'))} · ${leaveDates({ from, to, half: single ? half : 'full' })}` : 'The To date is before the From date.'}
+          {valid ? `${daysLabel(countDays(from, end, single ? half : 'full'))} · ${leaveDates({ from, to: end, half: single ? half : 'full' })}` : 'The To date is before the From date.'}
         </p>
         <label className="event-form__textarea">
-          {type === 'casual' ? 'Reason (optional)' : 'Reason'}
+          {reasonOptional ? 'Reason (optional)' : 'Reason'}
           <textarea value={reason} rows={3} maxLength={1000} disabled={busy} placeholder="e.g. Fever, doctor advised rest" onChange={(event) => setReason(event.target.value)} />
         </label>
+        {compOff && (
+          <p className="leaves-later">Send this now, then open this off day and pick the day you worked. HR approves a comp off only after that.</p>
+        )}
         {document && (
           <p className="leaves-later">
             {mandatory
