@@ -98,6 +98,39 @@ export function listLeaves(filters: LeaveFilters): Promise<LeavePage> {
   return requestData<LeavePage>(`/leaves${search ? `?${search}` : ''}`)
 }
 
+/** One month of a person's off days: `days` (approved and unapproved leave, the part inside the month); the rest count applications touching it. */
+export type LeaveSummary = { month: string; days: number; waiting: number; unapproved: number; total: number }
+
+/** A person on the Staffs tab (HR and admin). */
+export type LeavePerson = {
+  id: string
+  name: string
+  role: string
+  active: boolean
+  salon: { id: string; name: string } | null
+  summary: LeaveSummary
+}
+
+export type LeavePeoplePage = { items: LeavePerson[]; page: number; total: number; hasMore: boolean }
+export type PersonLeavesPage = { person: LeavePerson; items: Leave[]; page: number; total: number; hasMore: boolean }
+
+/** Staffs tab: everyone who takes off days, 100 a page. */
+export function listLeavePeople(filters: { search?: string; salonId?: string; page?: number }): Promise<LeavePeoplePage> {
+  const params = new URLSearchParams()
+  if (filters.search) params.set('search', filters.search)
+  if (filters.salonId) params.set('salonId', filters.salonId)
+  if (filters.page && filters.page > 1) params.set('page', String(filters.page))
+  const search = params.toString()
+  return requestData<LeavePeoplePage>(`/leaves/people${search ? `?${search}` : ''}`)
+}
+
+/** One person's off days in a month (YYYY-MM), newest first, 100 a page. */
+export function personLeaves(personId: string, page: number, month: string): Promise<PersonLeavesPage> {
+  const params = new URLSearchParams({ month })
+  if (page > 1) params.set('page', String(page))
+  return requestData<PersonLeavesPage>(`/leaves/people/${encodeURIComponent(personId)}?${params}`)
+}
+
 export function getLeave(id: string): Promise<LeaveDetail> {
   return requestData<LeaveDetail>(`/leaves/${id}`)
 }

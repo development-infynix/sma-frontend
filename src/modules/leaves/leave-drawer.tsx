@@ -46,17 +46,52 @@ export function LeaveDetailsDrawer({
   onChanged: () => void
 }) {
   // Keep showing the last one while the drawer animates closed.
-  const [shownId, setShownId] = useState<string | null>(leave?.id ?? null)
+  const [shown, setShown] = useState(leave)
   const [prev, setPrev] = useState(leave)
-  const [version, setVersion] = useState(0)
   const [busy, setBusy] = useState(false)
   if (leave !== prev) {
     setPrev(leave)
-    if (leave) setShownId(leave.id)
+    if (leave) setShown(leave)
   }
-  const detail = useLoad(shownId ? `leave:${shownId}:${version}` : null, () => getLeave(shownId!))
-  const history = useLoad(shownId ? `leave-history:${shownId}:${version}` : null, () => leaveHistory(shownId!))
-  const rules = useLoad(shownId ? 'leave-policies:thread' : null, getLeavePolicies)
+
+  return (
+    <Drawer side="right" open={leave !== null} onOpenChange={(open) => { if (!open && !busy) onClose() }}>
+      <DrawerBackdrop className="shell-drawer__backdrop" />
+      <DrawerContent className="user-drawer event-drawer">
+        <div className="user-drawer__head user-drawer__head--compact">
+          <DrawerTitle className="user-drawer__title">{shown?.person.name ?? 'Off day'}</DrawerTitle>
+          <DrawerClose className="shell-icon-button" aria-label="Close details" title="Close" disabled={busy}>
+            <X aria-hidden="true" size={20} />
+          </DrawerClose>
+        </div>
+        {shown && <LeaveThread key={shown.id} leaveId={shown.id} actorId={actorId} bodyClassName="user-drawer__body" onBusyChange={setBusy} onChanged={onChanged} />}
+      </DrawerContent>
+    </Drawer>
+  )
+}
+
+/**
+ * One off day in full: its status line, the thread with every action (submit, decide, mark), and the
+ * applicant's cancel footer. Used by the off day drawer, and inline in a person's records (Staffs tab).
+ */
+export function LeaveThread({
+  leaveId,
+  actorId,
+  bodyClassName,
+  onBusyChange,
+  onChanged,
+}: {
+  leaveId: string
+  actorId: string
+  bodyClassName: string
+  onBusyChange: (busy: boolean) => void
+  onChanged: () => void
+}) {
+  const [version, setVersion] = useState(0)
+  const setBusy = onBusyChange
+  const detail = useLoad(`leave:${leaveId}:${version}`, () => getLeave(leaveId))
+  const history = useLoad(`leave-history:${leaveId}:${version}`, () => leaveHistory(leaveId))
+  const rules = useLoad('leave-policies:thread', getLeavePolicies)
 
   function changed(saved: LeaveDetail, message: string) {
     toast.success(message, { description: `${saved.person.name} · ${leaveDates(saved)}` })
@@ -68,60 +103,49 @@ export function LeaveDetailsDrawer({
   const waiting = data && (data.status === 'pending' || data.status === 'hr_approved')
   const error = detail.error ?? history.error
 
+  if (error) {
+    return (
+      <div className={bodyClassName}>
+        <p className="user-form__error" role="alert">{error}</p>
+      </div>
+    )
+  }
+  if (!data || !history.data) {
+    return (
+      <div className={bodyClassName}>
+        <Loader fill label="Loading…" />
+      </div>
+    )
+  }
   return (
-    <Drawer side="right" open={leave !== null} onOpenChange={(open) => { if (!open && !busy) onClose() }}>
-      <DrawerBackdrop className="shell-drawer__backdrop" />
-      <DrawerContent className="user-drawer event-drawer">
-        <div className="user-drawer__head user-drawer__head--compact">
-          <DrawerTitle className="user-drawer__title">{data?.person.name ?? leave?.person.name ?? 'Off day'}</DrawerTitle>
-          <DrawerClose className="shell-icon-button" aria-label="Close details" title="Close" disabled={busy}>
-            <X aria-hidden="true" size={20} />
-          </DrawerClose>
-        </div>
-        {error ? (
-          <div className="user-drawer__body">
-            <p className="user-form__error" role="alert">{error}</p>
-          </div>
-        ) : !data || !history.data ? (
-          <div className="user-drawer__body">
-            <Loader fill label="Loading…" />
-          </div>
-        ) : (
-          <>
-            <div className="user-drawer__body">
-              <p className="leave-thread__status">
-                {leaveTypeLabel(data.type)} · {daysLabel(data.days)} ·{' '}
-                <span className="leaves-status" data-status={data.status}>
-                  {statusLabel(data)}
-                </span>
-              </p>
-              <Thread
-                leave={data}
-                entries={history.data.items}
-                rules={rules.data ?? null}
-                submit={
-                  waiting && data.person.id === actorId
-                    ? <SubmitFile leave={data} onBusyChange={setBusy} onAdded={(saved) => changed(saved, `${documentName(saved.type, true)} submitted`)} />
-                    : null
-                }
-                decide={
-                  data.canDecide ? <Decide leave={data} rules={rules.data ?? null} onBusyChange={setBusy} onChanged={changed} /> : null
-                }
-                pickDay={
-                  waiting && data.type === 'comp_off' && data.person.id === actorId
-                    ? <PickWorkedDay leave={data} onBusyChange={setBusy} onChanged={changed} />
-                    : null
-                }
-                attendance={data.canMarkAttendance ? <MarkAttendance leave={data} onBusyChange={setBusy} onChanged={changed} /> : null}
-              />
-            </div>
-            {waiting && data.person.id === actorId && (
-              <Actions leave={data} mine={data.person.id === actorId} onBusyChange={setBusy} onChanged={changed} />
-            )}
-          </>
-        )}
-      </DrawerContent>
-    </Drawer>
+    <>
+      <div className={bodyClassName}>
+        <p className="leave-thread__status">
+          {leaveTypeLabel(data.type)} · {daysLabel(data.days)} ·{' '}
+          <span className="leaves-status" data-status={data.status}>
+            {statusLabel(data)}
+          </span>
+        </p>
+        <Thread
+          leave={data}
+          entries={history.data.items}
+          rules={rules.data ?? null}
+          submit={
+            waiting && data.person.id === actorId
+              ? <SubmitFile leave={data} onBusyChange={setBusy} onAdded={(saved) => changed(saved, `${documentName(saved.type, true)} submitted`)} />
+              : null
+          }
+          decide={data.canDecide ? <Decide leave={data} rules={rules.data ?? null} onBusyChange={setBusy} onChanged={changed} /> : null}
+          pickDay={
+            waiting && data.type === 'comp_off' && data.person.id === actorId
+              ? <PickWorkedDay leave={data} onBusyChange={setBusy} onChanged={changed} />
+              : null
+          }
+          attendance={data.canMarkAttendance ? <MarkAttendance leave={data} onBusyChange={setBusy} onChanged={changed} /> : null}
+        />
+      </div>
+      {waiting && data.person.id === actorId && <Actions leave={data} mine={data.person.id === actorId} onBusyChange={setBusy} onChanged={changed} />}
+    </>
   )
 }
 

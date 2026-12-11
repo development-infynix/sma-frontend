@@ -1,0 +1,326 @@
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Button } from '@ui-sdk/react/button'
+import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
+import { Input } from '@ui-sdk/react/input'
+import { Search, X } from 'lucide-react'
+import { listLeavePeople, personLeaves, type Leave, type LeavePerson, type LeaveSummary } from '@/api/leaves'
+import type { Actor, SalonSummary } from '@/api/session'
+import { EmptyState } from '@/defaultcomponents/empty-state'
+import { Loader } from '@/defaultcomponents/loader'
+import { useLoad } from '@/lib/use-load'
+import { LeaveThread } from './leave-drawer'
+import { LeaveFilter } from './leave-filter'
+import { LeaveCard } from './leave-list'
+import { daysLabel } from './labels'
+import { MonthFilter } from '@/modules/sales/filters'
+import { indiaMonth, monthLabel } from '@/modules/sales/labels'
+
+const ROLE_LABEL: Record<string, string> = { staff: 'Staff', manager: 'Salon manager', cluster: 'Cluster manager' }
+
+/**
+ * Staffs tab (HR and admin, leave-module.md §2.6): everyone who takes off days, with this year's
+ * month's days off; a card opens that person's records. 100 people at a time, then Load more.
+ */
+export function StaffsPanel({ actor, salons, actions }: { actor: Actor; salons: SalonSummary[]; actions: HTMLElement | null }) {
+  const [search, setSearch] = useState('')
+  const [salonId, setSalonId] = useState('')
+  const [pages, setPages] = useState(1)
+  const [version, setVersion] = useState(0)
+  const [open, setOpen] = useState<LeavePerson | null>(null)
+  const query = search.trim()
+  const filtersKey = `${query}|${salonId}|${version}`
+
+  const salonOptions = [
+    { value: '', label: 'All salons' },
+    { value: 'none', label: 'Cluster managers' },
+    ...salons.map((salon) => ({ value: salon.id, label: salon.name })),
+  ]
+
+  const bar = (
+    <>
+      <label className="staffs-search">
+        <Search aria-hidden="true" size={16} />
+        <Input
+          type="search"
+          className="input"
+          value={search}
+          placeholder="Search by name"
+          aria-label="Search staffs by name"
+          onValueChange={(value) => { setSearch(value); setPages(1) }}
+        />
+      </label>
+      <LeaveFilter
+        label="Filter staffs"
+        groups={[{ label: 'Salon', value: salonId, fallback: '', options: salonOptions, onChange: (value: string) => { setSalonId(value); setPages(1) } }]}
+      />
+    </>
+  )
+
+  const first = useLoad(`leave-people:${filtersKey}:1`, () => listLeavePeople({ search: query || undefined, salonId: salonId || undefined }))
+
+  return (
+    <>
+      {actions && createPortal(bar, actions)}
+      {first.error ? (
+        <p className="user-form__error" role="alert">{first.error}</p>
+      ) : !first.data ? (
+        <Loader fill label="Loading staffs…" />
+      ) : first.data.total === 0 ? (
+        <div className="clients-empty">
+          <EmptyState message="No one found" detail={query || salonId ? 'Change the search or the salon filter.' : 'People who take off days show here.'} />
+        </div>
+      ) : (
+        <div className="leaves-view">
+          <ul className="payments-cards" aria-label="Staffs">
+            {Array.from({ length: pages }, (_, index) => (
+              <PeopleCards
+                key={index}
+                page={index + 1}
+                filtersKey={filtersKey}
+                loaded={index === 0 ? first.data : undefined}
+                load={() => listLeavePeople({ search: query || undefined, salonId: salonId || undefined, page: index + 1 })}
+                last={index + 1 === pages}
+                onOpen={setOpen}
+                onMore={() => setPages(pages + 1)}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
+      <PersonLeavesDrawer person={open} actor={actor} onClose={() => setOpen(null)} onChanged={() => setVersion((v) => v + 1)} />
+    </>
+  )
+}
+
+/** One page of people (100) as cards, and Load more under the last page while there are more. */
+function PeopleCards({
+  page,
+  filtersKey,
+  loaded,
+  load,
+  last,
+  onOpen,
+  onMore,
+}: {
+  page: number
+  filtersKey: string
+  /** Page 1 is already loaded by the panel. */
+  loaded?: { items: LeavePerson[]; hasMore: boolean }
+  load: () => Promise<{ items: LeavePerson[]; hasMore: boolean }>
+  last: boolean
+  onOpen: (person: LeavePerson) => void
+  onMore: () => void
+}) {
+  const fetched = useLoad(loaded ? null : `leave-people:${filtersKey}:${page}`, load)
+  const rows = loaded ? { data: loaded, error: undefined } : fetched
+  if (rows.error) return <li><p className="user-form__error" role="alert">{rows.error}</p></li>
+  if (!rows.data) return <li><Loader label="Loading…" /></li>
+  return (
+    <>
+      {rows.data.items.map((person) => (
+        <li key={person.id}>
+          <button type="button" className="payment-card leave-card staff-card" onClick={() => onOpen(person)}>
+            <span className="payment-card__head">
+              <span className="payment-card__who">
+                <span className="payment-card__name">{person.name}</span>
+                <span className="payment-card__phone">
+                  {ROLE_LABEL[person.role] ?? person.role} · {person.salon?.name ?? 'No salon'}
+                  {!person.active && ' · Inactive'}
+                </span>
+              </span>
+            </span>
+            <span className="payment-card__foot">
+              <span className="payment-card__meta">
+                {daysLabel(person.summary.days)} off this month
+              </span>
+            </span>
+          </button>
+        </li>
+      ))}
+      {last && rows.data.hasMore && (
+        <li className="staffs-more">
+          <Button className="btn" data-variant="secondary" type="button" onClick={onMore}>
+            Load more
+          </Button>
+        </li>
+      )}
+    </>
+  )
+}
+
+/** Keeps the last data of `group` on screen while a reload is in flight (no flicker after an action). */
+function useKept<T>(group: string, data: T | undefined): T | undefined {
+  const [kept, setKept] = useState<{ group: string; data: T } | null>(null)
+  if (data !== undefined && (kept?.data !== data || kept.group !== group)) setKept({ group, data })
+  return data ?? (kept?.group === group ? kept.data : undefined)
+}
+
+/**
+ * One person's off days for a month (server side; this month first), newest first, 100 at a time.
+ * A record opens its thread in place, with every action, and closes again: no second drawer.
+ */
+function PersonLeavesDrawer({ person, actor, onClose, onChanged }: { person: LeavePerson | null; actor: Actor; onClose: () => void; onChanged: () => void }) {
+  const [shown, setShown] = useState(person)
+  const [prev, setPrev] = useState(person)
+  const [month, setMonth] = useState(indiaMonth)
+  const [pages, setPages] = useState(1)
+  const [version, setVersion] = useState(0)
+  const [expanded, setExpanded] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  if (person !== prev) {
+    setPrev(person)
+    if (person) {
+      setShown(person)
+      setMonth(indiaMonth())
+      setPages(1)
+      setExpanded(null)
+    }
+  }
+  const group = `${shown?.id}:${month}`
+  const loaded = useLoad(shown ? `person-leaves:${group}:${version}:1` : null, () => personLeaves(shown!.id, 1, month))
+  const head = useKept(group, loaded.data)
+  const summary = head?.person.summary
+
+  function changed() {
+    setVersion((v) => v + 1)
+    onChanged()
+  }
+
+  return (
+    <Drawer side="right" open={person !== null} onOpenChange={(next) => { if (!next && !busy) onClose() }}>
+      <DrawerBackdrop className="shell-drawer__backdrop" />
+      <DrawerContent className="user-drawer event-drawer">
+        <div className="user-drawer__head user-drawer__head--compact">
+          <DrawerTitle className="user-drawer__title">{shown?.name ?? 'Off days'}</DrawerTitle>
+          <DrawerClose className="shell-icon-button" aria-label="Close" title="Close" disabled={busy}>
+            <X aria-hidden="true" size={20} />
+          </DrawerClose>
+        </div>
+        <div className="user-drawer__body">
+          <div className="staffs-person__bar">
+            {shown && (
+              <p className="leave-thread__status">
+                {ROLE_LABEL[shown.role] ?? shown.role}
+                {shown.salon && ` · ${shown.salon.name}`}
+                {!shown.active && ' · Inactive'}
+              </p>
+            )}
+            <MonthFilter
+              value={month}
+              menuClassName="leaves-month-menu"
+              onChange={(value) => {
+                setMonth(value)
+                setPages(1)
+                setExpanded(null)
+              }}
+            />
+          </div>
+          {summary && <SummaryTiles summary={summary} />}
+          {loaded.error ? (
+            <p className="user-form__error" role="alert">{loaded.error}</p>
+          ) : !head ? (
+            <Loader fill label="Loading off days…" />
+          ) : head.total === 0 ? (
+            <EmptyState art="no-leaves" message={`No off days in ${monthLabel(month)}`} detail="Choose another month from the bar above." />
+          ) : (
+            <ul className="payments-cards staffs-records" aria-label={`${shown?.name ?? ''}'s off days`}>
+              {Array.from({ length: pages }, (_, index) => (
+                <RecordPage
+                  key={index}
+                  group={group}
+                  load={() => personLeaves(shown!.id, index + 1, month)}
+                  page={index + 1}
+                  version={version}
+                  loaded={index === 0 ? head : undefined}
+                  actor={actor}
+                  last={index + 1 === pages}
+                  expanded={expanded}
+                  onToggle={(id) => { if (!busy) setExpanded(expanded === id ? null : id) }}
+                  onBusyChange={setBusy}
+                  onChanged={changed}
+                  onMore={() => setPages(pages + 1)}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+      </DrawerContent>
+    </Drawer>
+  )
+}
+
+function RecordPage({
+  group,
+  load,
+  page,
+  version,
+  loaded,
+  actor,
+  last,
+  expanded,
+  onToggle,
+  onBusyChange,
+  onChanged,
+  onMore,
+}: {
+  group: string
+  load: () => Promise<{ items: Leave[]; hasMore: boolean }>
+  page: number
+  version: number
+  /** Page 1 is already loaded by the drawer. */
+  loaded?: { items: Leave[]; hasMore: boolean }
+  actor: Actor
+  last: boolean
+  expanded: string | null
+  onToggle: (id: string) => void
+  onBusyChange: (busy: boolean) => void
+  onChanged: () => void
+  onMore: () => void
+}) {
+  const fetched = useLoad(loaded ? null : `person-leaves:${group}:${version}:${page}`, load)
+  const kept = useKept(`${group}:${page}`, loaded ?? fetched.data)
+  if (fetched.error && !loaded) return <li><p className="user-form__error" role="alert">{fetched.error}</p></li>
+  if (!kept) return <li><Loader label="Loading…" /></li>
+  return (
+    <>
+      {kept.items.map((leave) => (
+        <li key={leave.id} className="staffs-record" data-expanded={expanded === leave.id || undefined}>
+          <LeaveCard leave={leave} actor={actor} byType expanded={expanded === leave.id} onOpen={() => onToggle(leave.id)} />
+          {expanded === leave.id && (
+            <div className="staffs-record__thread">
+              <LeaveThread leaveId={leave.id} actorId={actor.id} bodyClassName="staffs-record__body" onBusyChange={onBusyChange} onChanged={onChanged} />
+            </div>
+          )}
+        </li>
+      ))}
+      {last && kept.hasMore && (
+        <li className="staffs-more">
+          <Button className="btn" data-variant="secondary" type="button" onClick={onMore}>
+            Load more
+          </Button>
+        </li>
+      )}
+    </>
+  )
+}
+
+/** The chosen month at a glance. */
+function SummaryTiles({ summary }: { summary: LeaveSummary }) {
+  const tiles = [
+    { label: 'Days off', value: daysLabel(summary.days) },
+    { label: 'Waiting', value: String(summary.waiting) },
+    { label: 'Unapproved leave', value: String(summary.unapproved) },
+    { label: 'Requests', value: String(summary.total) },
+  ]
+  return (
+    <dl className="staffs-summary">
+      {tiles.map((tile) => (
+        <div key={tile.label} className="staffs-summary__tile">
+          <dt>{tile.label}</dt>
+          <dd>{tile.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}

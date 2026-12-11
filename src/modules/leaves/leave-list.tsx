@@ -179,21 +179,43 @@ export function LeaveListPanel({
 }
 
 /** One application at a glance: who and how long, then the dates, type and status. */
-function LeaveCard({ leave, actor, onOpen, onDelete }: { leave: Leave; actor: Actor; onOpen: () => void; onDelete?: () => void }) {
+export function LeaveCard({
+  leave,
+  actor,
+  onOpen,
+  onDelete,
+  byType,
+  expanded,
+}: {
+  leave: Leave
+  actor: Actor
+  onOpen: () => void
+  onDelete?: () => void
+  /** In one person's records: the type is the title, no name. */
+  byType?: boolean
+  /** In one person's records: the card opens its thread in place. */
+  expanded?: boolean
+}) {
   const self = leave.person.id === actor.id
   const where = leave.salon?.name ?? 'Cluster manager'
   return (
     <div className="leave-card-wrap">
-      <button type="button" className="payment-card leave-card" data-status={leave.status} data-deletable={onDelete ? '' : undefined} onClick={onOpen}>
+      <button
+        type="button"
+        className="payment-card leave-card"
+        data-status={leave.status}
+        data-deletable={onDelete ? '' : undefined}
+        data-expanded={expanded || undefined}
+        aria-expanded={expanded}
+        onClick={onOpen}
+      >
         <span className="payment-card__head">
           <span className="payment-card__who">
             <span className="payment-card__name">
-              {leave.person.name}
-              {self && ' (you)'}
+              {byType ? leaveTypeLabel(leave.type) : leave.person.name}
+              {!byType && self && ' (you)'}
             </span>
-            <span className="payment-card__phone">
-              {leaveTypeLabel(leave.type)} · {where}
-            </span>
+            <span className="payment-card__phone">{byType ? where : `${leaveTypeLabel(leave.type)} · ${where}`}</span>
           </span>
         </span>
         <span className="payment-card__foot">
