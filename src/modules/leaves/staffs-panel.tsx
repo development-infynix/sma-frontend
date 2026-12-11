@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { Input } from '@ui-sdk/react/input'
-import { Search, X } from 'lucide-react'
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@ui-sdk/react/popover'
+import { Info, Search, X } from 'lucide-react'
 import { listLeavePeople, personLeaves, type Leave, type LeavePerson, type LeaveSummary } from '@/api/leaves'
 import type { Actor, SalonSummary } from '@/api/session'
 import { EmptyState } from '@/defaultcomponents/empty-state'
@@ -180,7 +181,6 @@ function PersonLeavesDrawer({ person, actor, onClose, onChanged }: { person: Lea
   const group = `${shown?.id}:${month}`
   const loaded = useLoad(shown ? `person-leaves:${group}:${version}:1` : null, () => personLeaves(shown!.id, 1, month))
   const head = useKept(group, loaded.data)
-  const summary = head?.person.summary
 
   function changed() {
     setVersion((v) => v + 1)
@@ -197,15 +197,8 @@ function PersonLeavesDrawer({ person, actor, onClose, onChanged }: { person: Lea
             <X aria-hidden="true" size={20} />
           </DrawerClose>
         </div>
-        <div className="user-drawer__body">
+        <div className="user-drawer__body" data-empty={head?.total === 0 || undefined}>
           <div className="staffs-person__bar">
-            {shown && (
-              <p className="leave-thread__status">
-                {ROLE_LABEL[shown.role] ?? shown.role}
-                {shown.salon && ` · ${shown.salon.name}`}
-                {!shown.active && ' · Inactive'}
-              </p>
-            )}
             <MonthFilter
               value={month}
               menuClassName="leaves-month-menu"
@@ -215,14 +208,16 @@ function PersonLeavesDrawer({ person, actor, onClose, onChanged }: { person: Lea
                 setExpanded(null)
               }}
             />
+            {shown && <PersonInfo person={shown} summary={head?.person.summary ?? null} month={month} />}
           </div>
-          {summary && <SummaryTiles summary={summary} />}
           {loaded.error ? (
             <p className="user-form__error" role="alert">{loaded.error}</p>
           ) : !head ? (
             <Loader fill label="Loading off days…" />
           ) : head.total === 0 ? (
-            <EmptyState art="no-leaves" message={`No off days in ${monthLabel(month)}`} detail="Choose another month from the bar above." />
+            <div className="staffs-person__empty">
+              <EmptyState art="no-leaves" message={`No off days in ${monthLabel(month)}`} detail="Choose another month from the bar above." />
+            </div>
           ) : (
             <ul className="payments-cards staffs-records" aria-label={`${shown?.name ?? ''}'s off days`}>
               {Array.from({ length: pages }, (_, index) => (
@@ -285,14 +280,15 @@ function RecordPage({
   return (
     <>
       {kept.items.map((leave) => (
-        <li key={leave.id} className="staffs-record" data-expanded={expanded === leave.id || undefined}>
-          <LeaveCard leave={leave} actor={actor} byType expanded={expanded === leave.id} onOpen={() => onToggle(leave.id)} />
-          {expanded === leave.id && (
-            <div className="staffs-record__thread">
-              <LeaveThread leaveId={leave.id} actorId={actor.id} bodyClassName="staffs-record__body" onBusyChange={onBusyChange} onChanged={onChanged} />
-            </div>
-          )}
-        </li>
+        <RecordItem
+          key={leave.id}
+          leave={leave}
+          actor={actor}
+          open={expanded === leave.id}
+          onToggle={() => onToggle(leave.id)}
+          onBusyChange={onBusyChange}
+          onChanged={onChanged}
+        />
       ))}
       {last && kept.hasMore && (
         <li className="staffs-more">
@@ -305,22 +301,86 @@ function RecordPage({
   )
 }
 
-/** The chosen month at a glance. */
-function SummaryTiles({ summary }: { summary: LeaveSummary }) {
-  const tiles = [
-    { label: 'Days off', value: daysLabel(summary.days) },
-    { label: 'Waiting', value: String(summary.waiting) },
-    { label: 'Unapproved leave', value: String(summary.unapproved) },
-    { label: 'Requests', value: String(summary.total) },
-  ]
+/** The person's role, salon and state, and the chosen month's off days by status, behind an info icon. */
+function PersonInfo({ person, summary, month }: { person: LeavePerson; summary: LeaveSummary | null; month: string }) {
   return (
-    <dl className="staffs-summary">
-      {tiles.map((tile) => (
-        <div key={tile.label} className="staffs-summary__tile">
-          <dt>{tile.label}</dt>
-          <dd>{tile.value}</dd>
-        </div>
-      ))}
-    </dl>
+    <Popover>
+      <PopoverTrigger className="btn settings-tabs__action settings-tabs__action--icon" data-variant="primary" aria-label={`About ${person.name}`} title="Info">
+        <Info aria-hidden="true" size={18} />
+      </PopoverTrigger>
+      <PopoverContent className="reports-filter__popup staffs-info" align="end" sideOffset={8}>
+        <PopoverTitle className="reports-filter__title">{person.name}</PopoverTitle>
+        <dl className="staffs-info__rows">
+          {[
+            ['Role', ROLE_LABEL[person.role] ?? person.role],
+            ['Salon', person.salon?.name ?? '—'],
+            ['Account', person.active ? 'Active' : 'Inactive'],
+          ].map(([label, value]) => (
+            <div key={label} className="staffs-info__row">
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {summary && (
+          <>
+            <p className="staffs-info__label">{monthLabel(month)}</p>
+            <dl className="staffs-info__rows">
+              {[
+                ['Waiting', summary.waiting],
+                ['Approved', summary.approved],
+                ['Unapproved leave', summary.unapproved],
+                ['All', summary.total],
+              ].map(([label, value]) => (
+                <div key={label} className="staffs-info__row">
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        )}
+      </PopoverContent>
+    </Popover>
   )
 }
+
+/**
+ * One off day in a person's records. Opening it loads the thread out of sight first, with a loader on
+ * the card; the card opens once the thread is ready.
+ */
+function RecordItem({
+  leave,
+  actor,
+  open,
+  onToggle,
+  onBusyChange,
+  onChanged,
+}: {
+  leave: Leave
+  actor: Actor
+  open: boolean
+  onToggle: () => void
+  onBusyChange: (busy: boolean) => void
+  onChanged: () => void
+}) {
+  const [ready, setReady] = useState(false)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (!open) setReady(false)
+  }
+  const markReady = useCallback(() => setReady(true), [])
+  const shown = open && ready
+  return (
+    <li className="staffs-record" data-expanded={shown || undefined}>
+      <LeaveCard leave={leave} actor={actor} byType expanded={shown} loading={open && !ready} onOpen={onToggle} />
+      {open && (
+        <div className="staffs-record__thread" hidden={!ready}>
+          <LeaveThread leaveId={leave.id} actorId={actor.id} bodyClassName="staffs-record__body" onBusyChange={onBusyChange} onChanged={onChanged} onReady={markReady} />
+        </div>
+      )}
+    </li>
+  )
+}
+

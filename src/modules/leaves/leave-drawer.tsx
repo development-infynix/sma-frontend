@@ -80,10 +80,13 @@ export function LeaveThread({
   bodyClassName,
   onBusyChange,
   onChanged,
+  onReady,
 }: {
   leaveId: string
   actorId: string
   bodyClassName: string
+  /** Called once the off day and its history have loaded (or failed), so a caller can reveal it then. */
+  onReady?: () => void
   onBusyChange: (busy: boolean) => void
   onChanged: () => void
 }) {
@@ -102,6 +105,10 @@ export function LeaveThread({
   const data = detail.data
   const waiting = data && (data.status === 'pending' || data.status === 'hr_approved')
   const error = detail.error ?? history.error
+  const settled = Boolean(error || (data && history.data))
+  useEffect(() => {
+    if (settled) onReady?.()
+  }, [settled, onReady])
 
   if (error) {
     return (

@@ -186,6 +186,7 @@ export function LeaveCard({
   onDelete,
   byType,
   expanded,
+  loading,
 }: {
   leave: Leave
   actor: Actor
@@ -195,6 +196,8 @@ export function LeaveCard({
   byType?: boolean
   /** In one person's records: the card opens its thread in place. */
   expanded?: boolean
+  /** Its thread is loading: a small loader in place of the status. */
+  loading?: boolean
 }) {
   const self = leave.person.id === actor.id
   const where = leave.salon?.name ?? 'Cluster manager'
@@ -207,6 +210,7 @@ export function LeaveCard({
         data-deletable={onDelete ? '' : undefined}
         data-expanded={expanded || undefined}
         aria-expanded={expanded}
+        aria-busy={loading || undefined}
         onClick={onOpen}
       >
         <span className="payment-card__head">
@@ -222,9 +226,13 @@ export function LeaveCard({
           <span className="payment-card__meta">
             {leaveDates(leave)} ({daysLabel(leave.days)})
           </span>
-          <span className="leaves-status" data-status={leave.status}>
-            {statusLabel(leave)}
-          </span>
+          {loading ? (
+            <Loader small label="Opening…" />
+          ) : (
+            <span className="leaves-status" data-status={leave.status}>
+              {statusLabel(leave)}
+            </span>
+          )}
         </span>
       </button>
       {/* Admin only: a hard delete, beside the card rather than inside its button. */}

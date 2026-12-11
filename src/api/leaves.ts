@@ -99,7 +99,7 @@ export function listLeaves(filters: LeaveFilters): Promise<LeavePage> {
 }
 
 /** One month of a person's off days: `days` (approved and unapproved leave, the part inside the month); the rest count applications touching it. */
-export type LeaveSummary = { month: string; days: number; waiting: number; unapproved: number; total: number }
+export type LeaveSummary = { month: string; days: number; waiting: number; approved: number; unapproved: number; total: number }
 
 /** A person on the Staffs tab (HR and admin). */
 export type LeavePerson = {
