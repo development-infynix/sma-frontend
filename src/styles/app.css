@@ -209,6 +209,43 @@ button, input {
   line-height: var(--leading-base);
 }
 
+/* Quick login (development): one pill per role, signs straight in. */
+.auth__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.auth__pill {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.auth__pill:hover:not(:disabled), .auth__pill:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.auth__pill:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.auth__pill[aria-busy] {
+  opacity: 1;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .auth__form {
   display: grid;
   gap: var(--space-4);
