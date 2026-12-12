@@ -242,6 +242,19 @@ describe('Sales payments', () => {
 })
 
 describe('Sales tabs', () => {
+  it.each([
+    ['sales:payments', /Record payment/],
+    ['sales:targets', null],
+  ] as const)('shows %s alone, with no tab, when it is the only one', async (tab, action) => {
+    api.listPayments.mockResolvedValue(page([]))
+    api.getTargets.mockResolvedValue(view())
+    localStorage.setItem('sales:tab', 'sales:payments')
+    render(<SalesPage actor={{ ...admin, role: 'manager', salonIds: ['s1'], menus: ['sales', tab] }} salons={salons} />)
+    expect(screen.queryByRole('tab')).toBeNull()
+    if (action) expect(await screen.findByRole('button', { name: action })).toBeTruthy()
+    else await waitFor(() => expect(api.getTargets).toHaveBeenCalled())
+  })
+
   it('reopens the last tab after a reload', async () => {
     api.listPayments.mockResolvedValue(page([]))
     api.getTargets.mockResolvedValue(view())

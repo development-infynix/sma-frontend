@@ -5,10 +5,15 @@ import { landingRoute } from '@/lib/menus'
 import { Loader } from '@/defaultcomponents/loader'
 import { listUsers } from '@/api/users'
 import { SettingsError, SettingsPage } from '@/modules/settings/settings-page'
+import { StaffPage } from '@/modules/settings/staff-page'
 
+/**
+ * One screen for every role that manages people (BR-39): Settings for admin, Salons & Staffs for
+ * cluster managers, Staff (their salon's staff) for salon managers.
+ */
 export const Route = createFileRoute('/_authed/settings')({
   beforeLoad: ({ context }) => {
-    if (context.actor.role !== 'admin' && context.actor.role !== 'cluster') {
+    if (context.actor.role === 'staff' || context.actor.role === 'hr') {
       throw redirect({ to: landingRoute(context.actor) })
     }
   },
@@ -16,16 +21,27 @@ export const Route = createFileRoute('/_authed/settings')({
   component: function SettingsRoute() {
     // Salons come from the app's bootstrap (already scoped to this user).
     const { actor, bootstrap } = Route.useRouteContext()
+    const users = Route.useLoaderData()
     const router = useRouter()
     // Users or salons changed: drop the cached bootstrap too, then reload the screen.
     const reload = () => {
       clearAuthContext()
       void router.invalidate()
     }
+    if (actor.role === 'manager') {
+      return (
+        <StaffPage
+          staff={users.filter((user) => user.role === 'staff')}
+          salonName={bootstrap.salons[0]?.name ?? ''}
+          onStaffCreated={reload}
+          onStaffUpdated={reload}
+        />
+      )
+    }
     return (
       <SettingsPage
         viewer={actor.role === 'cluster' ? 'cluster' : 'admin'}
-        users={Route.useLoaderData()}
+        users={users}
         salons={bootstrap.salons}
         // Reload the users list so the new person appears.
         onUserCreated={reload}

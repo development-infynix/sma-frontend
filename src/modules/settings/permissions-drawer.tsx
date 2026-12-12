@@ -12,6 +12,8 @@ import { X } from 'lucide-react'
 import { savePermissions } from '@/api/permissions'
 import { ApiError } from '@/api/session'
 import {
+  ACTIVE_MENU_KEYS,
+  isDisabledMenu,
   isLocked,
   isTabKey,
   lockedReason,
@@ -40,7 +42,8 @@ function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormP
   const [error, setError] = useState<string | null>(null)
 
   const changed = on.size !== menus.length || menus.some((key) => !on.has(key))
-  const losesStaff = role === 'manager' && !on.has('staff')
+  // Disabled menus keep their saved setting, but do not count as a menu left on.
+  const noneOn = !ACTIVE_MENU_KEYS.some((key) => on.has(key))
   const salesWithoutTab = on.has('sales') && tabsOf('sales').every((tab) => !on.has(tab))
 
   function toggle(key: PermissionKey, checked: boolean) {
@@ -80,11 +83,12 @@ function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormP
         <section className="drawer-card" aria-label="Menus">
           <ul className="menu-switches">
             {MENU_KEYS.map((key) => {
-              const locked = isLocked(role, key)
+              const unbuilt = isDisabledMenu(key)
+              const locked = unbuilt || isLocked(role, key)
               const tabs = tabsOf(key)
               return (
                 <li key={key} className="menu-switch-group">
-                  <div className="menu-switch">
+                  <div className="menu-switch" data-disabled={unbuilt || undefined}>
                     <span className="menu-switch__icon" aria-hidden="true">
                       <MenuGlyph menu={key} size={18} />
                     </span>
@@ -92,7 +96,7 @@ function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormP
                       <span id={`menu-${key}`}>{menuLabel(key)}</span>
                       {locked && (
                         <span id={`menu-${key}-why`} className="menu-switch__why">
-                          {lockedReason(role, key)}
+                          {unbuilt ? 'Not available yet.' : lockedReason(role, key)}
                         </span>
                       )}
                     </span>
@@ -100,7 +104,7 @@ function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormP
                       className="switch"
                       aria-labelledby={`menu-${key}`}
                       aria-describedby={locked ? `menu-${key}-why` : undefined}
-                      checked={on.has(key)}
+                      checked={!unbuilt && on.has(key)}
                       disabled={locked || pending}
                       onCheckedChange={(checked) => toggle(key, checked)}
                     >
@@ -142,14 +146,11 @@ function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormP
           </ul>
         </section>
       </div>
-      {(error || on.size === 0 || losesStaff || salesWithoutTab) && (
+      {(error || noneOn || salesWithoutTab) && (
         <div className="menu-switches__note">
           {error && <p className="alert__error" role="alert">{error}</p>}
-          {on.size === 0 && <p role="status">Leave at least one menu on.</p>}
-          {salesWithoutTab && on.size > 0 && <p role="status">Turn on at least one Sales tab.</p>}
-          {losesStaff && on.size > 0 && (
-            <p role="status">With Staff off, they cannot manage their staff.</p>
-          )}
+          {noneOn && <p role="status">Leave at least one menu on.</p>}
+          {salesWithoutTab && !noneOn && <p role="status">Turn on at least one Sales tab.</p>}
         </div>
       )}
       <div className="user-drawer__foot">
@@ -160,7 +161,7 @@ function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormP
           className="btn drawer-action"
           data-variant="primary"
           type="button"
-          disabled={pending || !changed || on.size === 0 || salesWithoutTab}
+          disabled={pending || !changed || noneOn || salesWithoutTab}
           onClick={() => void save()}
         >
           {pending ? 'Saving…' : 'Save'}

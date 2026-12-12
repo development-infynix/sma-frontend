@@ -1,21 +1,28 @@
 import type { Actor, Role } from '@/api/session'
 
-/** Every sidebar menu the admin can give a role (BR-42), in display order. */
+/** Every sidebar menu the admin can give a role (BR-42), in display order; the ones not built yet last. */
 export const MENU_KEYS = [
   'dashboard',
   'sales',
   'clients',
   'calendar',
-  'deepclean',
-  'contests',
-  'staff',
-  'approvals',
-  'incentives',
   'checklists',
   'reports',
   'leaves',
+  'deepclean',
+  'contests',
+  'incentives',
 ] as const
 export type MenuKey = (typeof MENU_KEYS)[number]
+
+/**
+ * Menus not built yet: greyed out in the sidebar and in Permissions (shown off), and their pages do
+ * not open. Each role's saved setting is kept. Remove a key here once its screen is built.
+ */
+const DISABLED_MENUS: readonly MenuKey[] = ['deepclean', 'contests', 'incentives']
+export const isDisabledMenu = (key: string): boolean => (DISABLED_MENUS as readonly string[]).includes(key)
+/** The menus in use: what Permissions counts. */
+export const ACTIVE_MENU_KEYS: readonly MenuKey[] = MENU_KEYS.filter((key) => !isDisabledMenu(key))
 
 /** A menu's tabs, granted separately (sales-module.md §2.4). A tab is only held with its menu. */
 export const SALES_TABS = ['sales:targets', 'sales:payments'] as const
@@ -33,7 +40,10 @@ export function tabsOf(key: MenuKey): readonly SalesTab[] {
   return TAB_KEYS[key] ?? []
 }
 
-/** Settings is a hard-coded admin screen and the cluster manager's salon/staff view. */
+/**
+ * Settings is one screen, not a permission: Settings for admin, Salons & Staffs for cluster managers,
+ * Staff for salon managers, each with what that role may manage (BR-39).
+ */
 export type ScreenKey = MenuKey | 'settings'
 export type ScreenPath = `/${ScreenKey}`
 
@@ -48,8 +58,6 @@ const labels: Record<ScreenKey, string> = {
   calendar: 'Calendar',
   deepclean: 'Deep clean',
   contests: 'Contests',
-  staff: 'Staff',
-  approvals: 'Approvals',
   incentives: 'Incentives',
   checklists: 'Checklists',
   reports: 'Reports',
@@ -58,7 +66,9 @@ const labels: Record<ScreenKey, string> = {
 }
 
 export function menuLabel(key: ScreenKey, role?: Role): string {
-  return key === 'settings' && role === 'cluster' ? 'Salons & Staffs' : labels[key]
+  if (key === 'settings' && role === 'cluster') return 'Salons & Staffs'
+  if (key === 'settings' && role === 'manager') return 'Staff'
+  return labels[key]
 }
 
 /** How a tab reads in the permissions drawer and the Sales tab row. */
@@ -67,34 +77,29 @@ export function tabLabel(key: SalesTab): string {
 }
 
 /**
- * Menus or tabs a role may never have: staff cannot manage accounts (BR-39), fill in the checklist,
- * or see targets (S16); HR has Leaves only (leave-module.md L17).
+ * Menus or tabs a role may never have: staff cannot fill in the checklist or see targets (S16); HR has Leaves only (leave-module.md L17).
  */
 export function isLocked(role: MenuRole, key: PermissionKey): boolean {
   if (role === 'hr') return key !== 'leaves'
-  return role === 'staff' && (key === 'staff' || key === 'checklists' || key === 'sales:targets')
+  return role === 'staff' && (key === 'checklists' || key === 'sales:targets')
 }
 
 /** Why a menu is locked for that role. */
 export function lockedReason(role: MenuRole, key: PermissionKey): string {
   if (role === 'hr') return 'HR handles off days only.'
   if (key === 'checklists') return 'The salon manager fills in the checklist.'
-  if (key === 'sales:targets') return 'Staff never get targets.'
-  return 'Staff cannot manage accounts.'
+  return 'Staff never get targets.'
 }
 
 const adminScreens: ScreenKey[] = [
-  'dashboard', 'sales', 'clients', 'approvals', 'calendar', 'deepclean', 'contests',
-  'incentives', 'checklists', 'reports', 'leaves', 'settings',
+  'dashboard', 'sales', 'clients', 'calendar', 'checklists', 'reports', 'leaves',
+  'deepclean', 'contests', 'incentives', 'settings',
 ]
 
 /** The order each role's usual menus appear in; any others they are given follow. */
 const usualOrder: Record<MenuRole, MenuKey[]> = {
-  cluster: [
-    'dashboard', 'sales', 'clients', 'approvals', 'calendar', 'deepclean',
-    'contests', 'incentives', 'checklists', 'reports',
-  ],
-  manager: ['checklists', 'reports', 'sales', 'clients', 'calendar', 'deepclean', 'contests', 'staff'],
+  cluster: ['dashboard', 'sales', 'clients', 'calendar', 'checklists', 'reports'],
+  manager: ['checklists', 'reports', 'sales', 'clients', 'calendar'],
   staff: ['reports', 'calendar'],
   hr: ['leaves'],
 }
@@ -106,13 +111,17 @@ function hasMenu(actor: Actor, key: MenuKey): boolean {
   return tabs.length === 0 || tabs.some((tab) => actor.menus.includes(tab))
 }
 
-/** What the signed-in person's sidebar shows, in order. */
-export function screensFor(actor: Actor): ScreenKey[] {
+/** What the signed-in person's sidebar shows, in order, the greyed-out menus included. */
+export function sidebarFor(actor: Actor): ScreenKey[] {
   if (actor.role === 'admin') return adminScreens
   const usual = usualOrder[actor.role]
-  const fixed = actor.role === 'cluster' ? ['settings' as const] : []
-  return [...new Set([...usual, ...MENU_KEYS, ...fixed])]
-    .filter((key) => key === 'settings' ? actor.role === 'cluster' : hasMenu(actor, key))
+  const menus = [...new Set([...usual, ...MENU_KEYS])].filter((key) => hasMenu(actor, key))
+  return actor.role === 'cluster' || actor.role === 'manager' ? [...menus, 'settings'] : menus
+}
+
+/** The screens they can open. */
+export function screensFor(actor: Actor): ScreenKey[] {
+  return sidebarFor(actor).filter((key) => !isDisabledMenu(key))
 }
 
 /** Their usual starting screen, or the first one they still have. */

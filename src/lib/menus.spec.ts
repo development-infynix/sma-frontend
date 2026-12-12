@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Actor, Role } from '@/api/session'
-import { landingRoute, mayOpen, menuLabel, screensFor, type MenuKey } from './menus'
+import { landingRoute, mayOpen, menuLabel, screensFor, sidebarFor, type MenuKey } from './menus'
 
 const who = (role: Role, menus: MenuKey[] = []): Actor => ({
   id: 'x', name: 'X', role, salonIds: ['s1'], clusterSalonIds: [], menus,
@@ -12,12 +12,38 @@ describe('BR-42 menus', () => {
     expect(landingRoute(who('cluster', ['sales', 'dashboard']))).toBe('/dashboard')
     expect(landingRoute(who('manager', ['checklists', 'sales']))).toBe('/checklists')
     expect(landingRoute(who('staff', ['calendar']))).toBe('/calendar')
-    expect(landingRoute(who('manager', ['contests', 'calendar']))).toBe('/calendar')
-    expect(landingRoute(who('staff', ['contests']))).toBe('/contests')
+    expect(landingRoute(who('manager', ['dashboard', 'calendar']))).toBe('/calendar')
+    expect(landingRoute(who('staff', ['clients']))).toBe('/clients')
   })
 
   it('keeps the usual order, with other menus after', () => {
-    expect(screensFor(who('manager', ['dashboard', 'staff', 'checklists', 'approvals']))).toEqual(['checklists', 'staff', 'dashboard', 'approvals'])
+    expect(screensFor(who('manager', ['dashboard', 'checklists', 'leaves']))).toEqual(['checklists', 'dashboard', 'leaves', 'settings'])
+  })
+
+  it('keeps the menus not built yet in the sidebar, but opens them for no one', () => {
+    for (const key of ['deepclean', 'contests', 'incentives'] as const) {
+      for (const person of [who('admin'), who('cluster', [key, 'sales', 'reports'])]) {
+        expect(sidebarFor(person)).toContain(key)
+        expect(screensFor(person)).not.toContain(key)
+        expect(mayOpen(person, `/${key}`)).toBe(false)
+      }
+    }
+  })
+
+  it('puts the menus not built yet last, just before Settings', () => {
+    const tail = ['deepclean', 'contests', 'incentives', 'settings']
+    expect(sidebarFor(who('admin')).slice(-4)).toEqual(tail)
+    const menus: MenuKey[] = ['contests', 'incentives', 'deepclean', 'leaves', 'calendar', 'dashboard']
+    for (const role of ['cluster', 'manager'] as const) expect(sidebarFor(who(role, menus)).slice(-4)).toEqual(tail)
+    expect(sidebarFor(who('staff', menus)).slice(-3)).toEqual(tail.slice(0, 3))
+  })
+
+  it('is one Settings menu, named for each role that has it', () => {
+    expect((['admin', 'cluster', 'manager'] as const).map((role) => menuLabel('settings', role))).toEqual(['Settings', 'Salons & Staffs', 'Staff'])
+    for (const role of ['admin', 'cluster', 'manager'] as const) {
+      expect(screensFor(who(role, ['sales'])).filter((key) => key === 'settings')).toHaveLength(1)
+    }
+    for (const role of ['staff', 'hr'] as const) expect(mayOpen(who(role, ['leaves']), '/settings')).toBe(false)
   })
 
   it('gives cluster managers the fixed Settings view without a salons permission', () => {
@@ -27,13 +53,12 @@ describe('BR-42 menus', () => {
     expect(mayOpen(cluster, '/settings')).toBe(true)
   })
 
-  it('opens only allowed screens; Settings is admin only', () => {
+  it('opens only allowed screens', () => {
     const manager = who('manager', ['calendar'])
     expect(mayOpen(manager, '/calendar/')).toBe(true)
     expect(mayOpen(manager, '/sales')).toBe(false)
-    expect(mayOpen(manager, '/settings')).toBe(false)
+    expect(mayOpen(manager, '/settings')).toBe(true)
     expect(mayOpen(manager, '/unknown')).toBe(true)
     expect(mayOpen(who('admin'), '/settings')).toBe(true)
-    expect(mayOpen(who('admin'), '/staff')).toBe(false)
   })
 })

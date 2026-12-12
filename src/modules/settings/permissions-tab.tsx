@@ -5,7 +5,7 @@ import { listPermissions, type Permissions } from '@/api/permissions'
 import { ApiError } from '@/api/session'
 import type { UserRow } from '@/api/users'
 import { Loader } from '@/defaultcomponents/loader'
-import { MENU_KEYS, MENU_ROLES, isTabKey, type MenuRole } from '@/lib/menus'
+import { ACTIVE_MENU_KEYS, MENU_ROLES, type MenuRole } from '@/lib/menus'
 import { PermissionsDrawer } from './permissions-drawer'
 
 const roles = {
@@ -78,7 +78,7 @@ export function PermissionsTab({ users }: { users: UserRow[] }) {
                   {people} {people === 1 ? one : many}
                 </span>
                 <span className="role-card__count">
-                  {permissions[role].filter((key) => !isTabKey(key)).length} of {MENU_KEYS.length} menus on
+                  {ACTIVE_MENU_KEYS.filter((key) => permissions[role].includes(key)).length} of {ACTIVE_MENU_KEYS.length} menus on
                 </span>
               </button>
             </li>

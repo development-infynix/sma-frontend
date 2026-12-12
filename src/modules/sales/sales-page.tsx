@@ -12,7 +12,8 @@ const ORDER: SalesTab[] = ['sales:payments', 'sales:targets']
 
 /**
  * Sales (sales-module.md): one bar, as Clients and Checklists: the tabs this person has on the left,
- * the open tab's filters and action on the right (each panel renders them into `actions`).
+ * the open tab's filters and action on the right (each panel renders them into `actions`). Someone with
+ * only one of them gets that screen alone, with no tab to choose.
  */
 export function SalesPage({ actor, salons }: { actor: Actor; salons: SalonSummary[] }) {
   const allowed = ORDER.filter((tab) => actor.role === 'admin' || actor.menus.includes(tab))
@@ -24,6 +25,21 @@ export function SalesPage({ actor, salons }: { actor: Actor; salons: SalonSummar
     return (
       <div className="clients-empty">
         <EmptyState message="No Sales access" detail="Ask your admin to turn on a Sales tab for your role." />
+      </div>
+    )
+  }
+
+  if (allowed.length === 1) {
+    return (
+      <div className="settings-tabs sales-page">
+        <div className="settings-tabs__bar sales-bar" data-single>
+          <div ref={setActions} className="settings-tabs__actions checklists-actions sales-actions" />
+        </div>
+        <div>
+          {allowed[0] === 'sales:payments'
+            ? <PaymentsPanel actor={actor} salons={salons} actions={actions} />
+            : <TargetsPanel actor={actor} actions={actions} />}
+        </div>
       </div>
     )
   }

@@ -428,6 +428,15 @@ button, input {
   transform: translateY(1px);
 }
 
+/* A menu not built yet: greyed out, nothing to press. */
+.shell-nav__link[aria-disabled='true'] {
+  background: none;
+  color: var(--muted);
+  cursor: not-allowed;
+  opacity: 0.55;
+  transform: none;
+}
+
 /* Active: the coral key (§5 Navigation, client request 2026-11-28) */
 .shell-nav__link[aria-current='page'] {
   background-color: var(--accent);
@@ -3160,6 +3169,11 @@ div.list-editor__head {
 .menu-switch__why {
   color: var(--muted);
   font-size: var(--text-xs);
+}
+
+/* A menu not built yet: its icon and name are greyed out with the switch. */
+.menu-switch[data-disabled] .menu-switch__icon, .menu-switch[data-disabled] .menu-switch__text > :first-child {
+  opacity: 0.55;
 }
 
 .menu-switches__note {
@@ -7272,7 +7286,7 @@ button.image-field__action:hover {
 }
 
 /* ── Leaves (leave-module.md) ─────────────────────────────────────────── */
-.leaves-bar {
+.leaves-bar, .sales-bar[data-single] {
   justify-content: flex-end;
 }
 

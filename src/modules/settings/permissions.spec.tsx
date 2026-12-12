@@ -13,7 +13,7 @@ afterEach(() => vi.clearAllMocks())
 const person = (id: string, role: UserRow['role']): UserRow => ({
   id, name: id, role, username: id, email: null, phone: null, active: true, salons: [],
 })
-const loaded = { cluster: ['dashboard'], manager: ['sales', 'sales:targets', 'sales:payments', 'staff'], staff: ['reports', 'calendar'], hr: ['leaves'] }
+const loaded = { cluster: ['dashboard'], manager: ['sales', 'sales:targets', 'sales:payments', 'reports'], staff: ['reports', 'calendar'], hr: ['leaves'] }
 
 async function openTab() {
   const user = userEvent.setup()
@@ -33,7 +33,7 @@ describe('BR-42 Permissions tab', () => {
     api.listPermissions.mockResolvedValue(loaded)
     await openTab()
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Users', 'Salons', 'Permissions'])
-    expect((await screen.findByRole('button', { name: /Cluster manager/ })).textContent).toContain('1 cluster manager1 of 12 menus on')
+    expect((await screen.findByRole('button', { name: /Cluster manager/ })).textContent).toContain('1 cluster manager1 of 7 menus on')
     expect(screen.getByRole('button', { name: /^Salon manager/ }).textContent).toContain('0 salon managers')
     expect(screen.getByRole('button', { name: /^Staff/ }).textContent).toContain('2 staff members')
     expect(screen.queryByRole('button', { name: /Create/ })).toBeNull()
@@ -45,54 +45,75 @@ describe('BR-42 Permissions tab', () => {
   })
 
   it('saves the menus turned on and updates the card', async () => {
-    api.savePermissions.mockResolvedValue(['dashboard', 'sales', 'staff'])
+    api.savePermissions.mockResolvedValue(['dashboard', 'sales', 'reports'])
     const { user, drawer } = await openRole(/^Salon manager/)
-    expect(drawer.getAllByRole('switch')).toHaveLength(14)
+    expect(drawer.getAllByRole('switch')).toHaveLength(12)
     expect(drawer.getByRole('switch', { name: 'Sales' }).getAttribute('aria-checked')).toBe('true')
     expect(drawer.getByRole('switch', { name: 'Targets' }).getAttribute('aria-checked')).toBe('true')
     expect(drawer.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true)
 
     await user.click(drawer.getByRole('switch', { name: 'Dashboard' }))
     await user.click(drawer.getByRole('button', { name: 'Save' }))
-    expect(api.savePermissions).toHaveBeenCalledWith('manager', ['dashboard', 'sales', 'staff', 'sales:targets', 'sales:payments'])
+    expect(api.savePermissions).toHaveBeenCalledWith('manager', ['dashboard', 'sales', 'reports', 'sales:targets', 'sales:payments'])
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(screen.getByRole('button', { name: /^Salon manager/ }).textContent).toContain('3 of 12 menus on')
+    expect(screen.getByRole('button', { name: /^Salon manager/ }).textContent).toContain('3 of 7 menus on')
   })
 
-  it('cannot save with nothing on, and warns when they lose their staff', async () => {
+  it('cannot save with nothing on', async () => {
     const { user, drawer } = await openRole(/^Salon manager/)
-    await user.click(drawer.getByRole('switch', { name: 'Staff' }))
-    expect(drawer.getByRole('status').textContent).toContain('cannot manage their staff')
+    await user.click(drawer.getByRole('switch', { name: 'Reports' }))
     await user.click(drawer.getByRole('switch', { name: 'Sales' }))
     expect(drawer.getByRole('status').textContent).toBe('Leave at least one menu on.')
     expect(drawer.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true)
   })
 
-  it('locks account menus for staff', async () => {
+  it('greys out menus not built yet, shown off, and keeps their saved setting', async () => {
+    api.listPermissions.mockResolvedValue({ ...loaded, staff: ['contests', 'calendar'] })
+    api.savePermissions.mockResolvedValue(['contests', 'clients', 'calendar'])
+    const user = await openTab()
+    const card = await screen.findByRole('button', { name: /^Staff/ })
+    expect(card.textContent).toContain('1 of 7 menus on')
+    await user.click(card)
+    const drawer = within(screen.getByRole('dialog'))
+    for (const name of ['Deep clean', 'Contests', 'Incentives']) {
+      const unbuilt = drawer.getByRole('switch', { name })
+      await user.click(unbuilt)
+      expect(unbuilt.getAttribute('aria-checked')).toBe('false')
+    }
+    expect(drawer.getAllByText('Not available yet.')).toHaveLength(3)
+    for (const name of ['Approvals', 'Staff']) expect(drawer.queryByRole('switch', { name })).toBeNull()
+    await user.click(drawer.getByRole('switch', { name: 'Calendar' }))
+    expect(drawer.getByRole('status').textContent).toBe('Leave at least one menu on.')
+    await user.click(drawer.getByRole('switch', { name: 'Calendar' }))
+    await user.click(drawer.getByRole('switch', { name: 'Clients' }))
+    await user.click(drawer.getByRole('button', { name: 'Save' }))
+    expect(api.savePermissions).toHaveBeenCalledWith('staff', ['clients', 'calendar', 'contests'])
+  })
+
+  it('locks the checklist for staff', async () => {
     const { user, drawer } = await openRole(/^Staff/)
-    const locked = drawer.getByRole('switch', { name: 'Staff' })
+    const locked = drawer.getByRole('switch', { name: 'Checklists' })
     await user.click(locked)
     expect(locked.getAttribute('aria-checked')).toBe('false')
-    expect(drawer.getAllByText('Staff cannot manage accounts.')).toHaveLength(1)
     expect(drawer.getByText('The salon manager fills in the checklist.')).toBeTruthy()
   })
 
   it('shows a failed save and keeps the choices', async () => {
     api.savePermissions.mockRejectedValue(new ApiError('Server is down.', 503))
     const { user, drawer } = await openRole(/^Staff/)
-    await user.click(drawer.getByRole('switch', { name: 'Contests' }))
+    await user.click(drawer.getByRole('switch', { name: 'Clients' }))
     await user.click(drawer.getByRole('button', { name: 'Save' }))
     expect((await drawer.findByRole('alert')).textContent).toBe('Server is down.')
-    expect(drawer.getByRole('switch', { name: 'Contests' }).getAttribute('aria-checked')).toBe('true')
+    expect(drawer.getByRole('switch', { name: 'Clients' }).getAttribute('aria-checked')).toBe('true')
   })
 
   it('cancel forgets the choices', async () => {
     const { user, drawer } = await openRole(/^Staff/)
-    await user.click(drawer.getByRole('switch', { name: 'Contests' }))
+    await user.click(drawer.getByRole('switch', { name: 'Clients' }))
     await user.click(drawer.getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await user.click(screen.getByRole('button', { name: /^Staff/ }))
-    expect(screen.getByRole('switch', { name: 'Contests' }).getAttribute('aria-checked')).toBe('false')
+    expect(screen.getByRole('switch', { name: 'Clients' }).getAttribute('aria-checked')).toBe('false')
     expect(api.savePermissions).not.toHaveBeenCalled()
   })
 

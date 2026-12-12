@@ -6,12 +6,11 @@ import {
   MdEventBusy,
   MdContacts,
   MdEmojiEvents,
-  MdGroups,
   MdRedeem,
   MdSettings,
   MdSpaceDashboard,
 } from 'react-icons/md'
-import { SiMoneygram, SiTicktick } from 'react-icons/si'
+import { SiMoneygram } from 'react-icons/si'
 import type { ScreenKey } from '@/lib/menus'
 
 type NavIcon = ComponentType<{
@@ -35,9 +34,7 @@ const icons: Record<ScreenKey, NavIconSpec> = {
   calendar: { icon: BiCalendar, scale: 1.02 },
   deepclean: { icon: GiBroom, scale: 1 },
   contests: { icon: MdEmojiEvents, scale: 1.07 },
-  approvals: { icon: SiTicktick, scale: 0.81 },
   incentives: { icon: MdRedeem, scale: 0.99 },
-  staff: { icon: MdGroups, scale: 1 },
   checklists: { icon: FaListUl, scale: 0.9 },
   reports: { icon: FaClipboardList, scale: 0.9 },
   leaves: { icon: MdEventBusy, scale: 1.02 },

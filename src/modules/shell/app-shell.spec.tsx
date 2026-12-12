@@ -34,29 +34,19 @@ const expectedNavigation: Record<Role, string[]> = {
   manager: [
     'Sales',
     'Calendar',
-    'Deep clean',
-    'Contests',
     'Staff',
   ],
   cluster: [
     'Dashboard',
     'Sales',
-    'Approvals',
     'Calendar',
-    'Deep clean',
-    'Contests',
-    'Incentives',
     'Salons & Staffs',
   ],
   admin: [
     'Dashboard',
     'Sales',
     'Clients',
-    'Approvals',
     'Calendar',
-    'Deep clean',
-    'Contests',
-    'Incentives',
     'Checklists',
     'Reports',
     'Off days',
@@ -68,8 +58,8 @@ const defaultMenus: Record<Role, MenuKey[]> = {
   admin: [],
   hr: ['leaves'],
   staff: ['calendar'],
-  manager: ['sales', 'calendar', 'deepclean', 'contests', 'staff'],
-  cluster: ['dashboard', 'sales', 'calendar', 'deepclean', 'contests', 'approvals', 'incentives'],
+  manager: ['sales', 'calendar', 'deepclean', 'contests'],
+  cluster: ['dashboard', 'sales', 'calendar', 'deepclean', 'contests', 'incentives'],
 }
 
 function actor(role: Role, salonIds: string[] = ['salon-1'], menus = defaultMenus[role]): Actor {
@@ -118,6 +108,8 @@ describe('authenticated routes', () => {
         link.textContent?.trim(),
       )
       expect(links).toEqual(expectedNavigation[role])
+      const greyed = Array.from(nav.querySelectorAll('[aria-disabled="true"]')).map((item) => item.textContent)
+      expect(greyed).toEqual({ staff: [], manager: ['Deep clean', 'Contests'] }[role as string] ?? ['Deep clean', 'Contests', 'Incentives'])
     },
   )
 
@@ -163,18 +155,18 @@ describe('authenticated routes', () => {
     expect(screen.getByRole('button', { name: 'Create staff' })).toBeTruthy()
   })
 
-  it.each(['admin', 'cluster', 'staff'] as const)('sends %s away from /staff', async (role) => {
+  it.each(['admin', 'cluster', 'manager', 'staff'] as const)('sends a %s from the old /staff to their Settings screen', async (role) => {
     const router = await openRole(role)
     await router.navigate({ to: '/staff' })
-    expect(router.state.location.pathname).toBe(landingRoute(actor(role)))
+    expect(router.state.location.pathname).toBe(role === 'staff' ? landingRoute(actor(role)) : '/settings')
   })
 
   it('shows only the menus turned on, and sends other screens away', async () => {
     const router = await openRole('manager', ['salon-1'], ['sales', 'contests'])
     expect(router.state.location.pathname).toBe('/sales')
     const links = Array.from(screen.getByRole('navigation', { name: 'Primary navigation' }).querySelectorAll('a'))
-    expect(links.map((link) => link.textContent)).toEqual(['Sales', 'Contests'])
-    for (const to of ['/calendar', '/staff', '/settings'] as const) {
+    expect(links.map((link) => link.textContent)).toEqual(['Sales', 'Staff'])
+    for (const to of ['/calendar', '/reports', '/contests'] as const) {
       await router.navigate({ to })
       expect(router.state.location.pathname).toBe('/sales')
     }
@@ -194,13 +186,13 @@ describe('authenticated routes', () => {
   })
 
   it.each([
-    ['manager', '/staff', 'Create staff'],
+    ['manager', '/settings', 'Create staff'],
     ['cluster', '/settings', 'Create staff'],
-  ] as const)('gives a %s %s when it is turned on', async (role, to, action) => {
+  ] as const)('gives a %s %s whatever menus they have', async (role, to, action) => {
     usersApi.listUsers.mockResolvedValue([
       { id: 'st1', name: 'Nisha Babu', role: 'staff', username: 'nisha', email: null, phone: null, active: true, salons: [] },
     ])
-    const router = await openRole(role, ['salon-1'], ['calendar', 'staff'])
+    const router = await openRole(role, ['salon-1'], ['calendar'])
     apiMocks.bootstrapQuery.mockResolvedValue({
       user: actor(role), settings: {}, checklists: {}, unreadCount: 0,
       salons: [{ id: 's1', name: 'Edappally', code: 'EDP', location: 'Kochi', managerId: null, clusterId: null, managerName: null, clusterName: null }],
