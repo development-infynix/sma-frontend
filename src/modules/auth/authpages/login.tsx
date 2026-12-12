@@ -11,6 +11,7 @@ type QuickAccount = { label: string; username: string; password: string }
  * Quick login: one pill per role signs straight in. The accounts come from VITE_QUICK_LOGIN_ACCOUNTS in
  * frontend/.env (never committed: the repo is public), as JSON [{label, username, password}]. Shown only
  * in local development, or a build made with VITE_QUICK_LOGIN=true; a normal production build has none.
+ * Cloudflare Pages reads both variables at build time: after changing them, redeploy.
  */
 const QUICK_LOGIN: QuickAccount[] =
   import.meta.env.DEV || import.meta.env.VITE_QUICK_LOGIN === 'true' ? readQuickAccounts(import.meta.env.VITE_QUICK_LOGIN_ACCOUNTS) : []
