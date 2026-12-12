@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@ui-sdk/react/popover'
+import { KeyRound } from 'lucide-react'
 import { clearAuthContext } from '@/api/auth-context'
 import { ApiError, login } from '@/api/session'
 import { landingRoute } from '@/lib/menus'
@@ -8,7 +10,7 @@ import { LoginForm } from '@/modules/auth/authcomponents/loginform'
 type QuickAccount = { label: string; username: string; password: string }
 
 /**
- * Quick login: one pill per role signs straight in. In local development the accounts come from
+ * Quick login: the Login credentials popup lists one account per role; choosing one signs straight in. In local development the accounts come from
  * VITE_QUICK_LOGIN_ACCOUNTS in frontend/.env (never committed: the repo is public). On Cloudflare Pages
  * they come at run time from the /quick-login Function, which serves them only when the Pages
  * variable VITE_QUICK_LOGIN is "true" (Text variables reach Functions, not the build).
@@ -32,7 +34,7 @@ function validAccounts(list: unknown): QuickAccount[] {
   )
 }
 
-/** The pills' accounts: the local .env in development, else the /quick-login Function (none if it is off or absent). */
+/** The popup's accounts: the local .env in development, else the /quick-login Function (none if it is off or absent). */
 function useQuickAccounts(): QuickAccount[] {
   const [accounts, setAccounts] = useState<QuickAccount[]>(DEV_ACCOUNTS)
   useEffect(() => {
@@ -89,26 +91,35 @@ export function LoginPage() {
           </h1>
           <p className="auth__subtitle">Daily operations for your salon.</p>
           {quickAccounts.length > 0 && (
-            <div className="auth__quick" role="group" aria-label="Quick login">
-              {quickAccounts.map((account) => (
-                <button
-                  key={account.username}
-                  type="button"
-                  className="auth__pill"
-                  disabled={quick !== null}
-                  aria-busy={quick === account.username || undefined}
-                  title={`Sign in as ${account.username}`}
-                  onClick={() => void quickLogin(account)}
-                >
-                  {account.label}
-                </button>
-              ))}
+            <div className="auth__quick">
+              <Popover>
+                <PopoverTrigger className="btn auth__credentials" data-variant="secondary">
+                  <KeyRound aria-hidden="true" size={16} />
+                  Login credentials
+                </PopoverTrigger>
+                <PopoverContent className="reports-filter__popup auth__roles" align="start" sideOffset={8}>
+                  <PopoverTitle className="auth__roles-title">Sign in as</PopoverTitle>
+                  {quickAccounts.map((account) => (
+                    <button
+                      key={account.username}
+                      type="button"
+                      className="auth__role"
+                      disabled={quick !== null}
+                      aria-busy={quick === account.username || undefined}
+                      onClick={() => void quickLogin(account)}
+                    >
+                      <span>{account.label}</span>
+                      <span className="auth__role-user">{quick === account.username ? 'Signing in…' : account.username}</span>
+                    </button>
+                  ))}
+                  {quickError && (
+                    <p className="auth__error" role="alert">
+                      {quickError}
+                    </p>
+                  )}
+                </PopoverContent>
+              </Popover>
             </div>
-          )}
-          {quickError && (
-            <p className="auth__error" role="alert">
-              {quickError}
-            </p>
           )}
         </header>
 

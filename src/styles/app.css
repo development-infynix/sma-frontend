@@ -209,7 +209,7 @@ button, input {
   line-height: var(--leading-base);
 }
 
-/* Quick login (development): one pill per role, signs straight in. */
+/* Quick login: a raised button opening the list of roles. */
 .auth__quick {
   display: flex;
   flex-wrap: wrap;
@@ -217,33 +217,58 @@ button, input {
   margin: var(--space-2) 0 var(--space-3);
 }
 
-.auth__pill {
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
+.btn.auth__credentials {
+  padding: 0 var(--space-4);
+  font-size: var(--text-sm);
+}
+
+/* Stays pressed in while its list is open. */
+.btn.auth__credentials[aria-expanded='true'] {
+  box-shadow: var(--clay-pressed);
+}
+
+.auth__roles-title {
+  margin: 0;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.auth__role {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--ink);
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
+  text-align: left;
   cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease;
 }
 
-.auth__pill:hover:not(:disabled), .auth__pill:focus-visible {
-  border-color: var(--accent);
+.auth__role:hover:not(:disabled), .auth__role:focus-visible, .auth__role[aria-busy] {
   background: var(--accent-soft);
 }
 
-.auth__pill:disabled {
+.auth__role:disabled {
   cursor: default;
+}
+
+.auth__role:disabled:not([aria-busy]) {
   opacity: 0.6;
 }
 
-.auth__pill[aria-busy] {
-  opacity: 1;
-  border-color: var(--accent);
-  background: var(--accent-soft);
+.auth__role-user {
+  color: var(--muted);
+  font-weight: 500;
 }
 
 .auth__form {
