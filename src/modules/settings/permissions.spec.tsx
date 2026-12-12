@@ -33,7 +33,7 @@ describe('BR-42 Permissions tab', () => {
     api.listPermissions.mockResolvedValue(loaded)
     await openTab()
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Users', 'Salons', 'Permissions'])
-    expect((await screen.findByRole('button', { name: /Cluster manager/ })).textContent).toContain('1 cluster manager1 of 13 menus on')
+    expect((await screen.findByRole('button', { name: /Cluster manager/ })).textContent).toContain('1 cluster manager1 of 12 menus on')
     expect(screen.getByRole('button', { name: /^Salon manager/ }).textContent).toContain('0 salon managers')
     expect(screen.getByRole('button', { name: /^Staff/ }).textContent).toContain('2 staff members')
     expect(screen.queryByRole('button', { name: /Create/ })).toBeNull()
@@ -47,7 +47,7 @@ describe('BR-42 Permissions tab', () => {
   it('saves the menus turned on and updates the card', async () => {
     api.savePermissions.mockResolvedValue(['dashboard', 'sales', 'staff'])
     const { user, drawer } = await openRole(/^Salon manager/)
-    expect(drawer.getAllByRole('switch')).toHaveLength(15)
+    expect(drawer.getAllByRole('switch')).toHaveLength(14)
     expect(drawer.getByRole('switch', { name: 'Sales' }).getAttribute('aria-checked')).toBe('true')
     expect(drawer.getByRole('switch', { name: 'Targets' }).getAttribute('aria-checked')).toBe('true')
     expect(drawer.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true)
@@ -56,7 +56,7 @@ describe('BR-42 Permissions tab', () => {
     await user.click(drawer.getByRole('button', { name: 'Save' }))
     expect(api.savePermissions).toHaveBeenCalledWith('manager', ['dashboard', 'sales', 'staff', 'sales:targets', 'sales:payments'])
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(screen.getByRole('button', { name: /^Salon manager/ }).textContent).toContain('3 of 13 menus on')
+    expect(screen.getByRole('button', { name: /^Salon manager/ }).textContent).toContain('3 of 12 menus on')
   })
 
   it('cannot save with nothing on, and warns when they lose their staff', async () => {

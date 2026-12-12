@@ -36,7 +36,6 @@ const expectedNavigation: Record<Role, string[]> = {
     'Calendar',
     'Deep clean',
     'Contests',
-    'History',
     'Staff',
   ],
   cluster: [
@@ -69,7 +68,7 @@ const defaultMenus: Record<Role, MenuKey[]> = {
   admin: [],
   hr: ['leaves'],
   staff: ['calendar'],
-  manager: ['sales', 'calendar', 'deepclean', 'contests', 'history', 'staff'],
+  manager: ['sales', 'calendar', 'deepclean', 'contests', 'staff'],
   cluster: ['dashboard', 'sales', 'calendar', 'deepclean', 'contests', 'approvals', 'incentives'],
 }
 
@@ -171,10 +170,10 @@ describe('authenticated routes', () => {
   })
 
   it('shows only the menus turned on, and sends other screens away', async () => {
-    const router = await openRole('manager', ['salon-1'], ['sales', 'history'])
+    const router = await openRole('manager', ['salon-1'], ['sales', 'contests'])
     expect(router.state.location.pathname).toBe('/sales')
     const links = Array.from(screen.getByRole('navigation', { name: 'Primary navigation' }).querySelectorAll('a'))
-    expect(links.map((link) => link.textContent)).toEqual(['Sales', 'History'])
+    expect(links.map((link) => link.textContent)).toEqual(['Sales', 'Contests'])
     for (const to of ['/calendar', '/staff', '/settings'] as const) {
       await router.navigate({ to })
       expect(router.state.location.pathname).toBe('/sales')
