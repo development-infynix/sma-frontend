@@ -2,13 +2,13 @@ import type { Actor, Role } from '@/api/session'
 
 /** Every sidebar menu the admin can give a role (BR-42), in display order; the ones not built yet last. */
 export const MENU_KEYS = [
-  'dashboard',
   'sales',
   'clients',
   'calendar',
   'checklists',
   'reports',
   'leaves',
+  'dashboard',
   'deepclean',
   'contests',
   'incentives',
@@ -19,7 +19,7 @@ export type MenuKey = (typeof MENU_KEYS)[number]
  * Menus not built yet: greyed out in the sidebar and in Permissions (shown off), and their pages do
  * not open. Each role's saved setting is kept. Remove a key here once its screen is built.
  */
-const DISABLED_MENUS: readonly MenuKey[] = ['deepclean', 'contests', 'incentives']
+const DISABLED_MENUS: readonly MenuKey[] = ['dashboard', 'deepclean', 'contests', 'incentives']
 export const isDisabledMenu = (key: string): boolean => (DISABLED_MENUS as readonly string[]).includes(key)
 /** The menus in use: what Permissions counts. */
 export const ACTIVE_MENU_KEYS: readonly MenuKey[] = MENU_KEYS.filter((key) => !isDisabledMenu(key))
@@ -92,13 +92,13 @@ export function lockedReason(role: MenuRole, key: PermissionKey): string {
 }
 
 const adminScreens: ScreenKey[] = [
-  'dashboard', 'sales', 'clients', 'calendar', 'checklists', 'reports', 'leaves',
-  'deepclean', 'contests', 'incentives', 'settings',
+  'sales', 'clients', 'calendar', 'checklists', 'reports', 'leaves',
+  'dashboard', 'deepclean', 'contests', 'incentives', 'settings',
 ]
 
 /** The order each role's usual menus appear in; any others they are given follow. */
 const usualOrder: Record<MenuRole, MenuKey[]> = {
-  cluster: ['dashboard', 'sales', 'clients', 'calendar', 'checklists', 'reports'],
+  cluster: ['sales', 'clients', 'calendar', 'checklists', 'reports'],
   manager: ['checklists', 'reports', 'sales', 'clients', 'calendar'],
   staff: ['reports', 'calendar'],
   hr: ['leaves'],
@@ -131,7 +131,7 @@ export function landingRoute(actor: Actor): ScreenPath {
     actor.role === 'staff' ? 'calendar'
     : actor.role === 'manager' ? 'checklists'
     : actor.role === 'hr' ? 'leaves'
-    : 'dashboard'
+    : 'sales'
   return `/${screens.includes(usual) ? usual : (screens[0] ?? usual)}`
 }
 

@@ -37,13 +37,11 @@ const expectedNavigation: Record<Role, string[]> = {
     'Staff',
   ],
   cluster: [
-    'Dashboard',
     'Sales',
     'Calendar',
     'Salons & Staffs',
   ],
   admin: [
-    'Dashboard',
     'Sales',
     'Clients',
     'Calendar',
@@ -109,7 +107,7 @@ describe('authenticated routes', () => {
       )
       expect(links).toEqual(expectedNavigation[role])
       const greyed = Array.from(nav.querySelectorAll('[aria-disabled="true"]')).map((item) => item.textContent)
-      expect(greyed).toEqual({ staff: [], manager: ['Deep clean', 'Contests'] }[role as string] ?? ['Deep clean', 'Contests', 'Incentives'])
+      expect(greyed).toEqual({ staff: [], manager: ['Deep clean', 'Contests'] }[role as string] ?? ['Dashboard', 'Deep clean', 'Contests', 'Incentives'])
     },
   )
 

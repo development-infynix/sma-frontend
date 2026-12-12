@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { Actor, Role } from '@/api/session'
-import { landingRoute, mayOpen, menuLabel, screensFor, sidebarFor, type MenuKey } from './menus'
+import { landingRoute, mayOpen, menuLabel, screensFor, sidebarFor, type MenuKey, type PermissionKey } from './menus'
 
-const who = (role: Role, menus: MenuKey[] = []): Actor => ({
+const who = (role: Role, menus: PermissionKey[] = []): Actor => ({
   id: 'x', name: 'X', role, salonIds: ['s1'], clusterSalonIds: [], menus,
 })
 
 describe('BR-42 menus', () => {
   it('lands on the usual screen, or the first one still allowed', () => {
-    expect(landingRoute(who('admin'))).toBe('/dashboard')
-    expect(landingRoute(who('cluster', ['sales', 'dashboard']))).toBe('/dashboard')
+    expect(landingRoute(who('admin'))).toBe('/sales')
+    expect(landingRoute(who('cluster', ['dashboard', 'calendar', 'sales', 'sales:payments']))).toBe('/sales')
+    expect(landingRoute(who('cluster', ['dashboard', 'calendar']))).toBe('/calendar')
     expect(landingRoute(who('manager', ['checklists', 'sales']))).toBe('/checklists')
     expect(landingRoute(who('staff', ['calendar']))).toBe('/calendar')
     expect(landingRoute(who('manager', ['dashboard', 'calendar']))).toBe('/calendar')
@@ -17,11 +18,11 @@ describe('BR-42 menus', () => {
   })
 
   it('keeps the usual order, with other menus after', () => {
-    expect(screensFor(who('manager', ['dashboard', 'checklists', 'leaves']))).toEqual(['checklists', 'dashboard', 'leaves', 'settings'])
+    expect(screensFor(who('manager', ['leaves', 'calendar', 'checklists']))).toEqual(['checklists', 'calendar', 'leaves', 'settings'])
   })
 
   it('keeps the menus not built yet in the sidebar, but opens them for no one', () => {
-    for (const key of ['deepclean', 'contests', 'incentives'] as const) {
+    for (const key of ['dashboard', 'deepclean', 'contests', 'incentives'] as const) {
       for (const person of [who('admin'), who('cluster', [key, 'sales', 'reports'])]) {
         expect(sidebarFor(person)).toContain(key)
         expect(screensFor(person)).not.toContain(key)
@@ -31,11 +32,11 @@ describe('BR-42 menus', () => {
   })
 
   it('puts the menus not built yet last, just before Settings', () => {
-    const tail = ['deepclean', 'contests', 'incentives', 'settings']
-    expect(sidebarFor(who('admin')).slice(-4)).toEqual(tail)
+    const tail = ['dashboard', 'deepclean', 'contests', 'incentives', 'settings']
+    expect(sidebarFor(who('admin')).slice(-5)).toEqual(tail)
     const menus: MenuKey[] = ['contests', 'incentives', 'deepclean', 'leaves', 'calendar', 'dashboard']
-    for (const role of ['cluster', 'manager'] as const) expect(sidebarFor(who(role, menus)).slice(-4)).toEqual(tail)
-    expect(sidebarFor(who('staff', menus)).slice(-3)).toEqual(tail.slice(0, 3))
+    for (const role of ['cluster', 'manager'] as const) expect(sidebarFor(who(role, menus)).slice(-5)).toEqual(tail)
+    expect(sidebarFor(who('staff', menus)).slice(-4)).toEqual(tail.slice(0, 4))
   })
 
   it('is one Settings menu, named for each role that has it', () => {

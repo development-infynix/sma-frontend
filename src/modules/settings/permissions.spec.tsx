@@ -13,7 +13,7 @@ afterEach(() => vi.clearAllMocks())
 const person = (id: string, role: UserRow['role']): UserRow => ({
   id, name: id, role, username: id, email: null, phone: null, active: true, salons: [],
 })
-const loaded = { cluster: ['dashboard'], manager: ['sales', 'sales:targets', 'sales:payments', 'reports'], staff: ['reports', 'calendar'], hr: ['leaves'] }
+const loaded = { cluster: ['calendar'], manager: ['sales', 'sales:targets', 'sales:payments', 'reports'], staff: ['reports', 'calendar'], hr: ['leaves'] }
 
 async function openTab() {
   const user = userEvent.setup()
@@ -33,7 +33,7 @@ describe('BR-42 Permissions tab', () => {
     api.listPermissions.mockResolvedValue(loaded)
     await openTab()
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Users', 'Salons', 'Permissions'])
-    expect((await screen.findByRole('button', { name: /Cluster manager/ })).textContent).toContain('1 cluster manager1 of 7 menus on')
+    expect((await screen.findByRole('button', { name: /Cluster manager/ })).textContent).toContain('1 cluster manager1 of 6 menus on')
     expect(screen.getByRole('button', { name: /^Salon manager/ }).textContent).toContain('0 salon managers')
     expect(screen.getByRole('button', { name: /^Staff/ }).textContent).toContain('2 staff members')
     expect(screen.queryByRole('button', { name: /Create/ })).toBeNull()
@@ -45,18 +45,18 @@ describe('BR-42 Permissions tab', () => {
   })
 
   it('saves the menus turned on and updates the card', async () => {
-    api.savePermissions.mockResolvedValue(['dashboard', 'sales', 'reports'])
+    api.savePermissions.mockResolvedValue(['sales', 'clients', 'reports'])
     const { user, drawer } = await openRole(/^Salon manager/)
     expect(drawer.getAllByRole('switch')).toHaveLength(12)
     expect(drawer.getByRole('switch', { name: 'Sales' }).getAttribute('aria-checked')).toBe('true')
     expect(drawer.getByRole('switch', { name: 'Targets' }).getAttribute('aria-checked')).toBe('true')
     expect(drawer.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true)
 
-    await user.click(drawer.getByRole('switch', { name: 'Dashboard' }))
+    await user.click(drawer.getByRole('switch', { name: 'Clients' }))
     await user.click(drawer.getByRole('button', { name: 'Save' }))
-    expect(api.savePermissions).toHaveBeenCalledWith('manager', ['dashboard', 'sales', 'reports', 'sales:targets', 'sales:payments'])
+    expect(api.savePermissions).toHaveBeenCalledWith('manager', ['sales', 'clients', 'reports', 'sales:targets', 'sales:payments'])
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(screen.getByRole('button', { name: /^Salon manager/ }).textContent).toContain('3 of 7 menus on')
+    expect(screen.getByRole('button', { name: /^Salon manager/ }).textContent).toContain('3 of 6 menus on')
   })
 
   it('cannot save with nothing on', async () => {
@@ -72,15 +72,15 @@ describe('BR-42 Permissions tab', () => {
     api.savePermissions.mockResolvedValue(['contests', 'clients', 'calendar'])
     const user = await openTab()
     const card = await screen.findByRole('button', { name: /^Staff/ })
-    expect(card.textContent).toContain('1 of 7 menus on')
+    expect(card.textContent).toContain('1 of 6 menus on')
     await user.click(card)
     const drawer = within(screen.getByRole('dialog'))
-    for (const name of ['Deep clean', 'Contests', 'Incentives']) {
+    for (const name of ['Dashboard', 'Deep clean', 'Contests', 'Incentives']) {
       const unbuilt = drawer.getByRole('switch', { name })
       await user.click(unbuilt)
       expect(unbuilt.getAttribute('aria-checked')).toBe('false')
     }
-    expect(drawer.getAllByText('Not available yet.')).toHaveLength(3)
+    expect(drawer.getAllByText('Not available yet.')).toHaveLength(4)
     for (const name of ['Approvals', 'Staff']) expect(drawer.queryByRole('switch', { name })).toBeNull()
     await user.click(drawer.getByRole('switch', { name: 'Calendar' }))
     expect(drawer.getByRole('status').textContent).toBe('Leave at least one menu on.')
