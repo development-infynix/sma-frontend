@@ -189,7 +189,7 @@ function PoliciesView({ settings }: { settings: LeaveSettings }) {
           <Row label="Longest">60 days at a time; a half day is for a single day</Row>
           <Row label="Back-dated">Up to 7 days back</Row>
           <Row label="Approval">
-            {settings.adminApproval ? 'HR approves first, then admin. HR rejecting is final.' : "HR approves or rejects; HR's decision is final."}
+            {settings.adminApproval ? 'HR approves first, then admin. HR rejecting is final.' : "HR approves or rejects; HR's decision is final."} HR's own off days go straight to admin.
           </Row>
           <Row label="Rejecting">Needs a note to the applicant</Row>
           <Row label="Deleting">{settings.hrCanDelete ? 'Admin and HR can hard delete leave records' : 'Only admin can hard delete leave records'}</Row>

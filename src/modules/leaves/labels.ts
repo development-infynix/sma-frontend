@@ -1,4 +1,5 @@
-import type { Leave, LeaveStatus } from '@/api/leaves'
+import type { Leave, LeaveSettings, LeaveStatus } from '@/api/leaves'
+import type { Actor } from '@/api/session'
 
 /** How a status reads (leave-module.md L12). */
 export const STATUS_LABEL: Record<LeaveStatus, string> = {
@@ -17,6 +18,15 @@ export function statusLabel(leave: Pick<Leave, 'status' | 'waitingForDocument' |
   return STATUS_LABEL[leave.status]
 }
 
+/** Admin deletes any off day; HR when admin's policy allows it, but never an HR person's (L14). */
+export function canDeleteLeave(actor: Actor, leave: { person: { role: string } }, rules: LeaveSettings | null | undefined): boolean {
+  return actor.role === 'admin' || (actor.role === 'hr' && leave.person.role !== 'hr' && rules?.hrCanDelete === true)
+}
+
+/** Where an off day belongs: its salon, or the role of someone without one (cluster managers, HR). */
+export function leaveWhere(leave: Pick<Leave, 'salon' | 'person'>): string {
+  return leave.salon?.name ?? (leave.person.role === 'hr' ? 'HR' : 'Cluster manager')
+}
 
 function parts(date: string): Date {
   const [year, month, day] = date.split('-').map(Number) as [number, number, number]

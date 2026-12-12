@@ -6,7 +6,7 @@ import { Input } from '@ui-sdk/react/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui-sdk/react/select'
 import { X } from 'lucide-react'
 import { applyLeave, getLeavePolicies, LEAVE_TYPES, leaveTypeLabel, type Half, type LeaveDetail, type LeaveType } from '@/api/leaves'
-import { ApiError } from '@/api/session'
+import { ApiError, type Actor } from '@/api/session'
 import { addDays, todayInKolkata } from '@/lib/dates'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
@@ -18,17 +18,20 @@ const HALVES: Array<{ value: Half; label: string }> = [
   { value: 'second', label: 'Second half' },
 ]
 
-/** Apply for one's own leave (leave-module.md L3); it goes to HR. */
+/** Apply for one's own leave (leave-module.md L3); it goes to HR, or straight to admin for HR's own. */
 export function ApplyLeaveDrawer({
+  actor,
   open,
   onOpenChange,
   onApplied,
 }: {
+  actor: Actor
   open: boolean
   onOpenChange: (open: boolean) => void
   onApplied: (leave: LeaveDetail) => void
 }) {
   const [busy, setBusy] = useState(false)
+  const approver = actor.role === 'hr' ? 'admin' : 'HR'
   return (
     <Drawer side="right" open={open} onOpenChange={(next) => { if (!busy) onOpenChange(next) }}>
       <DrawerBackdrop className="shell-drawer__backdrop" />
@@ -41,10 +44,11 @@ export function ApplyLeaveDrawer({
         </div>
         {open && (
           <ApplyForm
+            approver={approver}
             onCancel={() => onOpenChange(false)}
             onBusyChange={setBusy}
             onApplied={(leave) => {
-              toast.success('Sent to HR', { description: `${leave.person.name} · ${leaveDates(leave)}` })
+              toast.success(`Sent to ${approver}`, { description: `${leave.person.name} · ${leaveDates(leave)}` })
               onApplied(leave)
             }}
           />
@@ -55,10 +59,13 @@ export function ApplyLeaveDrawer({
 }
 
 function ApplyForm({
+  approver,
   onCancel,
   onBusyChange,
   onApplied,
 }: {
+  /** Who decides first: HR, or admin for HR's own. */
+  approver: 'HR' | 'admin'
   onCancel: () => void
   onBusyChange: (busy: boolean) => void
   onApplied: (leave: LeaveDetail) => void
@@ -212,12 +219,12 @@ function ApplyForm({
           <textarea value={reason} rows={3} maxLength={1000} disabled={busy} placeholder="e.g. Fever, doctor advised rest" onChange={(event) => setReason(event.target.value)} />
         </label>
         {compOff && (
-          <p className="leaves-later">Send this now, then open this off day and pick the day you worked, earlier in the same month. HR approves a comp off only after that.</p>
+          <p className="leaves-later">Send this now, then open this off day and pick the day you worked, earlier in the same month. {approver === 'HR' ? 'HR' : 'Admin'} approves a comp off only after that.</p>
         )}
         {document && (
           <p className="leaves-later">
             {mandatory
-              ? `Send this now. Once you have the ${document}, open this off day and submit it: HR approves ${type} leave only after that.`
+              ? `Send this now. Once you have the ${document}, open this off day and submit it: ${approver} approves ${type} leave only after that.`
               : `Send this now. If you get a ${document}, open this off day and submit it there.`}
           </p>
         )}
@@ -227,7 +234,7 @@ function ApplyForm({
           Cancel
         </Button>
         <Button className="btn drawer-action" data-variant="primary" type="submit" disabled={busy}>
-          {pending ? 'Sending…' : 'Send to HR'}
+          {pending ? 'Sending…' : `Send to ${approver}`}
         </Button>
       </div>
     </form>

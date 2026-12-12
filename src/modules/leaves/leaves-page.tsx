@@ -8,13 +8,14 @@ import { StaffsPanel } from './staffs-panel'
 const TABS = ['off-days', 'staffs'] as const
 
 /**
- * Off days (leave-module.md). HR and admin get two tabs: Off days (the requests) and Staffs (each
- * person's records). Everyone else gets the one list, no tabs. The bar carries the tab's actions.
+ * Off days (leave-module.md). Everyone but staff gets two tabs: Off days (the requests) and Staffs (each
+ * person's records): all of them for HR and admin, their own people for managers, view only. Staff get
+ * the one list, no tabs. The bar carries the tab's actions.
  */
 export function LeavesPage({ actor, salons }: { actor: Actor; salons: SalonSummary[] }) {
   const [actions, setActions] = useState<HTMLDivElement | null>(null)
   const [tab, setTab] = useStoredTab('leaves:tab', TABS)
-  const tabs = actor.role === 'admin' || actor.role === 'hr'
+  const tabs = actor.role !== 'staff'
 
   if (!tabs) {
     return (

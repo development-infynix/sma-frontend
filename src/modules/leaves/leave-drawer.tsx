@@ -26,7 +26,7 @@ import { addDays, todayInKolkata } from '@/lib/dates'
 import { Loader } from '@/defaultcomponents/loader'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
-import { daysLabel, leaveDates, moment, statusLabel, weekdayDay } from './labels'
+import { daysLabel, leaveDates, leaveWhere, moment, statusLabel, weekdayDay } from './labels'
 
 /**
  * One application as a thread (leave-module.md): Requested, then each attachment, HR's step and
@@ -238,7 +238,7 @@ function Thread({
               </summary>
               <dl className="leave-step__rows">
                 <div><dt>Days</dt><dd>{daysLabel(leave.days)}</dd></div>
-                <div><dt>Salon</dt><dd>{leave.salon?.name ?? 'Cluster manager'}</dd></div>
+                <div><dt>Salon</dt><dd>{leaveWhere(leave)}</dd></div>
                 {leave.reason && <div><dt>Reason</dt><dd>{leave.reason}</dd></div>}
               </dl>
             </details>
@@ -289,14 +289,16 @@ function Thread({
   })
 
   const waiting = leave.status === 'pending' || leave.status === 'hr_approved'
+  // HR's own off days go straight to admin.
+  const approver = leave.person.role === 'hr' ? 'Admin' : 'HR'
   const missing = needsDocument(leave, rules)
   // The certificate step: the applicant submits it here; others see it only while HR needs it.
-  // Comp off: the applicant picks the day they worked; HR approves only after that.
+  // Comp off: the applicant picks the day they worked; it is approved only after that.
   if (waiting && leave.type === 'comp_off' && !leave.workedOn) {
     steps.push(
       pickDay
-        ? { key: 'worked', icon: CalendarCheck, tone: 'next', title: 'Day you worked', meta: 'HR approves after you pick it', body: pickDay }
-        : { key: 'worked', icon: CalendarCheck, tone: 'wait', title: 'Waiting for the day worked', meta: 'HR approves after the applicant picks it' },
+        ? { key: 'worked', icon: CalendarCheck, tone: 'next', title: 'Day you worked', meta: `${approver} approves after you pick it`, body: pickDay }
+        : { key: 'worked', icon: CalendarCheck, tone: 'wait', title: 'Waiting for the day worked', meta: `${approver} approves after the applicant picks it` },
     )
   }
   if (waiting && named && !leave.attachment && (submit || missing)) {
@@ -305,7 +307,7 @@ function Thread({
       icon: Paperclip,
       tone: submit ? 'next' : 'wait',
       title: submit ? named : `Waiting for the ${documentName(leave.type)}`,
-      meta: missing ? 'Mandatory: HR approves after it is submitted' : 'Optional',
+      meta: missing ? `Mandatory: ${approver} approves after it is submitted` : 'Optional',
       body: submit ? (
         <div className="leave-step__submit">
           <p className="leave-step__note">Once you have it, submit it here.</p>

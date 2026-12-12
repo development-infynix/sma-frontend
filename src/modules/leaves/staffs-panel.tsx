@@ -15,15 +15,16 @@ import { useLoad } from '@/lib/use-load'
 import { LeaveThread } from './leave-drawer'
 import { LeaveFilter } from './leave-filter'
 import { LeaveCard } from './leave-list'
-import { daysLabel, leaveDates } from './labels'
+import { canDeleteLeave, daysLabel, leaveDates } from './labels'
 import { MonthFilter } from '@/modules/sales/filters'
 import { indiaMonth, monthLabel } from '@/modules/sales/labels'
 
-const ROLE_LABEL: Record<string, string> = { staff: 'Staff', manager: 'Salon manager', cluster: 'Cluster manager' }
+const ROLE_LABEL: Record<string, string> = { hr: 'HR', staff: 'Staff', manager: 'Salon manager', cluster: 'Cluster manager' }
 
 /**
- * Staffs tab (HR and admin, leave-module.md §2.6): everyone who takes off days, with this year's
- * month's days off; a card opens that person's records. 100 people at a time, then Load more.
+ * Staffs tab (leave-module.md §2.3): the people who take off days, with this month's days off; a card
+ * opens that person's records. HR and admin see everyone; a cluster manager their salons' managers and
+ * staff, a salon manager their staff, both view only. 100 people at a time, then Load more.
  */
 export function StaffsPanel({ actor, salons, actions }: { actor: Actor; salons: SalonSummary[]; actions: HTMLElement | null }) {
   const [search, setSearch] = useState('')
@@ -34,9 +35,10 @@ export function StaffsPanel({ actor, salons, actions }: { actor: Actor; salons: 
   const query = search.trim()
   const filtersKey = `${query}|${salonId}|${version}`
 
+  const decides = actor.role === 'admin' || actor.role === 'hr'
   const salonOptions = [
     { value: '', label: 'All salons' },
-    { value: 'none', label: 'Cluster managers' },
+    ...(decides ? [{ value: 'none', label: 'Cluster managers and HR' }] : []),
     ...salons.map((salon) => ({ value: salon.id, label: salon.name })),
   ]
 
@@ -53,10 +55,12 @@ export function StaffsPanel({ actor, salons, actions }: { actor: Actor; salons: 
           onValueChange={(value) => { setSearch(value); setPages(1) }}
         />
       </label>
-      <LeaveFilter
-        label="Filter staffs"
-        groups={[{ label: 'Salon', value: salonId, fallback: '', options: salonOptions, onChange: (value: string) => { setSalonId(value); setPages(1) } }]}
-      />
+      {(decides || salons.length > 1) && (
+        <LeaveFilter
+          label="Filter staffs"
+          groups={[{ label: 'Salon', value: salonId, fallback: '', options: salonOptions, onChange: (value: string) => { setSalonId(value); setPages(1) } }]}
+        />
+      )}
     </>
   )
 
@@ -172,9 +176,9 @@ function PersonLeavesDrawer({ person, actor, onClose, onChanged }: { person: Lea
   const [expanded, setExpanded] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState<Leave | null>(null)
-  // Admin deletes; HR only when admin's policy allows it (L14).
+  // Admin deletes; HR only when admin's policy allows it, and never an HR person's (L14).
   const rules = useLoad(actor.role === 'hr' && person ? 'leave-policies:staffs' : null, getLeavePolicies)
-  const canDelete = actor.role === 'admin' || (actor.role === 'hr' && rules.data?.hrCanDelete === true)
+  const canDelete = shown !== null && canDeleteLeave(actor, { person: shown }, rules.data)
   if (person !== prev) {
     setPrev(person)
     if (person) {

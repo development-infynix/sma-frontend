@@ -16,7 +16,7 @@ import { MonthFilter } from '@/modules/sales/filters'
 import { indiaMonth, monthLabel } from '@/modules/sales/labels'
 import { LeaveFilter } from './leave-filter'
 import { LeavePoliciesDrawer } from './policies-drawer'
-import { daysLabel, leaveDates, statusLabel } from './labels'
+import { canDeleteLeave, daysLabel, leaveDates, leaveWhere, statusLabel } from './labels'
 
 type StatusFilter = LeaveStatus | 'document' | 'unapproved' | 'all'
 
@@ -35,7 +35,7 @@ const PAGE_SIZE = 20
 
 /**
  * The leave applications this person may see for a month (leave-module.md L6): HR and admin see
- * everyone's; managers their own and their people's, with Apply; staff their own, with Apply.
+ * everyone's; managers their own and their people's; staff their own. Everyone but admin applies.
  */
 export function LeaveListPanel({
   actor,
@@ -57,7 +57,7 @@ export function LeaveListPanel({
   const [policies, setPolicies] = useState(false)
 
   const decides = actor.role === 'admin' || actor.role === 'hr'
-  const canApply = !decides
+  const canApply = actor.role !== 'admin'
   const showSalon = decides || (actor.role === 'cluster' && salons.length > 1)
   const filters = {
     status,
@@ -66,16 +66,16 @@ export function LeaveListPanel({
     page,
   }
   const leaves = useLoad(`leaves:${JSON.stringify(filters)}:${version}`, () => listLeaves(filters))
-  // HR deletes only when admin's policy allows it; admin always can.
+  // HR deletes only when admin's policy allows it, and never an HR person's; admin always can.
   const rules = useLoad(actor.role === 'hr' ? `leave-policies:list:${version}` : null, getLeavePolicies)
-  const canDelete = actor.role === 'admin' || (actor.role === 'hr' && rules.data?.hrCanDelete === true)
+  const canDelete = (leave: Leave) => canDeleteLeave(actor, leave, rules.data)
   const data = leaves.data
   const reload = () => setVersion((value) => value + 1)
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
 
   const salonOptions = [
     { value: '', label: 'All salons' },
-    ...(decides ? [{ value: 'none', label: 'Cluster managers' }] : []),
+    ...(decides ? [{ value: 'none', label: 'Cluster managers and HR' }] : []),
     ...salons.map((salon) => ({ value: salon.id, label: salon.name })),
   ]
 
@@ -117,7 +117,7 @@ export function LeaveListPanel({
               <EmptyState
                 art="no-leaves"
                 message={`No off days in ${monthLabel(month)}`}
-                detail={status !== 'all' || salonId ? 'Change the filter or the month from the bar.' : canApply ? 'Add your off day from the bar. HR approves it and you see the answer here.' : 'Applications show here as people send them.'}
+                detail={status !== 'all' || salonId ? 'Change the filter or the month from the bar.' : canApply ? `Add your off day from the bar. ${actor.role === 'hr' ? 'Admin' : 'HR'} approves it and you see the answer here.` : 'Applications show here as people send them.'}
               />
             </div>
           ) : (
@@ -125,7 +125,7 @@ export function LeaveListPanel({
               <ul className="payments-cards" aria-label="Off day requests">
                 {data.items.map((leave) => (
                   <li key={leave.id}>
-                    <LeaveCard leave={leave} actor={actor} onOpen={() => setOpen(leave)} onDelete={canDelete ? () => setDeleting(leave) : undefined} />
+                    <LeaveCard leave={leave} actor={actor} onOpen={() => setOpen(leave)} onDelete={canDelete(leave) ? () => setDeleting(leave) : undefined} />
                   </li>
                 ))}
               </ul>
@@ -148,6 +148,7 @@ export function LeaveListPanel({
       )}
 
       <ApplyLeaveDrawer
+        actor={actor}
         open={applying}
         onOpenChange={setApplying}
         onApplied={() => {
@@ -200,7 +201,7 @@ export function LeaveCard({
   loading?: boolean
 }) {
   const self = leave.person.id === actor.id
-  const where = leave.salon?.name ?? 'Cluster manager'
+  const where = leaveWhere(leave)
   return (
     <div className="leave-card-wrap">
       <button
