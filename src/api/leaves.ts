@@ -57,7 +57,15 @@ export type LeavePage = {
   hasMore: boolean
 }
 
-export type LeaveFilters = { status?: LeaveStatus | 'document' | 'unapproved' | 'all'; salonId?: string; month?: string; page?: number }
+export type LeaveFilters = {
+  status?: LeaveStatus | 'document' | 'unapproved' | 'all'
+  salonId?: string
+  month?: string
+  /** Off days touching these dates (YYYY-MM-DD, both or neither). */
+  from?: string
+  to?: string
+  page?: number
+}
 
 export type LeaveInput = {
   type: LeaveType
@@ -93,6 +101,10 @@ export function listLeaves(filters: LeaveFilters): Promise<LeavePage> {
   if (filters.status && filters.status !== 'all') params.set('status', filters.status)
   if (filters.salonId) params.set('salonId', filters.salonId)
   if (filters.month) params.set('month', filters.month)
+  if (filters.from && filters.to) {
+    params.set('from', filters.from)
+    params.set('to', filters.to)
+  }
   if (filters.page && filters.page > 1) params.set('page', String(filters.page))
   const search = params.toString()
   return requestData<LeavePage>(`/leaves${search ? `?${search}` : ''}`)
@@ -125,8 +137,9 @@ export function listLeavePeople(filters: { search?: string; salonId?: string; pa
 }
 
 /** One person's off days in a month (YYYY-MM), newest first, 100 a page. */
-export function personLeaves(personId: string, page: number, month: string): Promise<PersonLeavesPage> {
-  const params = new URLSearchParams({ month })
+/** One person's off days: one month's, or every month's (month null), newest first. */
+export function personLeaves(personId: string, page: number, month: string | null): Promise<PersonLeavesPage> {
+  const params = new URLSearchParams(month ? { month } : { all: 'true' })
   if (page > 1) params.set('page', String(page))
   return requestData<PersonLeavesPage>(`/leaves/people/${encodeURIComponent(personId)}?${params}`)
 }

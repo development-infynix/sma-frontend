@@ -7,10 +7,12 @@ import {
   DrawerTitle,
 } from '@ui-sdk/react/drawer'
 import { Button } from '@ui-sdk/react/button'
+import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
 import { X } from 'lucide-react'
-import type { Role, SalonSummary } from '@/api/session'
+import type { Actor, Role, SalonSummary } from '@/api/session'
 import { setUserActive, type UserRow } from '@/api/users'
 import { Alert } from '@/defaultcomponents/alert'
+import { PersonOffDays } from '@/modules/leaves/person-off-days'
 import { UserEditForm } from './user-edit-form'
 import { mayManageUser, type Viewer } from './viewer'
 
@@ -39,6 +41,8 @@ const allocationLabel: Record<Role, string> = {
 }
 
 type UserDetailsDrawerProps = {
+  /** The signed-in person: with it, people who take off days get an Off days tab. */
+  actor?: Actor
   /** Who is looking; a cluster manager gets fewer controls (BR-39). */
   viewer?: Viewer
   /** The user to show; null closes the drawer. */
@@ -62,7 +66,7 @@ function Status({ active }: { active: boolean }) {
  * One drawer per user, with two modes: read-only details, and an in-place edit form
  * (the Edit button in the footer swaps the body; saving returns to the details).
  */
-export function UserDetailsDrawer({ viewer = 'admin', user, salons = [], onClose, onUserUpdated }: UserDetailsDrawerProps) {
+export function UserDetailsDrawer({ actor, viewer = 'admin', user, salons = [], onClose, onUserUpdated }: UserDetailsDrawerProps) {
   // Keep showing the last user while the drawer animates closed
   // (adjusting state while rendering, per React's "storing previous props" pattern).
   // Follows the prop only when the prop itself changes, so a just-saved user set by
@@ -85,11 +89,16 @@ export function UserDetailsDrawer({ viewer = 'admin', user, salons = [], onClose
   const [notice, setNotice] = useState<string | null>(null)
   // Opening a different person always starts in the read-only view.
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [tab, setTab] = useState<'details' | 'off-days'>('details')
   if (user && user.id !== editingId) {
     setEditingId(user.id)
     setEditing(false)
     setNotice(null)
+    setTab('details')
   }
+
+  // People who take off days (not admin) get a tab with them, when the drawer knows who is looking.
+  const offDays = actor !== undefined && shown !== null && shown.role !== 'admin'
 
   function close() {
     setEditing(false)
@@ -137,6 +146,113 @@ export function UserDetailsDrawer({ viewer = 'admin', user, salons = [], onClose
                     onUserUpdated?.(updated)
                   }}
                 />
+              ) : offDays ? (
+                <Tabs className="day-drawer user-drawer__tabs" value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
+                  <div className="user-drawer__tabbar">
+                    <TabsList aria-label={`${shown.name}: sections`} className="day-drawer__tabs">
+                      <TabsTab value="details">Details</TabsTab>
+                      <TabsTab value="off-days">Off days</TabsTab>
+                    </TabsList>
+                  </div>
+                  <TabsPanel value="details" className="day-drawer__panel">
+                  <div className="user-drawer__body">
+                    {notice && (
+                      <p className="drawer-notice" role="status">
+                        {notice}
+                      </p>
+                    )}
+                    <section className="drawer-card" aria-labelledby="user-card-account">
+                      <h3 id="user-card-account" className="drawer-card__title">Account</h3>
+                      <dl className="drawer-card__rows">
+                        <div className="drawer-row">
+                          <dt>Role</dt>
+                          <dd>{roleLabel[shown.role]}</dd>
+                        </div>
+                        <div className="drawer-row">
+                          <dt>Username</dt>
+                          <dd>{shown.username}</dd>
+                        </div>
+                        <div className="drawer-row">
+                          <dt>Status</dt>
+                          <dd>
+                            <Status active={shown.active} />
+                          </dd>
+                        </div>
+                      </dl>
+                    </section>
+
+                    <section className="drawer-card" aria-labelledby="user-card-contact">
+                      <h3 id="user-card-contact" className="drawer-card__title">Contact</h3>
+                      <dl className="drawer-card__rows">
+                        <div className="drawer-row">
+                          <dt>Email</dt>
+                          <dd className="data-table__email">{shown.email ?? '—'}</dd>
+                        </div>
+                        <div className="drawer-row">
+                          <dt>Phone</dt>
+                          <dd className="data-table__num">{shown.phone ?? '—'}</dd>
+                        </div>
+                      </dl>
+                    </section>
+
+                    <section className="drawer-card" aria-labelledby="user-card-access">
+                      <h3 id="user-card-access" className="drawer-card__title">Access</h3>
+                      <dl className="drawer-card__rows">
+                        <div className="drawer-row">
+                          <dt>Sees</dt>
+                          <dd>{scopeLabel[shown.role]}</dd>
+                        </div>
+                        {shown.role !== 'admin' && (
+                          <div className="drawer-row">
+                            <dt>{allocationLabel[shown.role]}</dt>
+                            <dd>
+                              {shown.salons.length === 0 ? (
+                                <span className="muted">Not allocated to a salon yet.</span>
+                              ) : (
+                                <ul className="drawer-tags">
+                                  {shown.salons.map((salon) => (
+                                    <li key={salon.id}>{salon.name}</li>
+                                  ))}
+                                </ul>
+                              )}
+                            </dd>
+                          </div>
+                        )}
+                      </dl>
+                    </section>
+                  </div>
+
+                  {/* Footer actions. The one admin account cannot be deactivated. */}
+                  {mayManageUser(viewer, shown.role) && (
+                    <div className="user-drawer__foot">
+                      <Button
+                        className="btn drawer-action"
+                        data-variant="primary"
+                        type="button"
+                        onClick={() => setEditing(true)}
+                      >
+                        Edit
+                      </Button>
+                      {shown.role !== 'admin' && (
+                        <Button
+                          className="btn drawer-action"
+                          data-variant={shown.active ? 'danger' : 'neutral'}
+                          type="button"
+                          onClick={() => {
+                            setAsked(shown)
+                            setConfirming(true)
+                          }}
+                        >
+                          {shown.active ? 'Deactivate' : 'Activate'}
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                  </TabsPanel>
+                  <TabsPanel value="off-days" className="user-drawer__body">
+                    {tab === 'off-days' && <PersonOffDays personId={shown.id} actor={actor!} onBusyChange={setBusy} />}
+                  </TabsPanel>
+                </Tabs>
               ) : (
                 <>
                   <div className="user-drawer__body">

@@ -8,16 +8,15 @@ import { StaffsPanel } from './staffs-panel'
 const TABS = ['off-days', 'staffs'] as const
 
 /**
- * Off days (leave-module.md). Everyone but staff gets two tabs: Off days (the requests) and Staffs (each
- * person's records): all of them for HR and admin, their own people for managers, view only. Staff get
- * the one list, no tabs. The bar carries the tab's actions.
+ * Leaves (leave-module.md), as the reference's leave board: the bar (policies, add, salon, status), the
+ * counts, then the applications beside who is away this week. HR also keeps the Staffs tab (each person's
+ * records); everyone else finds a person's records in Settings, in the user drawer's Off days tab.
  */
 export function LeavesPage({ actor, salons }: { actor: Actor; salons: SalonSummary[] }) {
   const [actions, setActions] = useState<HTMLDivElement | null>(null)
   const [tab, setTab] = useStoredTab('leaves:tab', TABS)
-  const tabs = actor.role !== 'staff'
 
-  if (!tabs) {
+  if (actor.role !== 'hr') {
     return (
       <div className="settings-tabs leaves-page">
         <div className="settings-tabs__bar leaves-bar">
@@ -31,7 +30,7 @@ export function LeavesPage({ actor, salons }: { actor: Actor; salons: SalonSumma
   return (
     <Tabs className="settings-tabs leaves-page" value={tab} onValueChange={(value) => setTab(value as (typeof TABS)[number])}>
       <div className="settings-tabs__bar leaves-bar">
-        <TabsList aria-label="Off days sections">
+        <TabsList aria-label="Leaves sections">
           <TabsTab value="off-days">Off days</TabsTab>
           <TabsTab value="staffs">Staffs</TabsTab>
         </TabsList>

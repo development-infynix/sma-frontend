@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@ui-sdk/react/button'
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from '@ui-sdk/react/menu'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Store, Trash2 } from 'lucide-react'
 import { BsPersonFillExclamation } from 'react-icons/bs'
 import { deleteLeave, getLeavePolicies, leaveTypeLabel, listLeaves, type Leave, type LeaveStatus } from '@/api/leaves'
 import type { Actor, SalonSummary } from '@/api/session'
@@ -12,8 +13,8 @@ import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
 import { ApplyLeaveDrawer } from './apply-drawer'
 import { LeaveDetailsDrawer } from './leave-drawer'
-import { MonthFilter } from '@/modules/sales/filters'
-import { indiaMonth, monthLabel } from '@/modules/sales/labels'
+import { addDays, formatDay, todayInKolkata } from '@/lib/dates'
+import { indiaMonth } from '@/modules/sales/labels'
 import { LeaveFilter } from './leave-filter'
 import { LeavePoliciesDrawer } from './policies-drawer'
 import { canDeleteLeave, daysLabel, leaveDates, leaveWhere, statusLabel } from './labels'
@@ -46,7 +47,6 @@ export function LeaveListPanel({
   salons: SalonSummary[]
   actions: HTMLElement | null
 }) {
-  const [month, setMonth] = useState(indiaMonth)
   const [status, setStatus] = useState<StatusFilter>('all')
   const [salonId, setSalonId] = useState('')
   const [page, setPage] = useState(1)
@@ -62,7 +62,6 @@ export function LeaveListPanel({
   const filters = {
     status,
     salonId: salonId || undefined,
-    month,
     page,
   }
   const leaves = useLoad(`leaves:${JSON.stringify(filters)}:${version}`, () => listLeaves(filters))
@@ -79,26 +78,43 @@ export function LeaveListPanel({
     ...salons.map((salon) => ({ value: salon.id, label: salon.name })),
   ]
 
+  const salonName = salonOptions.find((option) => option.value === salonId)?.label ?? 'All salons'
   const bar = (
     <>
+      <Button className="btn settings-tabs__action" data-variant="primary" type="button" aria-label="Off day policies" title="Off day policies" onClick={() => setPolicies(true)}>
+        <BsPersonFillExclamation aria-hidden="true" size={19} />
+        <span className="settings-tabs__action-label">Policies</span>
+      </Button>
       {canApply && (
         <Button className="btn settings-tabs__action" data-variant="primary" type="button" onClick={() => setApplying(true)} aria-label="Add off day" title="Add off day">
           <Plus aria-hidden="true" size={16} />
           <span className="settings-tabs__action-label">Off day</span>
         </Button>
       )}
+      {showSalon && (
+        <Menu>
+          <MenuTrigger className="btn settings-tabs__action leaves-salon" data-variant="primary" aria-label={`Salon: ${salonName}`} title="Salon">
+            <Store aria-hidden="true" size={16} />
+            <span className="leaves-salon__name">{salonName}</span>
+            <ChevronDown aria-hidden="true" size={16} />
+          </MenuTrigger>
+          <MenuContent className="calendar-new-menu sales-filter-menu leaves-filter-menu" align="end" sideOffset={8}>
+            <MenuRadioGroup value={salonId} onValueChange={(value) => { setSalonId(String(value)); setPage(1) }}>
+              {salonOptions.map((option) => (
+                <MenuRadioItem key={option.value} value={option.value} className="sales-filter-menu__item">
+                  {option.label}
+                  {salonId === option.value && <Check aria-hidden="true" size={16} />}
+                </MenuRadioItem>
+              ))}
+            </MenuRadioGroup>
+          </MenuContent>
+        </Menu>
+      )}
+      {/* Every status we use, rightmost (the reference's Pending / Approved / Not approved / All). */}
       <LeaveFilter
-        label="Filter off days"
-        groups={[
-          ...(showSalon ? [{ label: 'Salon', value: salonId, fallback: '', options: salonOptions, onChange: (value: string) => { setSalonId(value); setPage(1) } }] : []),
-          { label: 'Status', value: status, fallback: 'all', options: STATUSES, onChange: (value: string) => { setStatus(value as StatusFilter); setPage(1) } },
-        ]}
+        label="Filter by status"
+        groups={[{ label: 'Status', value: status, fallback: 'all', options: STATUSES, onChange: (value: string) => { setStatus(value as StatusFilter); setPage(1) } }]}
       />
-      <MonthFilter value={month} menuClassName="leaves-month-menu" onChange={(value) => { setMonth(value); setPage(1) }} />
-      <Button className="btn settings-tabs__action" data-variant="primary" type="button" aria-label="Off day policies" title="Off day policies" onClick={() => setPolicies(true)}>
-        <BsPersonFillExclamation aria-hidden="true" size={19} />
-        <span className="settings-tabs__action-label">Policies</span>
-      </Button>
     </>
   )
 
@@ -106,6 +122,9 @@ export function LeaveListPanel({
     <>
       {actions && createPortal(bar, actions)}
 
+      <div className="leaves-board">
+      <LeaveTiles version={version} onStatus={(next) => { setStatus(next); setPage(1) }} />
+      <div className="leaves-board__cols">
       {leaves.error ? (
         <p className="user-form__error" role="alert">{leaves.error}</p>
       ) : !data ? (
@@ -116,8 +135,8 @@ export function LeaveListPanel({
             <div className="clients-empty">
               <EmptyState
                 art="no-leaves"
-                message={`No off days in ${monthLabel(month)}`}
-                detail={status !== 'all' || salonId ? 'Change the filter or the month from the bar.' : canApply ? `Add your off day from the bar. ${actor.role === 'hr' ? 'Admin' : 'HR'} approves it and you see the answer here.` : 'Applications show here as people send them.'}
+                message="No off days here"
+                detail={status !== 'all' || salonId ? 'Change the salon or the status from the bar.' : canApply ? `Add your off day from the bar. ${actor.role === 'hr' ? 'Admin' : 'HR'} approves it and you see the answer here.` : 'Applications show here as people send them.'}
               />
             </div>
           ) : (
@@ -146,6 +165,9 @@ export function LeaveListPanel({
           )}
         </div>
       )}
+      <AwayThisWeek version={version} />
+      </div>
+      </div>
 
       <ApplyLeaveDrawer
         actor={actor}
@@ -179,6 +201,83 @@ export function LeaveListPanel({
   )
 }
 
+/** The reference's tiles: counts over everything this person may see. A tile narrows the list to it. */
+function LeaveTiles({ version, onStatus }: { version: number; onStatus: (status: StatusFilter) => void }) {
+  const today = todayInKolkata()
+  const counts = useLoad(`leave-tiles:${today}:${version}`, async () => {
+    const [waiting, away, approved, all] = await Promise.all([
+      listLeaves({ status: 'pending' }),
+      listLeaves({ status: 'approved', from: today, to: today }),
+      listLeaves({ status: 'approved', month: indiaMonth() }),
+      listLeaves({}),
+    ])
+    return { waiting: waiting.total, away: away.total, approved: approved.total, all: all.total }
+  })
+  const tiles: Array<{ label: string; n: number | undefined; status?: StatusFilter; alert?: boolean }> = [
+    { label: 'Waiting for HR', n: counts.data?.waiting, status: 'pending', alert: (counts.data?.waiting ?? 0) > 0 },
+    { label: 'On leave today', n: counts.data?.away },
+    { label: 'Approved this month', n: counts.data?.approved, status: 'approved' },
+    { label: 'All applications', n: counts.data?.all, status: 'all' },
+  ]
+  return (
+    <ul className="leaves-tiles" aria-label="Off day counts">
+      {tiles.map((tile) => (
+        <li key={tile.label}>
+          <button type="button" className="leaves-tile" data-alert={tile.alert || undefined} disabled={!tile.status} onClick={() => tile.status && onStatus(tile.status)}>
+            <span className="leaves-tile__label">{tile.label}</span>
+            {tile.n === undefined ? (
+              <span className="skeleton leaves-tile__skeleton" aria-hidden="true" />
+            ) : (
+              <span className="leaves-tile__value">{tile.n}</span>
+            )}
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Beside the list: who is away on each of the next 7 days (approved off days). */
+function AwayThisWeek({ version }: { version: number }) {
+  const today = todayInKolkata()
+  const last = addDays(today, 6)
+  const away = useLoad(`leave-week:${today}:${version}`, () => listLeaves({ status: 'approved', from: today, to: last }))
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i))
+  return (
+    <section className="leaves-week" aria-labelledby="leaves-week-title">
+      <h3 id="leaves-week-title" className="leaves-week__title">On leave this week</h3>
+      {away.error ? (
+        <p className="user-form__error" role="alert">{away.error}</p>
+      ) : !away.data ? (
+        // While it loads: the seven day rows, as shimmering bars.
+        <ul className="leaves-week__days" role="status" aria-label="Loading who is away">
+          {days.map((day, i) => (
+            <li key={day} aria-hidden="true">
+              <span className="skeleton leaves-week__skeleton" style={{ width: '64px' }} />
+              <span className="skeleton leaves-week__skeleton" style={{ width: ['58%', '40%', '70%', '46%'][i % 4] }} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ul className="leaves-week__days">
+          {days.map((day) => {
+            const people = away.data!.items.filter((leave) => leave.from <= day && leave.to >= day)
+            return (
+              <li key={day}>
+                <span className="leaves-week__day">{day === today ? 'Today' : formatDay(day)}</span>
+                <span className="leaves-week__who" data-none={!people.length || undefined}>
+                  {people.length ? people.map((leave) => leave.person.name).join(', ') : 'No one'}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {away.data?.hasMore && <p className="leaves-week__more">More than {away.data.items.length} off days this week: see the list.</p>}
+    </section>
+  )
+}
+
 /** One application at a glance: who and how long, then the dates, type and status. */
 export function LeaveCard({
   leave,
@@ -202,6 +301,7 @@ export function LeaveCard({
 }) {
   const self = leave.person.id === actor.id
   const where = leaveWhere(leave)
+  const appliedFor = leave.appliedBy.id !== leave.person.id
   return (
     <div className="leave-card-wrap">
       <button
@@ -220,12 +320,7 @@ export function LeaveCard({
               {byType ? leaveTypeLabel(leave.type) : leave.person.name}
               {!byType && self && ' (you)'}
             </span>
-            <span className="payment-card__phone">{byType ? where : `${leaveTypeLabel(leave.type)} · ${where}`}</span>
-          </span>
-        </span>
-        <span className="payment-card__foot">
-          <span className="payment-card__meta">
-            {leaveDates(leave)} ({daysLabel(leave.days)})
+            <span className="payment-card__phone">{where}</span>
           </span>
           {loading ? (
             <Loader small label="Opening…" />
@@ -234,6 +329,19 @@ export function LeaveCard({
               {statusLabel(leave)}
             </span>
           )}
+        </span>
+        <span className="leave-card__rule">
+          {!byType && <span className="leave-card__type">{leaveTypeLabel(leave.type)}</span>}
+          <span>{leaveDates(leave)}</span>
+          <b>{daysLabel(leave.days)}</b>
+        </span>
+        {leave.reason && (
+          <span className="leave-card__reason">
+            <b>Reason:</b> {leave.reason}
+          </span>
+        )}
+        <span className="leave-card__applied">
+          {appliedFor ? `Applied by ${leave.appliedBy.name} for ${self ? 'you' : 'them'}` : 'Applied'} · {formatDay(leave.createdAt.slice(0, 10))}
         </span>
       </button>
       {/* Admin only: a hard delete, beside the card rather than inside its button. */}
