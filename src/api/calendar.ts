@@ -44,6 +44,8 @@ export type CalendarEvent = {
   kind: AnnouncementKind | null
   location: string | null
   members: CalendarPerson[] | null
+  /** A task made for several people: every task of its group, for the creator and admin; null otherwise. */
+  group: { id: string; total: number; done: number; tasks: Array<{ id: string; assignee: { id: string; name: string } | null; status: TaskStatus }> } | null
   audience: { all: boolean; salons: Array<{ id: string; name: string }> } | null
   image: { url: string; name: string; contentType: string } | null
   createdAt: string
@@ -63,10 +65,11 @@ export type HistoryEntry = {
   actor: { id: string; name: string } | null
 }
 
-export type PickPerson = { id: string; name: string; role: string; salonName: string | null }
+export type PickPerson = { id: string; name: string; role: string; email: string | null; salonName: string | null }
 
 export type CreateEventInput =
-  | { type: 'task'; title: string; description?: string; assigneeId: string; deadline: string; priority?: 'low' | 'normal' | 'high' }
+  | ({ type: 'task'; title: string; description?: string; deadline: string; priority?: 'low' | 'normal' | 'high' }
+      & ({ assigneeId: string } | { assigneeIds: string[] }))
   | { type: 'meeting'; title: string; description?: string; startsAt: string; durationMinutes: number; location: string; memberIds: string[] }
   | {
       type: 'announcement'
