@@ -9,6 +9,7 @@ import { EmptyState } from '@/defaultcomponents/empty-state'
 import { Loader } from '@/defaultcomponents/loader'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
+import { MonthFilter } from '@/modules/sales/filters'
 import { monthLabel } from '@/modules/sales/labels'
 import { LeaveThread } from './leave-drawer'
 import { LeaveCard } from './leave-list'
@@ -24,10 +25,12 @@ function useKept<T>(group: string, data: T | undefined): T | undefined {
 }
 
 /**
- * One person's off days, every month, newest first, 100 at a time (Settings, the user drawer's Off days
- * tab). A record opens its thread in place, with every action, and closes again: no second drawer.
+ * One person's off days, every month or one (the server filters), newest first, 100 at a time (Settings,
+ * the user drawer's Off days tab). A record opens its thread in place, with every action, and closes again: no second drawer.
  */
 export function PersonOffDays({ personId, actor, onBusyChange }: { personId: string; actor: Actor; onBusyChange?: (busy: boolean) => void }) {
+  // '' is every month.
+  const [month, setMonth] = useState('')
   const [pages, setPages] = useState(1)
   const [version, setVersion] = useState(0)
   const [expanded, setExpanded] = useState<string | null>(null)
@@ -35,8 +38,9 @@ export function PersonOffDays({ personId, actor, onBusyChange }: { personId: str
   const [deleting, setDeleting] = useState<Leave | null>(null)
   // Admin deletes; HR only when admin's policy allows it, and never an HR person's (L14).
   const rules = useLoad(actor.role === 'hr' ? 'leave-policies:person' : null, getLeavePolicies)
-  const loaded = useLoad(`person-leaves:${personId}:all:${version}:1`, () => personLeaves(personId, 1, null))
-  const head = useKept(personId, loaded.data)
+  const group = `${personId}:${month || 'all'}`
+  const loaded = useLoad(`person-leaves:${group}:${version}:1`, () => personLeaves(personId, 1, month || null))
+  const head = useKept(group, loaded.data)
   const canDelete = head ? canDeleteLeave(actor, { person: head.person }, rules.data) : false
 
   function setBusy(next: boolean) {
@@ -48,25 +52,43 @@ export function PersonOffDays({ personId, actor, onBusyChange }: { personId: str
     setVersion((v) => v + 1)
   }
 
-  if (loaded.error && !head) return <p className="user-form__error" role="alert">{loaded.error}</p>
-  if (!head) return <Loader fill label="Loading off days…" />
+  const bar = (
+    <div className="staffs-person__bar">
+      <MonthFilter
+        value={month}
+        allLabel="All months"
+        menuClassName="leaves-month-menu"
+        onChange={(value) => {
+          setMonth(value)
+          setPages(1)
+          setExpanded(null)
+        }}
+      />
+      {head && <p className="person-off-days__count">{head.total === 1 ? '1 off day' : `${head.total} off days`}</p>}
+      {head && <PersonInfo person={head.person} summary={head.person.summary} />}
+    </div>
+  )
+
+  if (loaded.error && !head) return <div className="person-off-days">{bar}<p className="user-form__error" role="alert">{loaded.error}</p></div>
+  if (!head) return <div className="person-off-days">{bar}<Loader fill label="Loading off days…" /></div>
   return (
     <div className="person-off-days">
-      <div className="staffs-person__bar">
-        <p className="person-off-days__count">{head.total === 1 ? '1 off day' : `${head.total} off days`}</p>
-        <PersonInfo person={head.person} summary={head.person.summary} />
-      </div>
+      {bar}
       {head.total === 0 ? (
         <div className="staffs-person__empty">
-          <EmptyState art="no-leaves" message="No off days yet" detail="Their applications show here as they send them." />
+          <EmptyState
+            art="no-leaves"
+            message={month ? `No off days in ${monthLabel(month)}` : 'No off days yet'}
+            detail={month ? 'Choose another month, or All months, above.' : 'Their applications show here as they send them.'}
+          />
         </div>
       ) : (
         <ul className="payments-cards staffs-records" aria-label={`${head.person.name}'s off days`}>
           {Array.from({ length: pages }, (_, index) => (
             <RecordPage
               key={index}
-              group={`${personId}:all`}
-              load={() => personLeaves(personId, index + 1, null)}
+              group={group}
+              load={() => personLeaves(personId, index + 1, month || null)}
               page={index + 1}
               version={version}
               loaded={index === 0 ? head : undefined}

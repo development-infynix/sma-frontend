@@ -17,16 +17,20 @@ export function MonthFilter({
   value,
   note,
   menuClassName,
+  allLabel,
   onChange,
 }: {
+  /** YYYY-MM, or '' for every month when allLabel is given. */
   value: string
   note?: string
+  /** Offers every month first, under this label (value ''). */
+  allLabel?: string
   /** Extra class on the open list (Leaves styles it as the Reports popups). */
   menuClassName?: string
   onChange: (month: string) => void
 }) {
-  const options = useMemo(() => monthOptions(), [])
-  const label = monthLabel(value)
+  const options = useMemo(() => (allLabel ? [{ value: '', label: allLabel }, ...monthOptions()] : monthOptions()), [allLabel])
+  const label = value ? monthLabel(value) : (allLabel ?? '')
   return (
     <Select items={options} value={value} onValueChange={(next) => onChange(String(next))}>
       <SelectTrigger className="btn settings-tabs__action checklists-filter" data-variant="primary" aria-label={`Month: ${label}`} title={note ? `${label}: ${note}` : `Month: ${label}`}>

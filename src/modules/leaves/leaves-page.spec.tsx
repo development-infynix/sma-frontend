@@ -80,5 +80,10 @@ describe('Settings: a user drawer has Details and Off days', () => {
     await user.click(drawer.getByRole('tab', { name: 'Off days' }))
     expect(await drawer.findByText('1 off day')).toBeTruthy()
     expect(api.personLeaves).toHaveBeenCalledWith('st1', 1, null)
+    // A month, from the server.
+    await user.click(drawer.getByRole('combobox', { name: 'Month: All months' }))
+    const option = (await screen.findAllByRole('option'))[1]!
+    await user.click(option)
+    await waitFor(() => expect(api.personLeaves).toHaveBeenLastCalledWith('st1', 1, expect.stringMatching(/^\d{4}-\d{2}$/)))
   })
 })

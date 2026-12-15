@@ -1997,7 +1997,7 @@ button, input {
   .filter-chevron {
     display: none;
   }
-  .checklists-actions .btn.checklists-filter[data-slot='select-trigger'] {
+  .checklists-actions .btn.checklists-filter[data-slot='select-trigger'], .staffs-person__bar .btn.checklists-filter[data-slot='select-trigger'] {
     width: 40px;
     justify-content: center;
     padding: 0;
@@ -2126,7 +2126,7 @@ button, input {
 }
 
 /* The salon select and the date button are primary buttons like Edit checklists (.btn   primary). The select trigger's own field look is undone here. On phone and tablet they   shrink to their icon, as .settings-tabs__action does. */
-.checklists-actions .btn[data-slot='select-trigger'] {
+.checklists-actions .btn[data-slot='select-trigger'], .staffs-person__bar .btn[data-slot='select-trigger'] {
   width: auto;
   font-size: var(--text-sm);
   border: 0;
