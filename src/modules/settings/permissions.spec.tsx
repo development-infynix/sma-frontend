@@ -82,9 +82,9 @@ describe('BR-42 Permissions tab', () => {
     }
     expect(drawer.getAllByText('Not available yet.')).toHaveLength(4)
     for (const name of ['Approvals', 'Staff']) expect(drawer.queryByRole('switch', { name })).toBeNull()
-    await user.click(drawer.getByRole('switch', { name: 'Calendar' }))
+    await user.click(drawer.getByRole('switch', { name: 'Updates' }))
     expect(drawer.getByRole('status').textContent).toBe('Leave at least one menu on.')
-    await user.click(drawer.getByRole('switch', { name: 'Calendar' }))
+    await user.click(drawer.getByRole('switch', { name: 'Updates' }))
     await user.click(drawer.getByRole('switch', { name: 'Clients' }))
     await user.click(drawer.getByRole('button', { name: 'Save' }))
     expect(api.savePermissions).toHaveBeenCalledWith('staff', ['clients', 'calendar', 'contests'])

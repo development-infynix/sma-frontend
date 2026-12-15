@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CalendarEvent } from '@/api/calendar'
 import { ApiError, type Actor, type SalonSummary } from '@/api/session'
-import { addDays, todayInKolkata } from '@/lib/dates'
+import { todayInKolkata } from '@/lib/dates'
 import { CalendarPage } from './calendar-page'
 import { eventDays, eventLabel, historyLabel, monthRange, statusLabel, toLocalInput } from './labels'
 
@@ -21,7 +21,6 @@ vi.mock('@/lib/toast', () => ({ toast }))
 vi.mock('@/api/calendar', async (importOriginal) => ({ ...await importOriginal<typeof import('@/api/calendar')>(), ...api }))
 
 const today = todayInKolkata()
-const month = today.slice(0, 7)
 const noon = `${today}T12:00:00+05:30`
 
 function task(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
@@ -61,7 +60,7 @@ const salons = [{ id: 's1', name: 'Edappally' }, { id: 's2', name: 'Kakkanad' }]
 
 function renderPage(actor: Actor, items: CalendarEvent[]) {
   api.listEvents.mockResolvedValue({ items, truncated: false })
-  return render(<CalendarPage actor={actor} salons={salons} initialMonth={month} initial={{ items, truncated: false }} />)
+  return render(<CalendarPage actor={actor} salons={salons} initial={{ items, truncated: false }} />)
 }
 
 beforeEach(() => {
@@ -127,42 +126,37 @@ describe('CalendarPage', () => {
     for (const name of ['Task', 'Meeting', 'Announcement']) expect(await screen.findByRole('menuitem', { name })).toBeTruthy()
   })
 
-  it('on a phone, tapping the day already chosen (today) opens its schedule', async () => {
+  it('Filter narrows the list to a type, then to one of its statuses', async () => {
     const user = userEvent.setup()
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query, addEventListener() {}, removeEventListener() {} }))
-    try {
-      renderPage(staff, [task()])
-      const cell = screen.getByRole('gridcell', { name: new RegExp(', today') })
-      await user.click(cell)
-      const drawer = await screen.findByRole('dialog')
-      expect(within(drawer).getByText('Events')).toBeTruthy()
-      expect(within(drawer).getByText('Restock shelves')).toBeTruthy()
-    } finally {
-      vi.unstubAllGlobals()
-    }
+    renderPage(manager, [
+      task(),
+      task({ id: 'e2', title: 'Send stock count', status: 'completed' }),
+      task({ id: 'e3', type: 'meeting', title: 'Cluster review', status: 'scheduled', phase: 'upcoming' }),
+    ])
+    const titles = () => [...document.querySelectorAll('.calendar-track__title')].map((node) => node.textContent)
+    expect(titles()).toHaveLength(3)
+    await user.click(screen.getByRole('button', { name: 'Filter: All' }))
+    await user.click(await screen.findByRole('menuitem', { name: /^Tasks/ }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Completed' }))
+    await waitFor(() => expect(titles()).toEqual(['Send stock count']))
+    expect(screen.getByRole('button', { name: 'Filter: Tasks · Completed' })).toBeTruthy()
   })
 
-  it('Updates lists the month, active or completed', async () => {
-    const user = userEvent.setup()
-    renderPage(manager, [task(), task({ id: 'e2', title: 'Send stock count', status: 'completed' })])
-    await user.click(screen.getByRole('tab', { name: 'Updates' }))
-    const list = document.querySelector('.calendar-updates__list') as HTMLElement
-    expect(within(list).getByText('Restock shelves')).toBeTruthy()
-    expect(within(list).queryByText('Send stock count')).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Completed / held (1)' }))
-    const done = document.querySelector('.calendar-updates__list') as HTMLElement
-    expect(within(done).getByText('Send stock count')).toBeTruthy()
-  })
-
-  it('loads the next month with the arrows, and Refresh loads again', async () => {
+  it('Refresh loads the list again', async () => {
     const user = userEvent.setup()
     renderPage(staff, [task()])
     expect(api.listEvents).not.toHaveBeenCalled()
-    await user.click(screen.getAllByRole('button', { name: 'Next month' })[0]!)
-    const next = addDays(monthRange(month).to, 1).slice(0, 7)
-    await waitFor(() => expect(api.listEvents).toHaveBeenLastCalledWith(monthRange(next)))
-    await user.click(screen.getAllByRole('button', { name: 'Refresh' })[0]!)
-    await waitFor(() => expect(api.listEvents).toHaveBeenCalledTimes(2))
+    await user.click(screen.getByRole('button', { name: 'Refresh' }))
+    await waitFor(() => expect(api.listEvents).toHaveBeenLastCalledWith({}))
+  })
+
+  it('lists the latest change first', () => {
+    renderPage(manager, [
+      task({ id: 'old', title: 'Older task', updatedAt: '2026-12-01T05:00:00Z' }),
+      task({ id: 'new', title: 'Newer task', updatedAt: '2026-12-10T05:00:00Z' }),
+    ])
+    const titles = [...document.querySelectorAll('.calendar-track__title')].map((node) => node.textContent)
+    expect(titles).toEqual(['Newer task', 'Older task'])
   })
 
   it('shows only the actions the server allows, and runs one with the status shown', async () => {
