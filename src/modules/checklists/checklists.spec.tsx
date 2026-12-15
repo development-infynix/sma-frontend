@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Day, DaySummary } from '@/api/checklists'
 import { ApiError, type SalonSummary } from '@/api/session'
 import { Toaster } from '@/defaultcomponents/toast'
@@ -22,6 +22,16 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('@/api/checklists', () => api)
 afterEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  // Admin opens on the Checklists tab (the lists load); the chosen tab is remembered, so start fresh.
+  localStorage.clear()
+  api.listChecklists.mockResolvedValue([])
+})
+
+/** Admin, on the Approvals tab (the salon days). */
+async function openApprovals(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('tab', { name: 'Approvals' }))
+}
 
 const salon: SalonSummary = { id: 's1', name: 'Edappally', code: 'EDP', location: 'Kochi', managerId: 'm1', clusterId: null, managerName: 'Anjali', clusterName: null }
 const approvals = { approval: null, submitBy: null, approveBy: null, approvalOpen: true, needsCluster: true, needsAdmin: true, clusterApprovedAt: null, clusterApprovedBy: null, adminApprovedAt: null, adminApprovedBy: null } as const
@@ -118,7 +128,10 @@ describe('cluster manager and admin', () => {
     unmount()
 
     render(<ChecklistsPage role="admin" salons={[salon]} days={{ items: days, nextBefore: null }} />)
-    expect(screen.getByRole('button', { name: 'Edit checklists' })).toBeTruthy()
+    // Admin: the lists first, the days under Approvals; the gear has only the settings.
+    expect(screen.getByRole('tab', { name: 'Checklists', selected: true })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Approvals' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Checklist settings' })).toBeTruthy()
   })
 
   it('admin adds an item in the editor', async () => {
@@ -126,8 +139,8 @@ describe('cluster manager and admin', () => {
     api.listChecklists.mockResolvedValue([{ id: 'l1', name: 'Hygiene', items: [{ id: 'a', text: 'Floor cleaned' }] }])
     api.editChecklists.addItem.mockResolvedValue([{ id: 'l1', name: 'Hygiene', items: [{ id: 'a', text: 'Floor cleaned' }, { id: 'b', text: 'Bins emptied' }] }])
     render(<ChecklistsPage role="admin" salons={[salon]} days={{ items: [], nextBefore: null }} />)
-    await user.click(screen.getByRole('button', { name: 'Edit checklists' }))
-    const drawer = within(await screen.findByRole('dialog'))
+    // The lists are the Checklists tab itself (no drawer).
+    const drawer = screen
     expect(await drawer.findByText('Floor cleaned')).toBeTruthy()
     expect(drawer.getByRole('button', { name: 'Delete "Floor cleaned"' }).hasAttribute('disabled')).toBe(true)
     await user.click(drawer.getByRole('button', { name: /Add item/ }))
@@ -154,6 +167,7 @@ describe('cluster manager and admin', () => {
     const user = userEvent.setup()
     api.listDayPage.mockResolvedValue({ items: [summary('missed', '2026-11-15')], nextBefore: '2026-11-02' })
     render(<ChecklistsPage role="admin" salons={[salon]} days={{ items: [summary('submitted')], nextBefore: null }} />)
+    await openApprovals(user)
     await user.click(screen.getByRole('button', { name: /^Days from: / }))
     await user.click(await screen.findByRole('button', { name: 'Previous month' }))
     await user.click(screen.getByRole('gridcell', { name: /15/ }).querySelector('[data-slot="calendar-day"]') ?? screen.getByRole('gridcell', { name: /15/ }))
@@ -216,9 +230,10 @@ describe('cluster manager and admin', () => {
     api.getDeadlines.mockResolvedValue({ submitBy: null, approveBy: null, exemptDays: [] })
     api.saveDeadlines.mockResolvedValue({ submitBy: '16:00', approveBy: '18:00', exemptDays: [0] })
     render(<ChecklistsPage role="admin" salons={[salon]} days={{ items: [], nextBefore: null }} />)
-    await user.click(screen.getByRole('button', { name: 'Edit checklists' }))
+    await user.click(screen.getByRole('button', { name: 'Checklist settings' }))
+    // The drawer has only the settings: no tabs.
     const drawer = within(await screen.findByRole('dialog'))
-    await user.click(drawer.getByRole('tab', { name: 'Config' }))
+    expect(drawer.queryByRole('tab')).toBeNull()
     const todayName = weekdayNames[todayWeekday] ?? 'Sunday'
     const nextName = weekdayNames[nextWeekday] ?? 'Monday'
     expect(drawer.getByRole('checkbox', { name: `${todayName} (today)` }).hasAttribute('disabled')).toBe(true)
@@ -292,6 +307,7 @@ describe('cluster manager and admin', () => {
     const user = userEvent.setup()
     api.listDayPage.mockResolvedValueOnce({ items: [summary('missed', '2026-11-19')], nextBefore: null })
     render(<ChecklistsPage role="admin" salons={[salon]} days={{ items: [summary('submitted')], nextBefore: '2026-11-20' }} />)
+    await openApprovals(user)
     await user.click(screen.getByRole('button', { name: 'Load earlier days' }))
     expect(api.listDayPage).toHaveBeenCalledWith({ salonIds: undefined, before: '2026-11-20' })
     expect(await screen.findByText('Missed', { selector: '.pill' })).toBeTruthy()

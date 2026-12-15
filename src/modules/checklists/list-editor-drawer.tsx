@@ -2,7 +2,6 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { Input } from '@ui-sdk/react/input'
-import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { editChecklists, listChecklists, type Checklist } from '@/api/checklists'
 import { ApiError } from '@/api/session'
@@ -51,23 +50,16 @@ function Tool({
 }
 
 /**
- * Admin: the salon day's checklists, one card per list (design.md drawer cards). Each change
- * saves at once; days already started keep the items they had (BR-16).
+ * Admin, the Checklists tab: what every salon manager ticks daily, one card per list (the
+ * reference's Checklists screen). Each change saves at once; days already started keep their items (BR-16).
  */
-export function ListEditorDrawer({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const loaded = useLoad(open ? 'lists' : null, listChecklists)
+export function ChecklistEditor() {
+  const loaded = useLoad('lists', listChecklists)
   const lists = loaded.data
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<Editing>(null)
   const [deleting, setDeleting] = useState<Checklist | null>(null)
-  const [tab, setTab] = useState('checklists')
-  const [wasOpen, setWasOpen] = useState(open)
-  if (open !== wasOpen) {
-    setWasOpen(open)
-    setEditing(null)
-    setError(null)
-  }
 
   async function run(change: () => Promise<Checklist[]>): Promise<void> {
     setPending(true)
@@ -139,201 +131,174 @@ export function ListEditorDrawer({ open, onOpenChange }: { open: boolean; onOpen
   const busy = pending || editing !== null
 
   return (
-    <>
-      <Drawer
-        side="right"
-        open={open}
-        onOpenChange={(next) => {
-          if (!pending) onOpenChange(next)
-        }}
-      >
-        <DrawerBackdrop className="shell-drawer__backdrop" />
-        <DrawerContent className="user-drawer">
-          <Tabs className="day-drawer" value={tab} onValueChange={(value) => setTab(String(value))}>
-            <div className="user-drawer__head user-drawer__head--compact day-drawer__head">
-              {/* The tabs are the visible header; the title stays for screen readers. */}
-              <DrawerTitle className="visually-hidden">Checklist settings</DrawerTitle>
-              <TabsList aria-label="Checklist settings" className="day-drawer__tabs">
-                <TabsTab value="checklists">Checklists</TabsTab>
-                <TabsTab value="config">Config</TabsTab>
-              </TabsList>
-              <DrawerClose className="shell-icon-button" aria-label="Close" title="Close" disabled={pending}>
-                <X aria-hidden="true" size={20} />
-              </DrawerClose>
-            </div>
-            <TabsPanel value="checklists" className="user-drawer__body">
-              <p className="menu-switches__intro">
-                Changes reach every salon from its next new day. Days already started keep their items.
-              </p>
-              {(error ?? loaded.error) && (
-                <p className="user-form__error" role="alert">
-                  {error ?? loaded.error}
-                </p>
+    <div className="checklist-editor">
+      <p className="checklist-editor__intro">
+        What every salon manager ticks daily. Changes reach every salon from its next new day; days already started keep their items.
+      </p>
+      {(error ?? loaded.error) && (
+        <p className="user-form__error" role="alert">
+          {error ?? loaded.error}
+        </p>
+      )}
+      {!lists ? (
+        !loaded.error && <Loader fill label="Loading checklists…" />
+      ) : (
+        <div className="checklist-editor__grid">
+          {lists.map((list, listIndex) => (
+            <section key={list.id} className="drawer-card checklist-editor__card" aria-label={list.name}>
+              {editing?.kind === 'list' && editing.id === list.id ? (
+                <div className="list-editor__head">{form('Checklist name', 80, 'Save')}</div>
+              ) : (
+                <h3 className="drawer-card__title list-editor__head">
+                  <span className="list-editor__name">{list.name}</span>
+                  <span className="list-editor__tools">
+                    <Tool
+                      label={`Move ${list.name} up`}
+                      disabled={busy || listIndex === 0}
+                      onClick={() =>
+                        void run(() => editChecklists.orderLists(move(lists, listIndex, -1).map((l) => l.id)))
+                      }
+                    >
+                      <ArrowUp aria-hidden="true" size={15} />
+                    </Tool>
+                    <Tool
+                      label={`Move ${list.name} down`}
+                      disabled={busy || listIndex === lists.length - 1}
+                      onClick={() =>
+                        void run(() => editChecklists.orderLists(move(lists, listIndex, 1).map((l) => l.id)))
+                      }
+                    >
+                      <ArrowDown aria-hidden="true" size={15} />
+                    </Tool>
+                    <Tool
+                      label={`Rename ${list.name}`}
+                      disabled={busy}
+                      onClick={() =>
+                        setEditing({
+                          kind: 'list',
+                          id: list.id,
+                          text: list.name,
+                        })
+                      }
+                    >
+                      <Pencil aria-hidden="true" size={15} />
+                    </Tool>
+                    <Tool
+                      label={`Delete ${list.name}`}
+                      disabled={busy || lists.length === 1}
+                      onClick={() => setDeleting(list)}
+                    >
+                      <Trash2 aria-hidden="true" size={15} />
+                    </Tool>
+                  </span>
+                </h3>
               )}
-              {!lists
-                ? !loaded.error && <Loader fill label="Loading checklists…" />
-                : lists.map((list, listIndex) => (
-                    <section key={list.id} className="drawer-card" aria-label={list.name}>
-                      {editing?.kind === 'list' && editing.id === list.id ? (
-                        <div className="list-editor__head">{form('Checklist name', 80, 'Save')}</div>
-                      ) : (
-                        <h3 className="drawer-card__title list-editor__head">
-                          <span className="list-editor__name">{list.name}</span>
-                          <span className="list-editor__tools">
-                            <Tool
-                              label={`Move ${list.name} up`}
-                              disabled={busy || listIndex === 0}
-                              onClick={() =>
-                                void run(() => editChecklists.orderLists(move(lists, listIndex, -1).map((l) => l.id)))
-                              }
-                            >
-                              <ArrowUp aria-hidden="true" size={15} />
-                            </Tool>
-                            <Tool
-                              label={`Move ${list.name} down`}
-                              disabled={busy || listIndex === lists.length - 1}
-                              onClick={() =>
-                                void run(() => editChecklists.orderLists(move(lists, listIndex, 1).map((l) => l.id)))
-                              }
-                            >
-                              <ArrowDown aria-hidden="true" size={15} />
-                            </Tool>
-                            <Tool
-                              label={`Rename ${list.name}`}
-                              disabled={busy}
-                              onClick={() =>
-                                setEditing({
-                                  kind: 'list',
-                                  id: list.id,
-                                  text: list.name,
-                                })
-                              }
-                            >
-                              <Pencil aria-hidden="true" size={15} />
-                            </Tool>
-                            <Tool
-                              label={`Delete ${list.name}`}
-                              disabled={busy || lists.length === 1}
-                              onClick={() => setDeleting(list)}
-                            >
-                              <Trash2 aria-hidden="true" size={15} />
-                            </Tool>
-                          </span>
-                        </h3>
-                      )}
-                      <ul className="list-editor__items">
-                        {list.items.map((item, index) => (
-                          <li key={item.id} className="list-editor__item">
-                            {editing?.kind === 'item' && editing.id === item.id ? (
-                              form('Item', 200, 'Save')
-                            ) : (
-                              <>
-                                <span className="list-editor__text">{item.text}</span>
-                                <span className="list-editor__tools">
-                                  <Tool
-                                    label={`Move "${item.text}" up`}
-                                    disabled={busy || index === 0}
-                                    onClick={() =>
-                                      void run(() =>
-                                        editChecklists.orderItems(
-                                          list.id,
-                                          move(list.items, index, -1).map((i) => i.id),
-                                        ),
-                                      )
-                                    }
-                                  >
-                                    <ArrowUp aria-hidden="true" size={15} />
-                                  </Tool>
-                                  <Tool
-                                    label={`Move "${item.text}" down`}
-                                    disabled={busy || index === list.items.length - 1}
-                                    onClick={() =>
-                                      void run(() =>
-                                        editChecklists.orderItems(
-                                          list.id,
-                                          move(list.items, index, 1).map((i) => i.id),
-                                        ),
-                                      )
-                                    }
-                                  >
-                                    <ArrowDown aria-hidden="true" size={15} />
-                                  </Tool>
-                                  <Tool
-                                    label={`Edit "${item.text}"`}
-                                    disabled={busy}
-                                    onClick={() =>
-                                      setEditing({
-                                        kind: 'item',
-                                        id: item.id,
-                                        text: item.text,
-                                      })
-                                    }
-                                  >
-                                    <Pencil aria-hidden="true" size={15} />
-                                  </Tool>
-                                  <Tool
-                                    label={`Delete "${item.text}"`}
-                                    disabled={busy || list.items.length === 1}
-                                    onClick={() => void run(() => editChecklists.deleteItem(item.id))}
-                                  >
-                                    <Trash2 aria-hidden="true" size={15} />
-                                  </Tool>
-                                </span>
-                              </>
-                            )}
-                          </li>
-                        ))}
-                        <li className="list-editor__item">
-                          {editing?.kind === 'add' && editing.id === list.id ? (
-                            form(`New item for ${list.name}`, 200, 'Add')
-                          ) : (
-                            <button
-                              type="button"
-                              className="list-editor__add"
-                              disabled={busy}
-                              onClick={() =>
-                                setEditing({
-                                  kind: 'add',
-                                  id: list.id,
-                                  text: '',
-                                })
-                              }
-                            >
-                              <Plus aria-hidden="true" size={15} /> Add item
-                            </button>
-                          )}
-                        </li>
-                      </ul>
-                    </section>
-                  ))}
-              {editing?.kind === 'new' && (
-                <section className="drawer-card" aria-labelledby="new-list-title">
-                  <h3 id="new-list-title" className="drawer-card__title">
-                    New checklist
-                  </h3>
-                  <div className="list-editor__item">{form('Checklist name', 80, 'Add checklist')}</div>
-                </section>
-              )}
-            </TabsPanel>
-            <TabsPanel value="config" className="day-drawer__panel">
-              <DeadlinesForm active={open && tab === 'config'} onCancel={() => onOpenChange(false)} />
-            </TabsPanel>
-            {tab === 'checklists' && (
-              <div className="user-drawer__foot">
+              <ul className="list-editor__items">
+                {list.items.map((item, index) => (
+                  <li key={item.id} className="list-editor__item">
+                    {editing?.kind === 'item' && editing.id === item.id ? (
+                      form('Item', 200, 'Save')
+                    ) : (
+                      <>
+                        <span className="list-editor__text">{item.text}</span>
+                        <span className="list-editor__tools">
+                          <Tool
+                            label={`Move "${item.text}" up`}
+                            disabled={busy || index === 0}
+                            onClick={() =>
+                              void run(() =>
+                                editChecklists.orderItems(
+                                  list.id,
+                                  move(list.items, index, -1).map((i) => i.id),
+                                ),
+                              )
+                            }
+                          >
+                            <ArrowUp aria-hidden="true" size={15} />
+                          </Tool>
+                          <Tool
+                            label={`Move "${item.text}" down`}
+                            disabled={busy || index === list.items.length - 1}
+                            onClick={() =>
+                              void run(() =>
+                                editChecklists.orderItems(
+                                  list.id,
+                                  move(list.items, index, 1).map((i) => i.id),
+                                ),
+                              )
+                            }
+                          >
+                            <ArrowDown aria-hidden="true" size={15} />
+                          </Tool>
+                          <Tool
+                            label={`Edit "${item.text}"`}
+                            disabled={busy}
+                            onClick={() =>
+                              setEditing({
+                                kind: 'item',
+                                id: item.id,
+                                text: item.text,
+                              })
+                            }
+                          >
+                            <Pencil aria-hidden="true" size={15} />
+                          </Tool>
+                          <Tool
+                            label={`Delete "${item.text}"`}
+                            disabled={busy || list.items.length === 1}
+                            onClick={() => void run(() => editChecklists.deleteItem(item.id))}
+                          >
+                            <Trash2 aria-hidden="true" size={15} />
+                          </Tool>
+                        </span>
+                      </>
+                    )}
+                  </li>
+                ))}
+                <li className="list-editor__item">
+                  {editing?.kind === 'add' && editing.id === list.id ? (
+                    form(`New item for ${list.name}`, 200, 'Add')
+                  ) : (
+                    <button
+                      type="button"
+                      className="list-editor__add"
+                      disabled={busy}
+                      onClick={() =>
+                        setEditing({
+                          kind: 'add',
+                          id: list.id,
+                          text: '',
+                        })
+                      }
+                    >
+                      <Plus aria-hidden="true" size={15} /> Add item
+                    </button>
+                  )}
+                </li>
+              </ul>
+            </section>
+          ))}
+          <section className="drawer-card checklist-editor__card checklist-editor__new" aria-labelledby="new-list-title">
+            <h3 id="new-list-title" className="drawer-card__title list-editor__head">Add a checklist</h3>
+            {editing?.kind === 'new' ? (
+              <div className="list-editor__item">{form('Checklist name', 80, 'Add checklist')}</div>
+            ) : (
+              <div className="checklist-editor__new-body">
+                <p>For example: retail display, customer feedback calls, equipment maintenance.</p>
                 <Button
                   className="btn drawer-action"
                   data-variant="primary"
                   type="button"
-                  disabled={!lists || busy}
+                  disabled={busy}
                   onClick={() => setEditing({ kind: 'new', id: 'new', text: '', item: '' })}
                 >
                   <Plus aria-hidden="true" size={16} /> New checklist
                 </Button>
               </div>
             )}
-          </Tabs>
-        </DrawerContent>
-      </Drawer>
+          </section>
+        </div>
+      )}
       <Alert
         open={deleting !== null}
         onOpenChange={(next) => {
@@ -348,6 +313,28 @@ export function ListEditorDrawer({ open, onOpenChange }: { open: boolean; onOpen
           if (deleting) loaded.set(await editChecklists.deleteList(deleting.id))
         }}
       />
-    </>
+    </div>
+  )
+}
+
+/** Admin: the checklists' settings (days off and closing times), behind the gear. */
+export function ListEditorDrawer({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  return (
+    <Drawer side="right" open={open} onOpenChange={onOpenChange}>
+      <DrawerBackdrop className="shell-drawer__backdrop" />
+      <DrawerContent className="user-drawer">
+        <div className="day-drawer">
+          <div className="user-drawer__head user-drawer__head--compact">
+            <DrawerTitle className="user-drawer__title">Checklist settings</DrawerTitle>
+            <DrawerClose className="shell-icon-button" aria-label="Close" title="Close">
+              <X aria-hidden="true" size={20} />
+            </DrawerClose>
+          </div>
+          <div className="day-drawer__panel">
+            <DeadlinesForm active={open} onCancel={() => onOpenChange(false)} />
+          </div>
+        </div>
+      </DrawerContent>
+    </Drawer>
   )
 }

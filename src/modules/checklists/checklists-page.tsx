@@ -22,12 +22,14 @@ import { addDays, clockLabel, todayInKolkata } from '@/lib/dates'
 import { NoSalons } from '@/modules/settings/no-salons'
 import { DayStatusPill } from './day-status'
 import { DayCards } from './day-cards'
-import { ListEditorDrawer } from './list-editor-drawer'
+import { ChecklistEditor, ListEditorDrawer } from './list-editor-drawer'
 import { TodayChecklist } from './today-checklist'
 import { useStoredTab } from '@/lib/stored-tab'
 
 /** Today first; the last one opened is reopened on reload. */
 const CHECKLIST_TABS = ['today', 'past'] as const
+/** Admin: the lists themselves, then the salon days to approve. */
+const ADMIN_TABS = ['checklists', 'approvals'] as const
 
 type Pages = { items: DaySummary[]; nextBefore: string | null }
 
@@ -183,12 +185,11 @@ function DaysBody({ view, noSalon = false }: { view: ReturnType<typeof useDayVie
   return null
 }
 
-/** Cluster manager and admin: their salons' days; admin also edits the lists. */
+/** Cluster manager: their salons' days, to approve. */
 function SalonDays({ role, salons, initial }: { role: Role; salons: SalonSummary[]; initial?: Pages }) {
   // Every salon is chosen at first; the route loaded the first page for all of them.
   const allIds = salons.map((salon) => salon.id)
   const [chosen, setChosen] = useState<string[]>(allIds)
-  const [editing, setEditing] = useState(false)
   const everySalon = chosen.length === allIds.length
   const view = useDayView(everySalon ? null : chosen, true, initial)
 
@@ -198,17 +199,6 @@ function SalonDays({ role, salons, initial }: { role: Role; salons: SalonSummary
         <div className="settings-tabs__actions checklists-actions">
           {salons.length > 1 && <SalonPicker salons={salons} value={chosen} onChange={setChosen} />}
           {view.calendar}
-          {role === 'admin' && (
-            <Button
-              className="btn settings-tabs__action settings-tabs__action--icon"
-              data-variant="primary"
-              aria-label="Edit checklists"
-              title="Edit checklists"
-              onClick={() => setEditing(true)}
-            >
-              <MdSettings aria-hidden="true" size={18} />
-            </Button>
-          )}
         </div>
       </div>
       {view.data ? (
@@ -216,8 +206,60 @@ function SalonDays({ role, salons, initial }: { role: Role; salons: SalonSummary
       ) : (
         <DaysBody view={view} noSalon={chosen.length === 0} />
       )}
-      {role === 'admin' && <ListEditorDrawer open={editing} onOpenChange={setEditing} />}
     </section>
+  )
+}
+
+/** Admin: Checklists (the lists, as the reference) and Approvals (the salon days); the gear opens the settings. */
+function AdminChecklists({ salons, initial }: { salons: SalonSummary[]; initial?: Pages }) {
+  const [section, setSection] = useStoredTab('checklists:admin-tab', ADMIN_TABS)
+  const [settings, setSettings] = useState(false)
+  // The days' salon picker and calendar sit in the bar while Approvals is open.
+  const allIds = salons.map((salon) => salon.id)
+  const [chosen, setChosen] = useState<string[]>(allIds)
+  const everySalon = chosen.length === allIds.length
+  // Always on: the route loaded the first page, which stays while the Checklists tab is open.
+  const view = useDayView(everySalon ? null : chosen, true, initial)
+  const gear = (
+    <Button
+      className="btn settings-tabs__action settings-tabs__action--icon"
+      data-variant="primary"
+      aria-label="Checklist settings"
+      title="Checklist settings"
+      onClick={() => setSettings(true)}
+    >
+      <MdSettings aria-hidden="true" size={18} />
+    </Button>
+  )
+  return (
+    <Tabs className="settings-tabs checklists-page" value={section} onValueChange={(value) => setSection(value as (typeof ADMIN_TABS)[number])}>
+      <div className="settings-tabs__bar checklists-bar">
+        <TabsList aria-label="Checklist sections">
+          <TabsTab value="checklists">Checklists</TabsTab>
+          <TabsTab value="approvals">Approvals</TabsTab>
+        </TabsList>
+        <div className="settings-tabs__actions checklists-actions">
+          {section === 'approvals' && (
+            <>
+              {salons.length > 1 && <SalonPicker salons={salons} value={chosen} onChange={setChosen} />}
+              {view.calendar}
+            </>
+          )}
+          {gear}
+        </div>
+      </div>
+      <TabsPanel value="checklists">
+        <ChecklistEditor />
+      </TabsPanel>
+      <TabsPanel value="approvals">
+        {view.data ? (
+          <DayCards days={view.data} footer={view.footer} role="admin" onDayChanged={view.replace} />
+        ) : (
+          <DaysBody view={view} noSalon={chosen.length === 0} />
+        )}
+      </TabsPanel>
+      <ListEditorDrawer open={settings} onOpenChange={setSettings} />
+    </Tabs>
   )
 }
 
@@ -275,5 +317,6 @@ type ChecklistsPageProps = {
 export function ChecklistsPage({ role, salons, today, days }: ChecklistsPageProps) {
   if (role !== 'admin' && salons.length === 0) return <NoSalons />
   if (role === 'manager' && today) return <ManagerChecklist initial={today} />
+  if (role === 'admin') return <AdminChecklists salons={salons} initial={days} />
   return <SalonDays role={role} salons={salons} initial={days} />
 }

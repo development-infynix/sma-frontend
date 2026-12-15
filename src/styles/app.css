@@ -8404,3 +8404,43 @@ button.image-field__action:hover {
 .reports-filter__popup.staffs-info {
   max-height: none;
 }
+
+/* Admin, Checklists tab (list-editor-drawer.tsx ChecklistEditor): the lists as cards, two columns on
+   desktop (the reference's Checklists screen), then a card to add one. */
+.checklist-editor {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.checklist-editor__intro {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.checklist-editor__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.checklist-editor__new-body {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.checklist-editor__new-body p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 959px) {
+  .checklist-editor__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
