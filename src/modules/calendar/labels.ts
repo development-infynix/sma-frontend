@@ -118,6 +118,7 @@ const ACTION_LABEL: Record<string, string> = {
   revoke: 'Revoked',
   request_extension: 'Extension requested',
   approve_extension: 'Extension approved',
+  extend: 'Given more time',
   decline_extension: 'Extension declined',
   withdraw_extension: 'Extension request withdrawn',
   extension_closed: 'Extension request closed',
@@ -142,6 +143,8 @@ export function historyLabel(entry: HistoryEntry, type: EventType): string {
       return `Extension requested to ${day(meta.until)}`
     case 'approve_extension':
       return `Extension approved: due ${day(meta.to)}`
+    case 'extend':
+      return `Given more time: due ${day(meta.to)}`
     case 'reassign':
       return `Reassigned from ${String(meta.fromAssigneeName ?? 'someone')} to ${String(meta.toAssigneeName ?? 'someone')}`
     case 'edited': {
