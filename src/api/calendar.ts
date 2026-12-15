@@ -45,7 +45,9 @@ export type CalendarEvent = {
   location: string | null
   members: CalendarPerson[] | null
   /** A task made for several people: every task of its group, for the creator and admin; null otherwise. */
-  group: { id: string; total: number; done: number; tasks: Array<{ id: string; assignee: { id: string; name: string } | null; status: TaskStatus }> } | null
+  group: { id: string; total: number; done: number; tasks: Array<{ id: string; assignee: { id: string; name: string } | null; status: TaskStatus; deadline: string }> } | null
+  /** After an edit of a group's task: those it did not reach, and why. */
+  skipped?: Array<{ id: string; name: string; reason: string }>
   audience: { all: boolean; salons: Array<{ id: string; name: string }> } | null
   image: { url: string; name: string; contentType: string } | null
   createdAt: string

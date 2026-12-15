@@ -15,8 +15,9 @@ const api = vi.hoisted(() => ({
   calendarPeople: vi.fn(),
   createEvent: vi.fn(),
   deleteEvent: vi.fn(),
+  updateEvent: vi.fn(),
 }))
-const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }))
 vi.mock('@/lib/toast', () => ({ toast }))
 vi.mock('@/api/calendar', async (importOriginal) => ({ ...await importOriginal<typeof import('@/api/calendar')>(), ...api }))
 
@@ -263,8 +264,8 @@ describe('tasks for several people (main UI)', () => {
   it('the event drawer shows the group: its progress and each person', async () => {
     const user = userEvent.setup()
     const group = { id: 'g1', total: 2, done: 1, tasks: [
-      { id: 'a', assignee: { id: 'm1', name: 'Anjali' }, status: 'completed' as const },
-      { id: 'b', assignee: { id: 'm2', name: 'Fathima' }, status: 'in_progress' as const } ] }
+      { id: 'a', assignee: { id: 'm1', name: 'Anjali' }, status: 'completed' as const, deadline: noon },
+      { id: 'b', assignee: { id: 'm2', name: 'Fathima' }, status: 'in_progress' as const, deadline: noon } ] }
     const event = task({ id: 'a', group })
     api.getEvent.mockResolvedValue(event)
     renderPage(manager, [event])
@@ -276,3 +277,21 @@ describe('tasks for several people (main UI)', () => {
   })
 })
 
+
+describe('a group edit that skipped people (main UI)', () => {
+  it('says whom it did not reach', async () => {
+    const user = userEvent.setup()
+    const mine = task({ permissions: { canEdit: true, canDelete: false, actions: [] } })
+    api.getEvent.mockResolvedValue(mine)
+    api.updateEvent.mockResolvedValue({ ...mine, title: 'Restock all shelves', skipped: [{ id: 'b', name: 'Fathima', reason: 'on review' }] })
+    renderPage(manager, [mine])
+    await user.click(screen.getAllByRole('button', { name: /Restock shelves/ })[0]!)
+    const drawer = await screen.findByRole('dialog')
+    await user.click(await within(drawer).findByRole('button', { name: 'Edit' }))
+    const title = within(drawer).getByLabelText('Title')
+    await user.clear(title)
+    await user.type(title, 'Restock all shelves')
+    await user.click(within(drawer).getByRole('button', { name: /^Save/ }))
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('Not changed for 1 person', { description: 'Fathima (on review)' }))
+  })
+})

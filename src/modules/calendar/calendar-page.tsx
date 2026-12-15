@@ -14,6 +14,7 @@ import { AlarmClock, CalendarRange, ChevronLeft, ChevronRight, Clock, MapPin, Pl
 import { listEvents, type CalendarEvent, type EventType } from '@/api/calendar'
 import { ApiError, type Actor, type SalonSummary } from '@/api/session'
 import { Loader } from '@/defaultcomponents/loader'
+import { toast } from '@/lib/toast'
 import { formatDay, formatTime, todayInKolkata } from '@/lib/dates'
 import { EventDrawer, type DrawerMode } from './event-drawer'
 import { eventDays, eventLabel, formatMoment, monthRange, statusLabel, statusTone, TYPE_LABEL } from './labels'
@@ -221,6 +222,12 @@ export function CalendarPage({
   }
 
   function changed(event: CalendarEvent) {
+    if (event.skipped?.length) {
+      toast.warning(`Not changed for ${event.skipped.length === 1 ? '1 person' : `${event.skipped.length} people`}`, {
+        description: event.skipped.map((s) => `${s.name} (${s.reason})`).join(', '),
+      })
+      event = { ...event, skipped: undefined }
+    }
     const known = events.some((e) => e.id === event.id)
     setEvents((current) => current.some((e) => e.id === event.id)
       ? current.map((e) => (e.id === event.id ? event : e))
