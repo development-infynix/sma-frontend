@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   calendarPeople: vi.fn(),
   createEvent: vi.fn(),
   deleteEvent: vi.fn(),
+  updateEvent: vi.fn(),
 }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('@/lib/toast', () => ({ toast }))
@@ -45,6 +46,7 @@ function task(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
     kind: null,
     location: null,
     members: null,
+    group: null,
     audience: null,
     image: null,
     createdAt: `${today}T03:00:00.000Z`,
@@ -140,6 +142,60 @@ describe('CalendarPage', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Completed' }))
     await waitFor(() => expect(titles()).toEqual(['Send stock count']))
     expect(screen.getByRole('button', { name: 'Filter: Tasks · Completed' })).toBeTruthy()
+  })
+
+  it('shows a task for several people as one card with its progress and each person', async () => {
+    const user = userEvent.setup()
+    const group = {
+      id: 'g1', total: 2, done: 1,
+      tasks: [
+        { id: 'a', assignee: { id: 'm1', name: 'Anjali' }, status: 'completed' as const },
+        { id: 'b', assignee: { id: 'm2', name: 'Fathima' }, status: 'in_progress' as const },
+      ],
+    }
+    renderPage(manager, [
+      task({ id: 'a', title: 'Send stock count', status: 'completed', assignee: { id: 'm1', name: 'Anjali', role: 'manager' }, group }),
+      task({ id: 'b', title: 'Send stock count', status: 'in_progress', assignee: { id: 'm2', name: 'Fathima', role: 'manager' }, group }),
+    ])
+    expect(document.querySelectorAll('.calendar-track__title')).toHaveLength(1)
+    expect(screen.getByText('1 of 2 done')).toBeTruthy()
+    const people = screen.getByRole('list', { name: 'People' })
+    expect(within(people).getByText('Anjali')).toBeTruthy()
+    expect(within(people).getByText('In progress')).toBeTruthy()
+    api.getEvent.mockResolvedValue(task({ id: 'b' }))
+    await user.click(within(people).getByRole('button', { name: /Fathima/ }))
+    expect(api.getEvent).toHaveBeenCalledWith('b')
+  })
+
+  it('opens a person of a group even when their task is not in the list yet', async () => {
+    const user = userEvent.setup()
+    const group = { id: 'g1', total: 2, done: 0, tasks: [
+      { id: 'a', assignee: { id: 'm1', name: 'Anjali' }, status: 'assigned' as const },
+      { id: 'b', assignee: { id: 'm7', name: 'Akhil' }, status: 'assigned' as const } ] }
+    renderPage(manager, [task({ id: 'a', group })])
+    api.getEvent.mockResolvedValue(task({ id: 'b', group, title: 'Akhil task' }))
+    await user.click(within(screen.getByRole('list', { name: 'People' })).getByRole('button', { name: /Akhil/ }))
+    expect(api.getEvent).toHaveBeenCalledWith('b')
+  })
+
+  it('after a change to a task of a group, loads the list again (the other tasks changed too)', async () => {
+    const user = userEvent.setup()
+    const group = { id: 'g1', total: 2, done: 0, tasks: [
+      { id: 'a', assignee: { id: 'm1', name: 'Anjali' }, status: 'assigned' as const },
+      { id: 'b', assignee: { id: 'm2', name: 'Fathima' }, status: 'assigned' as const } ] }
+    const mine = task({ id: 'a', group, permissions: { canEdit: true, canDelete: false, actions: [] } })
+    renderPage(manager, [mine, task({ id: 'b', group })])
+    api.getEvent.mockResolvedValue(mine)
+    api.updateEvent.mockResolvedValue({ ...mine, title: 'Send the full stock count' })
+    expect(api.listEvents).not.toHaveBeenCalled()
+    await user.click(within(screen.getByRole('list', { name: 'People' })).getAllByRole('button')[0]!)
+    const drawer = await screen.findByRole('dialog')
+    await user.click(await within(drawer).findByRole('button', { name: 'Edit' }))
+    const title = within(drawer).getByLabelText('Title')
+    await user.clear(title)
+    await user.type(title, 'Send the full stock count')
+    await user.click(within(drawer).getByRole('button', { name: /^Save/ }))
+    await waitFor(() => expect(api.listEvents).toHaveBeenCalledWith({}))
   })
 
   it('Refresh loads the list again', async () => {

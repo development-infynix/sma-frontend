@@ -110,17 +110,69 @@ function TrackCard({ event, onOpen }: { event: CalendarEvent; onOpen: () => void
   return (
     <li>
       <button type="button" className="calendar-track" onClick={onOpen} aria-label={`${eventLabel(event)}: ${event.title}`}>
-        <span className="calendar-track__top">
-          <span className="calendar-track__kind" data-type={event.type}>{eventLabel(event)}</span>
-          <span className="calendar-track__title" data-cancelled={event.status === 'cancelled' || undefined}>{event.title}</span>
-          {event.priority === 'high' && <span className="event-pill" data-tone="bad">High priority</span>}
-          <span className="event-pill calendar-track__status" data-tone={statusTone(event)}>{statusLabel(event)}</span>
-        </span>
+        <TrackHead event={event} />
         <span className="calendar-track__chips">
           {trackChips(event).map((chip) => <span key={chip}>{chip}</span>)}
         </span>
         {event.description && <span className="calendar-track__desc">{event.description}</span>}
       </button>
+    </li>
+  )
+}
+
+function TrackHead({ event, status = true }: { event: CalendarEvent; status?: boolean }) {
+  return (
+    <span className="calendar-track__top">
+      <span className="calendar-track__kind" data-type={event.type}>{eventLabel(event)}</span>
+      <span className="calendar-track__title" data-cancelled={event.status === 'cancelled' || undefined}>{event.title}</span>
+      {event.priority === 'high' && <span className="event-pill" data-tone="bad">High priority</span>}
+      {status && <span className="event-pill calendar-track__status" data-tone={statusTone(event)}>{statusLabel(event)}</span>}
+    </span>
+  )
+}
+
+/**
+ * A task made for several people, as one card (the reference's tracking card): the shared details,
+ * "2 of 3 done", then each person with their task's status; a person opens their own task.
+ */
+function GroupCard({ event, group, byId, onOpen }: {
+  event: CalendarEvent
+  group: NonNullable<CalendarEvent['group']>
+  byId: Map<string, CalendarEvent>
+  onOpen: (event: CalendarEvent) => void
+}) {
+  const chips = trackChips(event).filter((chip) => !chip.startsWith('For ') && chip !== event.salon?.name)
+  const percent = group.total ? Math.round((group.done / group.total) * 100) : 0
+  return (
+    <li>
+      <div className="calendar-track calendar-track--group">
+        <TrackHead event={event} status={false} />
+        <span className="calendar-track__chips">
+          <span>For {group.total} people</span>
+          {chips.map((chip) => <span key={chip}>{chip}</span>)}
+        </span>
+        {event.description && <span className="calendar-track__desc">{event.description}</span>}
+        <span className="calendar-track__progress">
+          <span className="calendar-track__bar" data-done={group.done === group.total || undefined} aria-hidden="true">
+            <span style={{ width: `${percent}%` }} />
+          </span>
+          <span>{group.done} of {group.total} done</span>
+        </span>
+        <ul className="calendar-track__people" aria-label="People">
+          {group.tasks.map((task) => {
+            // Their own task: from the list when loaded; otherwise the drawer loads it by id.
+            const own = byId.get(task.id) ?? { ...event, id: task.id, status: task.status, assignee: task.assignee && { ...task.assignee, role: '' } }
+            return (
+              <li key={task.id}>
+                <button type="button" onClick={() => onOpen(own)}>
+                  <span>{task.assignee?.name ?? 'Someone'}</span>
+                  <span className="event-pill" data-tone={statusTone(own)}>{statusLabel(own)}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
     </li>
   )
 }
@@ -131,16 +183,27 @@ function Updates({ events, loading, onOpen, actions }: { events: CalendarEvent[]
   const shown = [...events]
     .filter((event) => (filter.type === 'all' || event.type === filter.type) && (!filter.status || baseStatus(event) === filter.status))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  // A group shows once, as its latest-changed task; the card lists every person of the group.
+  const byId = new Map(events.map((event) => [event.id, event]))
+  const seen = new Set<string>()
+  const cards = shown.filter((event) => {
+    if (!event.group) return true
+    if (seen.has(event.group.id)) return false
+    seen.add(event.group.id)
+    return true
+  })
   return (
     <section className="calendar-updates" aria-label="Updates" aria-busy={loading}>
       <div className="calendar-updates__head">
         <h2 className="calendar-updates__title">Tasks, meetings and announcements</h2>
-        <FilterMenu filter={filter} onChange={setFilter} />
         {actions}
+        <FilterMenu filter={filter} onChange={setFilter} />
       </div>
-      {shown.length ? (
+      {cards.length ? (
         <ul className="calendar-updates__list">
-          {shown.map((event) => <TrackCard key={event.id} event={event} onOpen={() => onOpen(event)} />)}
+          {cards.map((event) => event.group
+            ? <GroupCard key={event.group.id} event={event} group={event.group} byId={byId} onOpen={onOpen} />
+            : <TrackCard key={event.id} event={event} onOpen={() => onOpen(event)} />)}
         </ul>
       ) : (
         <div className="calendar-lane__empty">
@@ -230,6 +293,8 @@ export function CalendarPage({
     setEvents((current) => current.some((e) => e.id === event.id)
       ? current.map((e) => (e.id === event.id ? event : e))
       : [...current, event])
+    // A group's other tasks changed on the server too (made together, or edited together): load them again.
+    if (event.group) setVersion((v) => v + 1)
   }
 
   const open = (event: CalendarEvent) => setDrawer({ kind: 'view', event })
@@ -265,7 +330,10 @@ export function CalendarPage({
         salons={audienceSalons}
         onClose={() => setDrawer(null)}
         onChanged={changed}
-        onDeleted={(event) => setEvents((current) => current.filter((e) => e.id !== event.id))}
+        onDeleted={(event) => {
+          setEvents((current) => current.filter((e) => e.id !== event.id))
+          if (event.group) setVersion((v) => v + 1)
+        }}
         onEdit={(event) => setDrawer({ kind: 'edit', event })}
       />
     </div>

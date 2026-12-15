@@ -122,7 +122,8 @@ export function EventForm({
   function createInput(): CreateEventInput {
     const common = { title: title.trim(), ...(description.trim() ? { description: description.trim() } : {}) }
     if (type === 'task') {
-      return { type, ...common, assigneeId: assignee[0]!.id, deadline: fromLocalInput(deadline), priority }
+      const people = assignee.length === 1 ? { assigneeId: assignee[0]!.id } : { assigneeIds: assignee.map((person) => person.id) }
+      return { type, ...common, ...people, deadline: fromLocalInput(deadline), priority }
     }
     if (type === 'meeting') {
       return { type, ...common, startsAt: fromLocalInput(startsAt), durationMinutes: duration, location: location.trim(), memberIds: members.map((m) => m.id) }
@@ -218,7 +219,7 @@ export function EventForm({
         {type === 'task' && (
           <>
             {!event && (
-              <PeoplePicker purpose="task" label="Assign to" value={assignee} onChange={setAssignee} disabled={busy} />
+              <PeoplePicker purpose="task" label="Assign to (one or more; each gets their own task)" value={assignee} onChange={setAssignee} disabled={busy} multiple />
             )}
             <Field name="deadline">
               <FieldLabel>Deadline (India time)</FieldLabel>

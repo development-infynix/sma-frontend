@@ -18,17 +18,19 @@ export function PeoplePicker({
   value,
   onChange,
   disabled = false,
+  multiple = purpose === 'meeting',
 }: {
   purpose: 'task' | 'meeting'
   label: string
   value: Picked[]
   onChange: (people: Picked[]) => void
   disabled?: boolean
+  /** Several people (a meeting's members, or a new task for several people, one task each). */
+  multiple?: boolean
 }) {
   const [query, setQuery] = useState('')
   const [people, setPeople] = useState<PickPerson[]>([])
   const [error, setError] = useState<string | null>(null)
-  const multiple = purpose === 'meeting'
 
   useEffect(() => {
     let alive = true
@@ -81,7 +83,7 @@ export function PeoplePicker({
       )}
       <Input
         aria-label={`Search ${label.toLowerCase()}`}
-        placeholder="Search by name"
+        placeholder="Search by name, salon or email"
         value={query}
         maxLength={80}
         onValueChange={(next) => setQuery(String(next))}
@@ -102,6 +104,7 @@ export function PeoplePicker({
               <span className="people-picker__copy">
                 <span>{person.name}</span>
                 <small>{roleName(person.role)}{person.salonName ? ` · ${person.salonName}` : ''}</small>
+                {person.email && <small className="people-picker__email">{person.email}</small>}
               </span>
             </Button>
           </li>
