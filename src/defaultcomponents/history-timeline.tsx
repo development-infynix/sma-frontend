@@ -43,6 +43,7 @@ const STYLE: Record<string, { icon: Icon; tone: HistoryTone }> = {
   revoke: { icon: Ban, tone: 'bad' },
   request_extension: { icon: AlarmClock, tone: 'warn' },
   approve_extension: { icon: AlarmClock, tone: 'accent' },
+  extend: { icon: AlarmClock, tone: 'accent' },
   decline_extension: { icon: X, tone: 'neutral' },
   withdraw_extension: { icon: Undo2, tone: 'neutral' },
   extension_closed: { icon: Clock, tone: 'neutral' },
