@@ -113,9 +113,10 @@ const query = (values: Record<string, string | number | boolean | undefined | nu
 }
 
 /** Events between two India dates (at most 62 days). */
+/** Events in a date range (at most 62 days), or with no dates every event, latest change first. */
 export function listEvents(range: {
-  from: string
-  to: string
+  from?: string
+  to?: string
   type?: EventType
   mine?: boolean
   assigneeId?: string
