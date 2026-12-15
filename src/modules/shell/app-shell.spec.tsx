@@ -29,7 +29,7 @@ vi.mock('@/api/session', async (importOriginal) => {
 })
 
 const expectedNavigation: Record<Role, string[]> = {
-  hr: ['Off days'],
+  hr: ['Leaves'],
   staff: ['Updates'],
   manager: [
     'Sales',
@@ -47,7 +47,7 @@ const expectedNavigation: Record<Role, string[]> = {
     'Updates',
     'Checklists',
     'Reports',
-    'Off days',
+    'Leaves',
     'Settings',
   ],
 }

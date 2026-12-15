@@ -61,7 +61,7 @@ const labels: Record<ScreenKey, string> = {
   incentives: 'Incentives',
   checklists: 'Checklists',
   reports: 'Reports',
-  leaves: 'Off days',
+  leaves: 'Leaves',
   settings: 'Settings',
 }
 
