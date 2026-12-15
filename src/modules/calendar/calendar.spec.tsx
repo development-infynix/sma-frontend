@@ -116,7 +116,7 @@ describe('CalendarPage', () => {
   it("lists today's events and offers staff only a new task", async () => {
     renderPage(staff, [task()])
     expect(screen.getAllByText('Restock shelves').length).toBeGreaterThan(0)
-    expect(screen.getAllByRole('button', { name: 'New task' }).length).toBe(2)
+    expect(screen.getAllByRole('button', { name: 'New task' }).length).toBe(1)
     expect(screen.queryAllByRole('button', { name: 'New' })).toEqual([])
   })
 
@@ -140,6 +140,18 @@ describe('CalendarPage', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('Updates lists the month, active or completed', async () => {
+    const user = userEvent.setup()
+    renderPage(manager, [task(), task({ id: 'e2', title: 'Send stock count', status: 'completed' })])
+    await user.click(screen.getByRole('tab', { name: 'Updates' }))
+    const list = document.querySelector('.calendar-updates__list') as HTMLElement
+    expect(within(list).getByText('Restock shelves')).toBeTruthy()
+    expect(within(list).queryByText('Send stock count')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Completed / held (1)' }))
+    const done = document.querySelector('.calendar-updates__list') as HTMLElement
+    expect(within(done).getByText('Send stock count')).toBeTruthy()
   })
 
   it('loads the next month with the arrows, and Refresh loads again', async () => {
