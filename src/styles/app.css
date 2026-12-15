@@ -4546,6 +4546,23 @@ a.btn {
   cursor: pointer;
 }
 
+.calendar-track__person {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+/* A person's own deadline, shown only when it differs from the group's (or has passed). */
+.calendar-track__due {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.calendar-track__due[data-passed] {
+  color: var(--bad);
+  font-weight: 600;
+}
+
 .calendar-track__people button:hover:not(:disabled) {
   background: var(--surface-2);
 }

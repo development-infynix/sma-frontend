@@ -24,6 +24,8 @@ vi.mock('@/api/calendar', async (importOriginal) => ({ ...await importOriginal<t
 const today = todayInKolkata()
 const noon = `${today}T12:00:00+05:30`
 
+const DUE = '2099-12-15T12:30:00.000Z'
+
 function task(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
   return {
     id: 'e1',
@@ -149,8 +151,8 @@ describe('CalendarPage', () => {
     const group = {
       id: 'g1', total: 2, done: 1,
       tasks: [
-        { id: 'a', assignee: { id: 'm1', name: 'Anjali' }, status: 'completed' as const },
-        { id: 'b', assignee: { id: 'm2', name: 'Fathima' }, status: 'in_progress' as const },
+        { id: 'a', assignee: { id: 'm1', name: 'Anjali' }, status: 'completed' as const, deadline: DUE },
+        { id: 'b', assignee: { id: 'm2', name: 'Fathima' }, status: 'in_progress' as const, deadline: DUE },
       ],
     }
     renderPage(manager, [
@@ -167,11 +169,29 @@ describe('CalendarPage', () => {
     expect(api.getEvent).toHaveBeenCalledWith('b')
   })
 
+  it('a group with different deadlines: the range on the card, and each differing or passed deadline on its person', () => {
+    const later = '2099-12-17T12:30:00.000Z'
+    const passed = '2020-01-10T12:30:00.000Z'
+    const group = { id: 'g1', total: 4, done: 0, tasks: [
+      { id: 'a', assignee: { id: 'm1', name: 'Anjali' }, status: 'assigned' as const, deadline: DUE },
+      { id: 'b', assignee: { id: 'm2', name: 'Fathima' }, status: 'assigned' as const, deadline: DUE },
+      { id: 'c', assignee: { id: 'm7', name: 'Akhil' }, status: 'assigned' as const, deadline: later },
+      { id: 'd', assignee: { id: 'm8', name: 'Tinu' }, status: 'failed' as const, deadline: passed } ] }
+    renderPage(manager, [task({ id: 'a', group })])
+    const card = document.querySelector('.calendar-track--group') as HTMLElement
+    expect(within(card).getByText(/^Deadlines /)).toBeTruthy()
+    const people = within(card).getByRole('list', { name: 'People' })
+    const due = (name: string) => within(people).getByRole('button', { name: new RegExp(name) }).querySelector('.calendar-track__due')
+    expect(due('Anjali')).toBeNull()
+    expect(due('Akhil')?.textContent).toMatch(/^Due /)
+    expect(due('Tinu')?.hasAttribute('data-passed')).toBe(true)
+  })
+
   it('opens a person of a group even when their task is not in the list yet', async () => {
     const user = userEvent.setup()
     const group = { id: 'g1', total: 2, done: 0, tasks: [
-      { id: 'a', assignee: { id: 'm1', name: 'Anjali' }, status: 'assigned' as const },
-      { id: 'b', assignee: { id: 'm7', name: 'Akhil' }, status: 'assigned' as const } ] }
+      { id: 'a', assignee: { id: 'm1', name: 'Anjali' }, status: 'assigned' as const, deadline: DUE },
+      { id: 'b', assignee: { id: 'm7', name: 'Akhil' }, status: 'assigned' as const, deadline: DUE } ] }
     renderPage(manager, [task({ id: 'a', group })])
     api.getEvent.mockResolvedValue(task({ id: 'b', group, title: 'Akhil task' }))
     await user.click(within(screen.getByRole('list', { name: 'People' })).getByRole('button', { name: /Akhil/ }))
@@ -181,8 +201,8 @@ describe('CalendarPage', () => {
   it('after a change to a task of a group, loads the list again (the other tasks changed too)', async () => {
     const user = userEvent.setup()
     const group = { id: 'g1', total: 2, done: 0, tasks: [
-      { id: 'a', assignee: { id: 'm1', name: 'Anjali' }, status: 'assigned' as const },
-      { id: 'b', assignee: { id: 'm2', name: 'Fathima' }, status: 'assigned' as const } ] }
+      { id: 'a', assignee: { id: 'm1', name: 'Anjali' }, status: 'assigned' as const, deadline: DUE },
+      { id: 'b', assignee: { id: 'm2', name: 'Fathima' }, status: 'assigned' as const, deadline: DUE } ] }
     const mine = task({ id: 'a', group, permissions: { canEdit: true, canDelete: false, actions: [] } })
     renderPage(manager, [mine, task({ id: 'b', group })])
     api.getEvent.mockResolvedValue(mine)

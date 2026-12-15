@@ -90,8 +90,9 @@ function FilterMenu({ filter, onChange }: { filter: Filter; onChange: (filter: F
 /** The chips under a card's title: when, how long, where, who, and who set it. */
 function trackChips(event: CalendarEvent): string[] {
   const chips: string[] = []
-  if (event.type === 'task') chips.push(`Deadline ${formatMoment(event.endsAt)}`)
-  else if (event.type === 'meeting') {
+  if (event.type === 'task') {
+    // The deadline goes last (below).
+  } else if (event.type === 'meeting') {
     chips.push(`Starts ${formatMoment(event.startsAt)}`)
     chips.push(`${Math.round((Date.parse(event.endsAt) - Date.parse(event.startsAt)) / 60000)} min`)
   } else if (event.kind === 'notice') chips.push(`Published ${formatMoment(event.createdAt)}`)
@@ -102,6 +103,8 @@ function trackChips(event: CalendarEvent): string[] {
   if (event.audience) chips.push(event.audience.all ? 'All salons' : event.audience.salons.map((salon) => salon.name).join(', '))
   if (event.salon && event.type === 'task') chips.push(event.salon.name)
   if (event.createdBy) chips.push(`By ${event.createdBy.name}`)
+  // A task's deadline is its last badge.
+  if (event.type === 'task') chips.push(`Deadline ${formatMoment(event.endsAt)}`)
   return chips.filter(Boolean)
 }
 
@@ -141,7 +144,18 @@ function GroupCard({ event, group, byId, onOpen }: {
   byId: Map<string, CalendarEvent>
   onOpen: (event: CalendarEvent) => void
 }) {
-  const chips = trackChips(event).filter((chip) => !chip.startsWith('For ') && chip !== event.salon?.name)
+  // The group's deadline: one date when everyone shares it, else the range (never just the latest-changed task's).
+  const chips = trackChips(event).filter((chip) => !chip.startsWith('For ') && !chip.startsWith('Deadline ') && chip !== event.salon?.name)
+  const times = group.tasks.map((task) => Date.parse(task.deadline))
+  const first = Math.min(...times)
+  const last = Math.max(...times)
+  const deadline = first === last
+    ? `Deadline ${formatMoment(group.tasks[0]!.deadline)}`
+    : `Deadlines ${formatMoment(new Date(first).toISOString())} – ${formatMoment(new Date(last).toISOString())}`
+  // The deadline most people share; a person's row shows theirs only when it differs from it.
+  const counts = new Map<number, number>()
+  for (const time of times) counts.set(time, (counts.get(time) ?? 0) + 1)
+  const common = [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]![0]
   const percent = group.total ? Math.round((group.done / group.total) * 100) : 0
   return (
     <li>
@@ -150,6 +164,7 @@ function GroupCard({ event, group, byId, onOpen }: {
         <span className="calendar-track__chips">
           <span>For {group.total} people</span>
           {chips.map((chip) => <span key={chip}>{chip}</span>)}
+          <span>{deadline}</span>
         </span>
         {event.description && <span className="calendar-track__desc">{event.description}</span>}
         <span className="calendar-track__progress">
@@ -161,11 +176,19 @@ function GroupCard({ event, group, byId, onOpen }: {
         <ul className="calendar-track__people" aria-label="People">
           {group.tasks.map((task) => {
             // Their own task: from the list when loaded; otherwise the drawer loads it by id.
-            const own = byId.get(task.id) ?? { ...event, id: task.id, status: task.status, assignee: task.assignee && { ...task.assignee, role: '' } }
+            const own = byId.get(task.id) ?? { ...event, id: task.id, status: task.status, endsAt: task.deadline, assignee: task.assignee && { ...task.assignee, role: '' } }
+            const time = Date.parse(task.deadline)
+            // The server reports a task past its deadline as failed.
+            const passed = task.status === 'failed'
             return (
               <li key={task.id}>
                 <button type="button" onClick={() => onOpen(own)}>
-                  <span>{task.assignee?.name ?? 'Someone'}</span>
+                  <span className="calendar-track__person">
+                    <span>{task.assignee?.name ?? 'Someone'}</span>
+                    {(time !== common || passed) && (
+                      <span className="calendar-track__due" data-passed={passed || undefined}>Due {formatMoment(task.deadline)}</span>
+                    )}
+                  </span>
                   <span className="event-pill" data-tone={statusTone(own)}>{statusLabel(own)}</span>
                 </button>
               </li>
