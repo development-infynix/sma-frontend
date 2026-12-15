@@ -4601,26 +4601,67 @@ a.btn {
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  padding: var(--space-3);
-  overflow-y: auto;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
   background: var(--surface-2);
   box-shadow: inset 0 1px 3px rgb(58 46 32 / 0.06);
 }
 
+/* The lane is a recessed frame that never scrolls itself: the list inside does, with the app's thin
+   scrollbar on a clear track, kept off the frame's rounded corners, and the cards fading out at the
+   top and bottom edges while there is more to scroll. */
 .calendar-lane__list {
   display: grid;
+  min-height: 0;
+  flex: 1;
+  align-content: start;
   gap: var(--space-2);
-  margin: 0;
-  padding: 0;
+  margin: var(--space-1) var(--space-1) var(--space-1) 0;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  overflow-y: auto;
   list-style: none;
+  scrollbar-gutter: stable;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--space-3), #000 calc(100% - var(--space-3)), transparent 100%);
+}
+
+/* Chrome, Edge, Safari: a slim rounded thumb, no arrows, clear track; darker while the lane is hovered. */
+.calendar-lane__list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.calendar-lane__list::-webkit-scrollbar-button {
+  display: none;
+  height: 0;
+}
+
+.calendar-lane__list::-webkit-scrollbar-track {
+  margin: var(--space-3) 0;
+  background: transparent;
+}
+
+.calendar-lane__list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--line-strong) 55%, transparent);
+}
+
+.calendar-lane:hover .calendar-lane__list::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+}
+
+/* Firefox has no ::-webkit-scrollbar: the standard thin scrollbar. */
+@supports not selector(::-webkit-scrollbar) {
+  .calendar-lane__list {
+    scrollbar-color: var(--line-strong) transparent;
+    scrollbar-width: thin;
+  }
 }
 
 .calendar-lane__empty {
   display: grid;
   flex: 1;
   min-height: 160px;
+  margin: var(--space-3);
   place-content: center;
   padding: var(--space-6) var(--space-3);
   border: 1px dashed var(--line-strong);
@@ -5248,6 +5289,64 @@ a.btn {
 .people-picker__copy small {
   color: var(--muted);
   font-size: var(--text-xs);
+}
+
+.people-picker__email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The event drawer's People card (a task for several people): the bar and count, then each person, on the card's row padding. */
+.event-group__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.event-group__count {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.event-group__bar {
+  display: block;
+  height: 8px;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.event-group__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.event-group__bar[data-done] > span {
+  background: var(--ok);
+}
+
+.event-group__people {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-group__people li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
 }
 
 .people-picker__empty {

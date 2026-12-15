@@ -171,9 +171,37 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   return <div className="drawer-row"><dt>{label}</dt><dd>{children}</dd></div>
 }
 
+/** A task made for several people (its creator and admin see it): "2 of 3 done", then each person and their status. */
+function GroupPeople({ group }: { group: NonNullable<CalendarEvent['group']> }) {
+  return (
+    <section className="drawer-card" aria-labelledby="event-group-title">
+      <h3 id="event-group-title" className="drawer-card__title">People</h3>
+      <div className="event-group__summary">
+        <span className="event-group__bar" data-done={group.done === group.total || undefined} aria-hidden="true">
+          <span style={{ width: `${group.total ? Math.round((group.done / group.total) * 100) : 0}%` }} />
+        </span>
+        <span className="event-group__count">{group.done} of {group.total} done</span>
+      </div>
+      <ul className="event-group__people">
+        {group.tasks.map((task) => (
+          <li key={task.id}>
+            <span>{task.assignee?.name ?? 'Someone'}</span>
+            <span className="event-pill" data-tone={TASK_TONE[task.status] ?? 'info'}>{statusName(task.status)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+const TASK_TONE: Partial<Record<string, 'ok' | 'warn' | 'bad' | 'muted'>> = {
+  completed: 'ok', failed: 'bad', on_hold: 'warn', cancel_requested: 'warn', on_review: 'warn', cancelled: 'muted',
+}
+
 function EventDetails({ event }: { event: CalendarEvent }) {
   return (
     <>
+      {event.group && <GroupPeople group={event.group} />}
       <section className="drawer-card" aria-labelledby="event-details-title">
         <h3 id="event-details-title" className="drawer-card__title">{eventLabel(event)}</h3>
         <dl className="drawer-card__rows">

@@ -46,6 +46,7 @@ function task(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
     kind: null,
     location: null,
     members: null,
+    group: null,
     audience: null,
     image: null,
     createdAt: `${today}T03:00:00.000Z`,
@@ -257,3 +258,21 @@ describe('CalendarPage', () => {
     expect(screen.getAllByText('Clean the dryers').length).toBeGreaterThan(0)
   })
 })
+
+describe('tasks for several people (main UI)', () => {
+  it('the event drawer shows the group: its progress and each person', async () => {
+    const user = userEvent.setup()
+    const group = { id: 'g1', total: 2, done: 1, tasks: [
+      { id: 'a', assignee: { id: 'm1', name: 'Anjali' }, status: 'completed' as const },
+      { id: 'b', assignee: { id: 'm2', name: 'Fathima' }, status: 'in_progress' as const } ] }
+    const event = task({ id: 'a', group })
+    api.getEvent.mockResolvedValue(event)
+    renderPage(manager, [event])
+    await user.click(screen.getAllByRole('button', { name: /Restock shelves/ })[0]!)
+    const drawer = await screen.findByRole('dialog')
+    expect(await within(drawer).findByText('1 of 2 done')).toBeTruthy()
+    expect(within(drawer).getByText('Fathima')).toBeTruthy()
+    expect(within(drawer).getByText('In progress')).toBeTruthy()
+  })
+})
+

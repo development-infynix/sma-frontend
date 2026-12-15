@@ -227,6 +227,8 @@ export function CalendarPage({
       : [...current, event])
     // A new event: show its day (its month loads if it is another one).
     if (!known) setDay(eventDays(event)[0]!)
+    // A group's other tasks changed on the server too (made together, or edited together): load the month again.
+    if (event.group) setVersion((v) => v + 1)
   }
 
   const open = (event: CalendarEvent) => setDrawer({ kind: 'view', event })
@@ -352,7 +354,10 @@ export function CalendarPage({
         salons={audienceSalons}
         onClose={() => setDrawer(null)}
         onChanged={changed}
-        onDeleted={(event) => setEvents((current) => current.filter((e) => e.id !== event.id))}
+        onDeleted={(event) => {
+          setEvents((current) => current.filter((e) => e.id !== event.id))
+          if (event.group) setVersion((v) => v + 1)
+        }}
         onEdit={(event) => setDrawer({ kind: 'edit', event })}
       />
     </div>
