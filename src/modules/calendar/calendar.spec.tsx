@@ -17,7 +17,7 @@ const api = vi.hoisted(() => ({
   deleteEvent: vi.fn(),
   updateEvent: vi.fn(),
 }))
-const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }))
 vi.mock('@/lib/toast', () => ({ toast }))
 vi.mock('@/api/calendar', async (importOriginal) => ({ ...await importOriginal<typeof import('@/api/calendar')>(), ...api }))
 
@@ -62,8 +62,18 @@ const staff: Actor = { id: 'st1', name: 'Nisha', role: 'staff', salonIds: ['s1']
 const manager: Actor = { id: 'm1', name: 'Anjali', role: 'manager', salonIds: ['s1'], clusterSalonIds: [], menus: ['calendar'] }
 const salons = [{ id: 's1', name: 'Edappally' }, { id: 's2', name: 'Kakkanad' }] as SalonSummary[]
 
-function renderPage(actor: Actor, items: CalendarEvent[]) {
-  api.listEvents.mockResolvedValue({ items, truncated: false })
+/** The status as the server filters it (the Updates filter's state). */
+function shownState(event: CalendarEvent): string {
+  if (event.type === 'task' || event.kind === 'notice' || event.status === 'cancelled') return event.status
+  return event.phase ?? 'upcoming'
+}
+
+/** The server's list, filtered as it would be; `server` can gain items (a new event) before the next load. */
+function renderPage(actor: Actor, items: CalendarEvent[], server: CalendarEvent[] = items) {
+  api.listEvents.mockImplementation(async (query: { type?: string; state?: string }) => ({
+    items: server.filter((e) => (!query.type || e.type === query.type) && (!query.state || shownState(e) === query.state)),
+    truncated: false, page: 1, pageSize: 50, total: server.length, totalPages: 1,
+  }))
   return render(<CalendarPage actor={actor} salons={salons} initial={{ items, truncated: false }} />)
 }
 
@@ -155,9 +165,9 @@ describe('CalendarPage', () => {
         { id: 'b', assignee: { id: 'm2', name: 'Fathima' }, status: 'in_progress' as const, deadline: DUE },
       ],
     }
+    // The server sends a group once: its latest-changed task.
     renderPage(manager, [
       task({ id: 'a', title: 'Send stock count', status: 'completed', assignee: { id: 'm1', name: 'Anjali', role: 'manager' }, group }),
-      task({ id: 'b', title: 'Send stock count', status: 'in_progress', assignee: { id: 'm2', name: 'Fathima', role: 'manager' }, group }),
     ])
     expect(document.querySelectorAll('.calendar-track__title')).toHaveLength(1)
     expect(screen.getByText('1 of 2 done')).toBeTruthy()
@@ -204,7 +214,7 @@ describe('CalendarPage', () => {
       { id: 'a', assignee: { id: 'm1', name: 'Anjali' }, status: 'assigned' as const, deadline: DUE },
       { id: 'b', assignee: { id: 'm2', name: 'Fathima' }, status: 'assigned' as const, deadline: DUE } ] }
     const mine = task({ id: 'a', group, permissions: { canEdit: true, canDelete: false, actions: [] } })
-    renderPage(manager, [mine, task({ id: 'b', group })])
+    renderPage(manager, [mine])
     api.getEvent.mockResolvedValue(mine)
     api.updateEvent.mockResolvedValue({ ...mine, title: 'Send the full stock count' })
     expect(api.listEvents).not.toHaveBeenCalled()
@@ -215,7 +225,7 @@ describe('CalendarPage', () => {
     await user.clear(title)
     await user.type(title, 'Send the full stock count')
     await user.click(within(drawer).getByRole('button', { name: /^Save/ }))
-    await waitFor(() => expect(api.listEvents).toHaveBeenCalledWith({}))
+    await waitFor(() => expect(api.listEvents).toHaveBeenCalledWith({ page: 1 }))
   })
 
   it('Refresh loads the list again', async () => {
@@ -223,7 +233,7 @@ describe('CalendarPage', () => {
     renderPage(staff, [task()])
     expect(api.listEvents).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Refresh' }))
-    await waitFor(() => expect(api.listEvents).toHaveBeenLastCalledWith({}))
+    await waitFor(() => expect(api.listEvents).toHaveBeenLastCalledWith({ page: 1 }))
   })
 
   it('lists the latest change first', () => {
@@ -323,8 +333,10 @@ describe('CalendarPage', () => {
   it('creates a task and shows it on its day', async () => {
     const user = userEvent.setup()
     api.calendarPeople.mockResolvedValue([{ id: 'st1', name: 'Nisha', role: 'staff', salonName: 'Edappally' }])
-    api.createEvent.mockResolvedValue(task({ title: 'Clean the dryers' }))
-    renderPage(manager, [])
+    const made = task({ title: 'Clean the dryers' })
+    api.createEvent.mockResolvedValue(made)
+    // After it is made, page 1 is loaded again: the server has it.
+    renderPage(manager, [], [made])
     await user.click(screen.getAllByRole('button', { name: 'New' })[0]!)
     await user.click(await screen.findByRole('menuitem', { name: 'Task' }))
     const drawer = await screen.findByRole('dialog')
@@ -337,5 +349,47 @@ describe('CalendarPage', () => {
     })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.getAllByText('Clean the dryers').length).toBeGreaterThan(0)
+  })
+})
+
+describe('Updates: pages, badges and card tools', () => {
+  it('pages by 50: Next loads page 2 with the filter kept', async () => {
+    const user = userEvent.setup()
+    const items = [task()]
+    api.listEvents.mockResolvedValue({ items, truncated: false, page: 2, pageSize: 50, total: 51, totalPages: 2 })
+    render(<CalendarPage actor={manager} salons={salons} initial={{ items, truncated: false, page: 1, pageSize: 50, total: 51, totalPages: 2 }} />)
+    expect(screen.getByText('Page 1 of 2')).toBeTruthy()
+    expect(screen.getByText('1–1 of 51')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Next page' }))
+    await waitFor(() => expect(api.listEvents).toHaveBeenLastCalledWith({ page: 2 }))
+    expect(await screen.findByText('Page 2 of 2')).toBeTruthy()
+  })
+
+  it('says whose it is, and how near the deadline is', () => {
+    const soon = new Date(Date.now() + 3 * 3600_000).toISOString()
+    renderPage(manager, [
+      task({ id: 'a', title: 'Made by me', endsAt: soon }),
+      task({ id: 'b', title: 'Given to me', createdBy: { id: 'c1', name: 'Rahul', role: 'cluster' }, assignee: { id: 'm1', name: 'Anjali', role: 'manager' }, status: 'failed' }),
+    ])
+    const card = (title: string) => screen.getByRole('button', { name: new RegExp(title) })
+    expect(within(card('Made by me')).getByText('Created by you')).toBeTruthy()
+    expect(within(card('Made by me')).getByText(/due in 3 h/)).toBeTruthy()
+    expect(within(card('Given to me')).getByText('Assigned to you')).toBeTruthy()
+    expect(within(card('Given to me')).getByText(/deadline passed/)).toBeTruthy()
+    expect(within(card('Given to me')).queryByText(/^For Anjali/)).toBeNull()
+  })
+
+  it('Edit on a card opens the form; an edit that skipped people says so', async () => {
+    const user = userEvent.setup()
+    const mine = task({ permissions: { canEdit: true, canDelete: false, actions: [] } })
+    renderPage(manager, [mine])
+    api.updateEvent.mockResolvedValue({ ...mine, title: 'Restock all shelves', skipped: [{ id: 'b', name: 'Fathima', reason: 'on review' }] })
+    await user.click(screen.getByRole('button', { name: 'Edit task: Restock shelves' }))
+    const drawer = await screen.findByRole('dialog')
+    const title = within(drawer).getByLabelText('Title')
+    await user.clear(title)
+    await user.type(title, 'Restock all shelves')
+    await user.click(within(drawer).getByRole('button', { name: /^Save/ }))
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('Not changed for 1 person', { description: 'Fathima (on review)' }))
   })
 })

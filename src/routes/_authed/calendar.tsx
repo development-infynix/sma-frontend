@@ -8,7 +8,7 @@ import { SettingsError } from '@/modules/settings/settings-page'
 export const Route = createFileRoute('/_authed/calendar')({
   shouldReload: true,
   loader: async () => {
-    return { events: await listEvents({}) }
+    return { events: await listEvents({ page: 1 }) }
   },
   component: function CalendarRoute() {
     const { actor, bootstrap } = Route.useRouteContext()

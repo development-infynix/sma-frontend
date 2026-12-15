@@ -46,6 +46,8 @@ export type CalendarEvent = {
   members: CalendarPerson[] | null
   /** A task made for several people: every task of its group, for the creator and admin; null otherwise. */
   group: { id: string; total: number; done: number; tasks: Array<{ id: string; assignee: { id: string; name: string } | null; status: TaskStatus; deadline: string }> } | null
+  /** After an edit of a group's task: those it did not reach, and why. */
+  skipped?: Array<{ id: string; name: string; reason: string }>
   audience: { all: boolean; salons: Array<{ id: string; name: string }> } | null
   image: { url: string; name: string; contentType: string } | null
   createdAt: string
@@ -117,13 +119,19 @@ const query = (values: Record<string, string | number | boolean | undefined | nu
 
 /** Events between two India dates (at most 62 days). */
 /** Events in a date range (at most 62 days), or with no dates every event, latest change first. */
+/** A list of events. With no dates (Updates) it is a page: 50 cards, a task group counted once. */
+export type EventList = { items: CalendarEvent[]; truncated: boolean; page?: number; pageSize?: number; total?: number; totalPages?: number }
+
 export function listEvents(range: {
   from?: string
   to?: string
   type?: EventType
   mine?: boolean
   assigneeId?: string
-}): Promise<{ items: CalendarEvent[]; truncated: boolean }> {
+  page?: number
+  /** The status as shown (a task status, or upcoming, live, ended, cancelled, published, revoked). */
+  state?: string
+}): Promise<EventList> {
   return requestData(`/calendar${query({ ...range, mine: range.mine || undefined })}`)
 }
 

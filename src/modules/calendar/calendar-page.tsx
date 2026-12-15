@@ -1,10 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from '@ui-sdk/react/menu'
-import { Check, ChevronRight, Funnel, Plus, RefreshCw } from 'lucide-react'
-import { listEvents, type CalendarEvent, type EventType } from '@/api/calendar'
+import { Check, ChevronLeft, ChevronRight, Funnel, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { deleteEvent, listEvents, type CalendarEvent, type EventList, type EventType } from '@/api/calendar'
 import { ApiError, type Actor, type SalonSummary } from '@/api/session'
+import { Alert } from '@/defaultcomponents/alert'
 import { Loader } from '@/defaultcomponents/loader'
+import { toast } from '@/lib/toast'
 import { EventDrawer, type DrawerMode } from './event-drawer'
 import { eventLabel, formatMoment, statusLabel, statusTone, TYPE_LABEL } from './labels'
 
@@ -21,9 +23,37 @@ const STATUS_OPTIONS: Record<EventType, string[]> = {
 
 type Filter = { type: EventType | 'all'; status: string | null }
 
-/** The status pill's text without a reject count: "Assigned (2)" is "Assigned". */
-function baseStatus(event: CalendarEvent): string {
-  return statusLabel(event).replace(/ \(\d+\)$/, '')
+/** The filter as the list's query: the type, and the status as shown ("In progress" is in_progress). */
+function filterQuery(filter: Filter): { type?: EventType; state?: string } {
+  return {
+    type: filter.type === 'all' ? undefined : filter.type,
+    state: filter.status ? filter.status.toLowerCase().replaceAll(' ', '_') : undefined,
+  }
+}
+
+const OPEN_TASK = new Set(['assigned', 'in_progress', 'on_hold', 'cancel_requested'])
+
+/** How near an open task's deadline is: "due in 3 h", or "deadline passed". */
+function dueNote(event: CalendarEvent, now: number): { text: string; tone: 'bad' | 'warn' | null } | null {
+  if (event.type !== 'task') return null
+  if (event.status === 'failed') return { text: 'deadline passed', tone: 'bad' }
+  if (!OPEN_TASK.has(event.status)) return null
+  const minutes = Math.round((Date.parse(event.endsAt) - now) / 60000)
+  if (minutes <= 0) return { text: 'deadline passed', tone: 'bad' }
+  if (minutes < 60) return { text: `due in ${minutes} min`, tone: 'warn' }
+  if (minutes < 24 * 60) return { text: `due in ${Math.round(minutes / 60)} h`, tone: 'warn' }
+  const days = Math.round(minutes / (24 * 60))
+  return { text: `due in ${days} ${days === 1 ? 'day' : 'days'}`, tone: null }
+}
+
+/** Whose it is, for the caller: everything listed is theirs (created by them or given to them), or seen as admin. */
+function ownerChip(event: CalendarEvent, me: string): string | null {
+  const mineToDo = event.assignee?.id === me
+  const mineMade = event.createdBy?.id === me
+  if (mineToDo && mineMade) return 'Your own task'
+  if (mineToDo) return 'Assigned to you'
+  if (mineMade) return 'Created by you'
+  return null
 }
 
 function filterLabel(filter: Filter): string {
@@ -88,7 +118,7 @@ function FilterMenu({ filter, onChange }: { filter: Filter; onChange: (filter: F
 }
 
 /** The chips under a card's title: when, how long, where, who, and who set it. */
-function trackChips(event: CalendarEvent): string[] {
+function trackChips(event: CalendarEvent, me = ''): string[] {
   const chips: string[] = []
   if (event.type === 'task') {
     // The deadline goes last (below).
@@ -98,27 +128,63 @@ function trackChips(event: CalendarEvent): string[] {
   } else if (event.kind === 'notice') chips.push(`Published ${formatMoment(event.createdAt)}`)
   else chips.push(`${formatMoment(event.startsAt)} – ${formatMoment(event.endsAt)}`)
   if (event.location) chips.push(event.location)
-  if (event.assignee) chips.push(`For ${event.assignee.name}`)
+  if (event.assignee && event.assignee.id !== me) chips.push(`For ${event.assignee.name}`)
   if (event.members) chips.push(`${event.members.length} ${event.members.length === 1 ? 'person' : 'people'}`)
   if (event.audience) chips.push(event.audience.all ? 'All salons' : event.audience.salons.map((salon) => salon.name).join(', '))
   if (event.salon && event.type === 'task') chips.push(event.salon.name)
-  if (event.createdBy) chips.push(`By ${event.createdBy.name}`)
-  // A task's deadline is its last badge.
-  if (event.type === 'task') chips.push(`Deadline ${formatMoment(event.endsAt)}`)
+  if (event.createdBy && event.createdBy.id !== me) chips.push(`By ${event.createdBy.name}`)
   return chips.filter(Boolean)
 }
 
-/** One row of the Updates list (the reference's Tasks & meetings card). */
-function TrackCard({ event, onOpen }: { event: CalendarEvent; onOpen: () => void }) {
+/** A card's badges: whose it is first, then the details, and a task's deadline last (with how near it is). */
+function Chips({ event, me, now, lead, deadline, skip }: { event: CalendarEvent; me: string; now: number; lead?: string; deadline?: string; skip?: (chip: string) => boolean }) {
+  const owner = ownerChip(event, me)
+  const due = deadline ? null : dueNote(event, now)
+  const last = deadline ?? (event.type === 'task' ? `Deadline ${formatMoment(event.endsAt)}` : null)
   return (
-    <li>
-      <button type="button" className="calendar-track" onClick={onOpen} aria-label={`${eventLabel(event)}: ${event.title}`}>
+    <span className="calendar-track__chips">
+      {owner && <span className="calendar-track__owner">{owner}</span>}
+      {lead && <span>{lead}</span>}
+      {trackChips(event, me).filter((chip) => !skip?.(chip)).map((chip) => <span key={chip}>{chip}</span>)}
+      {last && <span data-due={due?.tone ?? undefined}>{last}{due && <> · {due.text}</>}</span>}
+    </span>
+  )
+}
+
+/** Edit and Delete on a card, for those who may (the drawer has them too). */
+function CardTools({ event, onEdit, onDelete }: { event: CalendarEvent; onEdit: (event: CalendarEvent) => void; onDelete?: (event: CalendarEvent) => void }) {
+  const { canEdit, canDelete } = event.permissions
+  if (!canEdit && !(canDelete && onDelete)) return null
+  const what = eventLabel(event).toLowerCase()
+  return (
+    <span className="calendar-track__tools">
+      {canEdit && (
+        <button type="button" className="shell-icon-button" aria-label={`Edit ${what}: ${event.title}`} title="Edit" onClick={() => onEdit(event)}>
+          <Pencil aria-hidden="true" size={15} />
+        </button>
+      )}
+      {canDelete && onDelete && (
+        <button type="button" className="shell-icon-button" data-danger aria-label={`Delete ${what}: ${event.title}`} title="Delete" onClick={() => onDelete(event)}>
+          <Trash2 aria-hidden="true" size={15} />
+        </button>
+      )}
+    </span>
+  )
+}
+
+type CardProps = { me: string; now: number; onOpen: (event: CalendarEvent) => void; onEdit: (event: CalendarEvent) => void; onDelete: (event: CalendarEvent) => void }
+
+/** One row of the Updates list (the reference's Tasks & meetings card); Edit and Delete sit in its corner. */
+function TrackCard({ event, me, now, onOpen, onEdit, onDelete }: { event: CalendarEvent } & CardProps) {
+  const tools = event.permissions.canEdit || event.permissions.canDelete
+  return (
+    <li className="calendar-track-item">
+      <button type="button" className="calendar-track" data-tools={tools || undefined} onClick={() => onOpen(event)} aria-label={`${eventLabel(event)}: ${event.title}`}>
         <TrackHead event={event} />
-        <span className="calendar-track__chips">
-          {trackChips(event).map((chip) => <span key={chip}>{chip}</span>)}
-        </span>
+        <Chips event={event} me={me} now={now} />
         {event.description && <span className="calendar-track__desc">{event.description}</span>}
       </button>
+      <CardTools event={event} onEdit={onEdit} onDelete={onDelete} />
     </li>
   )
 }
@@ -138,14 +204,12 @@ function TrackHead({ event, status = true }: { event: CalendarEvent; status?: bo
  * A task made for several people, as one card (the reference's tracking card): the shared details,
  * "2 of 3 done", then each person with their task's status; a person opens their own task.
  */
-function GroupCard({ event, group, byId, onOpen }: {
+function GroupCard({ event, group, byId, me, now, onOpen, onEdit }: {
   event: CalendarEvent
   group: NonNullable<CalendarEvent['group']>
   byId: Map<string, CalendarEvent>
-  onOpen: (event: CalendarEvent) => void
-}) {
+} & CardProps) {
   // The group's deadline: one date when everyone shares it, else the range (never just the latest-changed task's).
-  const chips = trackChips(event).filter((chip) => !chip.startsWith('For ') && !chip.startsWith('Deadline ') && chip !== event.salon?.name)
   const times = group.tasks.map((task) => Date.parse(task.deadline))
   const first = Math.min(...times)
   const last = Math.max(...times)
@@ -160,12 +224,11 @@ function GroupCard({ event, group, byId, onOpen }: {
   return (
     <li>
       <div className="calendar-track calendar-track--group">
-        <TrackHead event={event} status={false} />
-        <span className="calendar-track__chips">
-          <span>For {group.total} people</span>
-          {chips.map((chip) => <span key={chip}>{chip}</span>)}
-          <span>{deadline}</span>
+        <span className="calendar-track__group-head">
+          <TrackHead event={event} status={false} />
+          <CardTools event={event} onEdit={onEdit} />
         </span>
+        <Chips event={event} me={me} now={now} lead={`For ${group.total} people`} deadline={deadline} skip={(chip) => chip.startsWith('For ') || chip === event.salon?.name} />
         {event.description && <span className="calendar-track__desc">{event.description}</span>}
         <span className="calendar-track__progress">
           <span className="calendar-track__bar" data-done={group.done === group.total || undefined} aria-hidden="true">
@@ -200,37 +263,57 @@ function GroupCard({ event, group, byId, onOpen }: {
   )
 }
 
-/** Every task, meeting and announcement as cards, latest change first (the reference's Tasks & meetings screen). */
-function Updates({ events, loading, onOpen, actions }: { events: CalendarEvent[]; loading: boolean; onOpen: (event: CalendarEvent) => void; actions: ReactNode }) {
-  const [filter, setFilter] = useState<Filter>({ type: 'all', status: null })
-  const shown = [...events]
-    .filter((event) => (filter.type === 'all' || event.type === filter.type) && (!filter.status || baseStatus(event) === filter.status))
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-  // A group shows once, as its latest-changed task; the card lists every person of the group.
-  const byId = new Map(events.map((event) => [event.id, event]))
-  const seen = new Set<string>()
-  const cards = shown.filter((event) => {
-    if (!event.group) return true
-    if (seen.has(event.group.id)) return false
-    seen.add(event.group.id)
-    return true
-  })
+/** Every task, meeting and announcement as cards, latest change first, 50 a page (the reference's Tasks & meetings screen). */
+function Updates({ list, loading, filter, onFilter, onPage, actions, ...card }: {
+  list: EventList
+  loading: boolean
+  filter: Filter
+  onFilter: (filter: Filter) => void
+  onPage: (page: number) => void
+  actions: ReactNode
+} & CardProps) {
+  // The server sends a group once; the newest change first.
+  const cards = [...list.items].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  const byId = new Map(list.items.map((event) => [event.id, event]))
+  const page = list.page ?? 1
+  const pages = list.totalPages ?? 1
+  const total = list.total ?? list.items.length
+  const size = list.pageSize ?? 50
   return (
     <section className="calendar-updates" aria-label="Updates" aria-busy={loading}>
       <div className="calendar-updates__head">
-        <h2 className="calendar-updates__title">Tasks, meetings and announcements</h2>
+        <h1 className="calendar-updates__title">
+          Updates
+          <span className="calendar-updates__sub">Tasks, meetings and announcements</span>
+        </h1>
         {actions}
-        <FilterMenu filter={filter} onChange={setFilter} />
+        <FilterMenu filter={filter} onChange={onFilter} />
       </div>
       {cards.length ? (
         <ul className="calendar-updates__list">
           {cards.map((event) => event.group
-            ? <GroupCard key={event.group.id} event={event} group={event.group} byId={byId} onOpen={onOpen} />
-            : <TrackCard key={event.id} event={event} onOpen={() => onOpen(event)} />)}
+            ? <GroupCard key={event.group.id} event={event} group={event.group} byId={byId} {...card} />
+            : <TrackCard key={event.id} event={event} {...card} />)}
         </ul>
       ) : (
         <div className="calendar-lane__empty">
           {loading ? <Loader label="Loading…" /> : <p className="calendar-lane__empty-title">{filter.type === 'all' ? 'Nothing here yet' : 'Nothing matches this filter'}</p>}
+        </div>
+      )}
+      {total > 0 && (
+        <div className="calendar-updates__foot">
+          <span>{pages > 1 ? `${(page - 1) * size + 1}–${(page - 1) * size + list.items.length} of ${total}` : `${total} ${total === 1 ? 'item' : 'items'}`}</span>
+          {pages > 1 && (
+            <span className="clients-pager">
+              <button type="button" className="shell-icon-button" aria-label="Previous page" title="Previous page" disabled={page <= 1 || loading} onClick={() => onPage(page - 1)}>
+                <ChevronLeft aria-hidden="true" size={16} />
+              </button>
+              <span>Page {page} of {pages}</span>
+              <button type="button" className="shell-icon-button" aria-label="Next page" title="Next page" disabled={page >= pages || loading} onClick={() => onPage(page + 1)}>
+                <ChevronRight aria-hidden="true" size={16} />
+              </button>
+            </span>
+          )}
         </div>
       )}
     </section>
@@ -279,46 +362,60 @@ export function CalendarPage({
 }: {
   actor: Actor
   salons: SalonSummary[]
-  initial: { items: CalendarEvent[]; truncated: boolean }
+  initial: EventList
 }) {
-  const [loadedVersion, setLoadedVersion] = useState(0)
-  const [events, setEvents] = useState(initial.items)
-  const [truncated, setTruncated] = useState(initial.truncated)
+  const [filter, setFilter] = useState<Filter>({ type: 'all', status: null })
+  const [page, setPage] = useState(1)
   const [version, setVersion] = useState(0)
-  const [failed, setFailed] = useState<{ version: number; message: string } | null>(null)
-  const error = failed?.version === version ? failed.message : null
-  const loading = !error && loadedVersion !== version
+  const key = `${page}|${filter.type}|${filter.status ?? ''}|${version}`
+  const [list, setList] = useState(initial)
+  const [loadedKey, setLoadedKey] = useState(key)
+  const [failed, setFailed] = useState<{ key: string; message: string } | null>(null)
+  const error = failed?.key === key ? failed.message : null
+  const loading = !error && loadedKey !== key
   const [drawer, setDrawer] = useState<DrawerMode | null>(null)
+  const [deleting, setDeleting] = useState<CalendarEvent | null>(null)
+  // "Due in 3 h" is counted from when the list arrived.
+  const [now, setNow] = useState(() => Date.now())
 
-  // The route loaded the list; load again on Refresh.
+  // The route loaded page 1; load again for another page, filter, or Refresh.
   useEffect(() => {
-    if (loadedVersion === version) return
+    if (loadedKey === key) return
     let alive = true
-    listEvents({}).then(
+    listEvents({ page, ...filterQuery(filter) }).then(
       (next) => {
         if (!alive) return
-        setEvents(next.items)
-        setTruncated(next.truncated)
-        setLoadedVersion(version)
+        // Past the last page (items deleted): go to the last one.
+        if (!next.items.length && next.totalPages && page > next.totalPages) { setPage(next.totalPages); return }
+        setList(next)
+        setNow(Date.now())
+        setLoadedKey(key)
       },
       (caught) => {
         if (!alive) return
-        setFailed({ version, message: caught instanceof ApiError ? caught.message : 'Could not load updates.' })
+        setFailed({ key, message: caught instanceof ApiError ? caught.message : 'Could not load updates.' })
       },
     )
     return () => { alive = false }
-  }, [version, loadedVersion])
+  }, [key, loadedKey, page, filter])
 
   const creatable: EventType[] = actor.role === 'staff' ? ['task'] : TYPES
   const audienceSalons = actor.role === 'admin' ? salons : salons.filter((salon) => actor.salonIds.includes(salon.id))
 
   function changed(event: CalendarEvent) {
-    setEvents((current) => current.some((e) => e.id === event.id)
-      ? current.map((e) => (e.id === event.id ? event : e))
-      : [...current, event])
-    // A group's other tasks changed on the server too (made together, or edited together): load them again.
+    if (event.skipped?.length) {
+      toast.warning(`Not changed for ${event.skipped.length === 1 ? '1 person' : `${event.skipped.length} people`}`, {
+        description: event.skipped.map((s) => `${s.name} (${s.reason})`).join(', '),
+      })
+    }
+    const known = list.items.some((e) => e.id === event.id)
+    // A new event: the newest change, so page 1. A group's other tasks changed too: load again.
+    if (!known) { setPage(1); setVersion((v) => v + 1); return }
+    setList((current) => ({ ...current, items: current.items.map((e) => (e.id === event.id ? { ...event, skipped: undefined } : e)) }))
     if (event.group) setVersion((v) => v + 1)
   }
+
+  const removed = () => setVersion((v) => v + 1)
 
   const open = (event: CalendarEvent) => setDrawer({ kind: 'view', event })
   const add = (type: EventType) => setDrawer({ kind: 'new', type })
@@ -331,12 +428,18 @@ export function CalendarPage({
           <button type="button" onClick={() => setVersion((v) => v + 1)}>Try again</button>
         </div>
       )}
-      {truncated && <p className="calendar-note">Too many events to show them all.</p>}
 
       <Updates
-        events={events}
+        list={list}
         loading={loading}
+        filter={filter}
+        onFilter={(next) => { setFilter(next); setPage(1) }}
+        onPage={setPage}
+        me={actor.id}
+        now={now}
         onOpen={open}
+        onEdit={(event) => setDrawer({ kind: 'edit', event })}
+        onDelete={setDeleting}
         actions={(
           <div className="calendar-head__actions">
             <Button className="calendar-icon-button" type="button" aria-label="Refresh" title="Refresh" onClick={() => setVersion((v) => v + 1)}>
@@ -353,11 +456,28 @@ export function CalendarPage({
         salons={audienceSalons}
         onClose={() => setDrawer(null)}
         onChanged={changed}
-        onDeleted={(event) => {
-          setEvents((current) => current.filter((e) => e.id !== event.id))
-          if (event.group) setVersion((v) => v + 1)
-        }}
+        onDeleted={removed}
         onEdit={(event) => setDrawer({ kind: 'edit', event })}
+      />
+      <Alert
+        open={deleting !== null}
+        onOpenChange={(next) => { if (!next) setDeleting(null) }}
+        title={`Delete this ${deleting ? eventLabel(deleting).toLowerCase() : 'item'}?`}
+        description="It is removed for everyone, with its history. This cannot be undone."
+        confirmLabel="Delete"
+        tone="danger"
+        onConfirm={async () => {
+          if (!deleting) return
+          try {
+            await deleteEvent(deleting.id)
+          } catch (caught) {
+            toast.error(caught instanceof ApiError ? caught.message : 'Could not delete.')
+            return
+          }
+          setDeleting(null)
+          toast.success('Deleted')
+          removed()
+        }}
       />
     </div>
   )
