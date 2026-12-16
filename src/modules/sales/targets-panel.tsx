@@ -149,7 +149,8 @@ function TileBar({ done, of, label }: { done: number; of: number; label: string 
 
 /** The month in four tiles, stacked on the left beside the salon cards, each with its progress. */
 function TargetTiles({ salons }: { salons: TargetSalon[] }) {
-  const sum = (pick: (salon: TargetSalon) => number) => salons.reduce((total, salon) => total + pick(salon), 0)
+  // A backend from before the split sends no service, product or count: those read as 0, never NaN.
+  const sum = (pick: (salon: TargetSalon) => number) => salons.reduce((total, salon) => total + (pick(salon) || 0), 0)
   const service = sum((salon) => salon.service)
   const product = sum((salon) => salon.product)
   const serviceDone = sum((salon) => salon.achievedService)
