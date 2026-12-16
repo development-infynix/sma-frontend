@@ -1,4 +1,4 @@
-/** Default loading indicator. Orbiting three-dot loader adapted from Uiverse.io by dovatgabriel. */
+/** Default loading indicator. Three-bar loader adapted from Uiverse.io by Donewenfu. */
 type LoaderProps = {
   /** Announced to screen readers. */
   label?: string
@@ -12,11 +12,7 @@ export function Loader({ label = 'Loading…', fill = false, small = false }: Lo
   const className = ['loader', fill && 'loader--fill', small && 'loader--small'].filter(Boolean).join(' ')
   return (
     <div className={className} role="status">
-      <div className="three-body" aria-hidden="true">
-        <div className="three-body__dot" />
-        <div className="three-body__dot" />
-        <div className="three-body__dot" />
-      </div>
+      <div className="jimu-primary-loading" aria-hidden="true" />
       <span className="visually-hidden">{label}</span>
     </div>
   )
