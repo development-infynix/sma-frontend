@@ -122,8 +122,8 @@ export function LeaveListPanel({
     <>
       {actions && createPortal(bar, actions)}
 
+      {/* Desktop: the leaves on the left; the counts and who is away this week on the right. */}
       <div className="leaves-board">
-      <LeaveTiles version={version} onStatus={(next) => { setStatus(next); setPage(1) }} />
       <div className="leaves-board__cols">
       {leaves.error ? (
         <p className="user-form__error" role="alert">{leaves.error}</p>
@@ -165,7 +165,10 @@ export function LeaveListPanel({
           )}
         </div>
       )}
-      <AwayThisWeek version={version} />
+      <aside className="leaves-side" aria-label="Summary">
+        <LeaveTiles version={version} onStatus={(next) => { setStatus(next); setPage(1) }} />
+        <AwayThisWeek version={version} />
+      </aside>
       </div>
       </div>
 
@@ -335,11 +338,6 @@ export function LeaveCard({
           <span>{leaveDates(leave)}</span>
           <b>{daysLabel(leave.days)}</b>
         </span>
-        {leave.reason && (
-          <span className="leave-card__reason">
-            <b>Reason:</b> {leave.reason}
-          </span>
-        )}
         <span className="leave-card__applied">
           {appliedFor ? `Applied by ${leave.appliedBy.name} for ${self ? 'you' : 'them'}` : 'Applied'} · {formatDay(leave.createdAt.slice(0, 10))}
         </span>

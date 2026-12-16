@@ -52,7 +52,8 @@ describe('Leaves (the reference board)', () => {
     const waiting = await screen.findByRole('button', { name: /Waiting for HR/ })
     await waitFor(() => expect(waiting.textContent).toContain('3'))
     expect(screen.getByRole('heading', { name: 'On leave this week' })).toBeTruthy()
-    expect(await screen.findByText('Family function')).toBeTruthy()
+    expect(await screen.findByText('Nisha')).toBeTruthy()
+    expect(screen.queryByText('Family function')).toBeNull()
     // A tile narrows the list.
     await userEvent.setup().click(waiting)
     await waitFor(() => expect(api.listLeaves).toHaveBeenCalledWith({ status: 'pending', salonId: undefined, page: 1 }))

@@ -8526,9 +8526,26 @@ button.image-field__action:hover {
 
 .leaves-board__cols {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 7fr) minmax(300px, 3fr);
   align-items: start;
   gap: var(--space-4);
+}
+
+/* The right column: the four counts (two by two), then who is away this week; it stays in view. */
+.leaves-side {
+  position: sticky;
+  top: 0;
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.leaves-side .leaves-tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.leaves-side .leaves-week {
+  position: static;
 }
 
 .leaves-week {
@@ -8649,6 +8666,13 @@ button.image-field__action:hover {
   }
   .leaves-board__cols {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* Phone: the counts above the leaves, who is away under them. */
+  .leaves-side {
+    display: contents;
+  }
+  .leaves-side .leaves-tiles {
+    order: -1;
   }
   .leaves-week {
     position: static;
