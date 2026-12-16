@@ -371,6 +371,25 @@ describe('CalendarPage', () => {
     }
   })
 
+  it('Tasks & meetings on desktop: the latest opens beside the list too', async () => {
+    const user = userEvent.setup()
+    const real = window.matchMedia
+    window.matchMedia = ((query: string) => ({ ...real(query), matches: query === '(min-width: 960px)' })) as typeof window.matchMedia
+    try {
+      const first = task({ id: 't1', title: 'Restock shelves', updatedAt: '2026-12-01T00:00:00Z' })
+      const second = task({ id: 't2', title: 'Clean mirrors', updatedAt: '2026-12-10T00:00:00Z' })
+      api.getEvent.mockImplementation(async (id: string) => (id === 't1' ? first : second))
+      renderPage(manager, [first, second])
+      const panel = within(screen.getByRole('complementary', { name: 'Task or meeting' }))
+      expect(panel.getByRole('heading', { name: 'Clean mirrors' })).toBeTruthy()
+      await user.click(screen.getByRole('button', { name: /Restock shelves/ }))
+      expect(panel.getByRole('heading', { name: 'Restock shelves' })).toBeTruthy()
+      expect(screen.queryByRole('dialog')).toBeNull()
+    } finally {
+      window.matchMedia = real
+    }
+  })
+
   it('publishes a notice from the Notice tab, with no dates; the Event tab asks for them', async () => {
     const user = userEvent.setup()
     api.createEvent.mockResolvedValue(task({ type: 'announcement', kind: 'notice', status: 'published', title: 'Uniform rule' }))

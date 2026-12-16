@@ -14,7 +14,7 @@ import { eventLabel, formatMoment, statusLabel, statusTone, TYPE_LABEL } from '.
 export type Section = 'updates' | 'notices'
 const SECTION_TYPES: Record<Section, EventType[]> = { updates: ['task', 'meeting'], notices: ['announcement'] }
 
-/** Desktop: Notices shows the chosen notice beside the list instead of in a drawer. */
+/** Desktop: the chosen card opens beside the list instead of in a drawer. */
 const WIDE = '(min-width: 960px)'
 function useWide(): boolean {
   return useSyncExternalStore(
@@ -281,7 +281,7 @@ function TrackHead({ event, status = true }: { event: CalendarEvent; status?: bo
  * A task made for several people, as one card (the reference's tracking card): the shared details,
  * "2 of 3 done", then each person with their task's status; a person opens their own task.
  */
-function GroupCard({ event, group, byId, me, now, onOpen, onEdit }: {
+function GroupCard({ event, group, byId, me, now, onOpen, onEdit, selectedId }: {
   event: CalendarEvent
   group: NonNullable<CalendarEvent['group']>
   byId: Map<string, CalendarEvent>
@@ -300,7 +300,7 @@ function GroupCard({ event, group, byId, me, now, onOpen, onEdit }: {
   const percent = group.total ? Math.round((group.done / group.total) * 100) : 0
   return (
     <li>
-      <div className="calendar-track calendar-track--group">
+      <div className="calendar-track calendar-track--group" data-selected={group.tasks.some((task) => task.id === selectedId) || undefined}>
         <span className="calendar-track__group-head">
           <TrackHead event={event} status={false} />
           <CardTools event={event} onEdit={onEdit} />
@@ -503,15 +503,16 @@ export function CalendarPage({
     if (event.group) setVersion((v) => v + 1)
   }
 
-  const removed = () => setVersion((v) => v + 1)
 
-  // Desktop Notices: the chosen notice (else the latest) beside the list; elsewhere a drawer.
-  const wide = useWide()
-  const split = section === 'notices' && wide
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  // Desktop: the chosen card (else the latest) beside the list; phones a drawer. A person's task of a
+  // group may not be in the list, so the chosen event itself is kept.
+  const split = useWide()
+  const [chosen, setChosen] = useState<CalendarEvent | null>(null)
   const latest = [...list.items].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null
-  const selected = split ? (list.items.find((event) => event.id === selectedId) ?? latest) : null
-  const open = (event: CalendarEvent) => (split ? setSelectedId(event.id) : setDrawer({ kind: 'view', event }))
+  const selected = split ? (list.items.find((event) => event.id === chosen?.id) ?? chosen ?? latest) : null
+  const open = (event: CalendarEvent) => (split ? setChosen(event) : setDrawer({ kind: 'view', event }))
+  // After a delete: load again, and the panel goes back to the latest.
+  const removed = () => { setChosen(null); setVersion((v) => v + 1) }
   const add = (type: EventType) => setDrawer({ kind: 'new', type })
 
   const listView = (
@@ -551,7 +552,7 @@ export function CalendarPage({
       {split ? (
         <div className="notices-split">
           {listView}
-          <aside className="notices-panel" aria-label="Notice">
+          <aside className="notices-panel" aria-label={section === 'notices' ? 'Notice' : 'Task or meeting'}>
             {selected ? (
               <>
                 <div className="user-drawer__head user-drawer__head--compact">
@@ -561,12 +562,12 @@ export function CalendarPage({
                   key={`${selected.id}:${selected.updatedAt}`}
                   event={selected}
                   onChanged={changed}
-                  onDeleted={() => { setSelectedId(null); removed() }}
+                  onDeleted={removed}
                   onEdit={(event) => setDrawer({ kind: 'edit', event })}
                 />
               </>
             ) : (
-              <p className="notices-panel__empty">Choose a notice to read it here.</p>
+              <p className="notices-panel__empty">{section === 'notices' ? 'Choose a notice to read it here.' : 'Choose a task or meeting to see it here.'}</p>
             )}
           </aside>
         </div>
