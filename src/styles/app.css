@@ -4561,6 +4561,17 @@ a.btn {
     min-height: 34px;
     flex: none;
   }
+  /* A New button with its label (Notices' Post notice) keeps its width but matches their height. */
+  .calendar-updates__head .calendar-new {
+    height: 34px;
+    min-height: 34px;
+    flex: none;
+    padding: 0 var(--space-4);
+    font-size: var(--text-sm);
+  }
+  .calendar-updates__head .calendar-new--icon {
+    padding: 0;
+  }
   .calendar-updates__head svg {
     width: 15px;
     height: 15px;
