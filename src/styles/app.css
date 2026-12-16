@@ -8707,6 +8707,8 @@ button.image-field__action:hover {
 }
 
 .notices-panel {
+  /* Contains what is positioned inside (a select's hidden field): else it escapes the clip and stretches the page. */
+  position: relative;
   display: flex;
   min-height: 0;
   flex-direction: column;
@@ -8760,4 +8762,9 @@ button.image-field__action:hover {
     scrollbar-color: var(--line-strong) transparent;
     scrollbar-width: thin;
   }
+}
+
+/* The panel's scroller holds what is positioned inside it, so it scrolls with it and stays clipped. */
+.notices-panel .user-drawer__body {
+  position: relative;
 }
