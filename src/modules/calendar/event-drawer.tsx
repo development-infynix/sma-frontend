@@ -117,6 +117,8 @@ export function EventDrawer({
               </TabsList>
               <TabsPanel value="details" className="user-drawer__body event-drawer__body">
                 {loaded.error && <p className="user-form__error" role="alert">{loaded.error}</p>}
+                {/* An announcement leads with what it says. */}
+                {current.type === 'announcement' && <EventMessage event={current} />}
                 <LatestActivity key={`latest-${current.updatedAt}`} event={current} />
                 <StatusChange key={`${current.id}-${current.status}-${current.updatedAt}`} event={current} onChanged={changed} />
                 <EventDetails event={current} />
@@ -198,6 +200,27 @@ const TASK_TONE: Partial<Record<string, 'ok' | 'warn' | 'bad' | 'muted'>> = {
   completed: 'ok', failed: 'bad', on_hold: 'warn', cancel_requested: 'warn', on_review: 'warn', cancelled: 'muted',
 }
 
+/** What an event says: its image and message (an announcement shows the image first, at the top of the drawer). */
+function EventMessage({ event }: { event: CalendarEvent }) {
+  const announcement = event.type === 'announcement'
+  const image = event.image && (
+    <a href={event.image.url} target="_blank" rel="noreferrer" className="event-drawer__image">
+      <img src={event.image.url} alt={event.image.name} />
+    </a>
+  )
+  if (!event.description && !event.image) return null
+  return (
+    <section className="drawer-card" aria-labelledby="event-description-title">
+      <h3 id="event-description-title" className="drawer-card__title">{announcement ? 'Message' : 'Description'}</h3>
+      <div className="event-drawer__text">
+        {announcement && image}
+        {event.description && <p>{event.description}</p>}
+        {!announcement && image}
+      </div>
+    </section>
+  )
+}
+
 function EventDetails({ event }: { event: CalendarEvent }) {
   return (
     <>
@@ -245,19 +268,7 @@ function EventDetails({ event }: { event: CalendarEvent }) {
           )}
         </dl>
       </section>
-      {(event.description || event.image) && (
-        <section className="drawer-card" aria-labelledby="event-description-title">
-          <h3 id="event-description-title" className="drawer-card__title">{event.type === 'announcement' ? 'Message' : 'Description'}</h3>
-          <div className="event-drawer__text">
-            {event.description && <p>{event.description}</p>}
-            {event.image && (
-              <a href={event.image.url} target="_blank" rel="noreferrer" className="event-drawer__image">
-                <img src={event.image.url} alt={event.image.name} />
-              </a>
-            )}
-          </div>
-        </section>
-      )}
+      {event.type !== 'announcement' && <EventMessage event={event} />}
     </>
   )
 }
