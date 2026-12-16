@@ -8701,6 +8701,8 @@ button.image-field__action:hover {
   flex: 1;
   min-height: 0;
   grid-template-columns: minmax(0, 7fr) minmax(320px, 3fr);
+  /* One row, the page's height: a long notice scrolls inside the panel instead of stretching the page. */
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--space-4);
 }
 
