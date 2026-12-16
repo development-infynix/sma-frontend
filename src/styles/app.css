@@ -1236,7 +1236,7 @@ button, input {
   outline-offset: 4px;
 }
 
-/* Loader (src/defaultcomponents/loader.tsx). Orbiting three-dot loader adapted from   Uiverse.io by dovatgabriel. --uib-* are the loader's own size, speed and colour knobs;   the size follows the footprint so the default, small and full-page sizes share one rule. */
+/* Loader (src/defaultcomponents/loader.tsx). Three rising bars adapted from Uiverse.io by Donewenfu. --uib-size is the footprint the size variants scale from (48 default, 24 small, 72 fill) and --uib-color the bar colour; every length is the original's 32px bar expressed in em (1em = one bar height, 13.6px wide bars 19.992px either side, peaking at 40px with an 8px shadow), so the one keyframes rule scales to each variant. The bars take --accent instead of the original blue, the snippet's own full-screen .loader positioning is dropped (the house .loader already centres and fills), and the side bars' overhang is reserved with inline margins so the footprint matches what is drawn. */
 .loader {
   display: inline-grid;
   place-items: center;
@@ -1249,119 +1249,68 @@ button, input {
   min-height: 100dvh;
 }
 
-.three-body {
+.jimu-primary-loading {
   --uib-size: 48px;
-  --uib-speed: 0.8s;
   --uib-color: var(--accent);
+  /* 1em is the bar height: 32px at the default size, 16px small, 48px filled. */
+  font-size: calc(var(--uib-size) * 0.6666667);
   position: relative;
-  display: inline-block;
-  height: var(--uib-size);
-  width: var(--uib-size);
-  animation: loader-spin calc(var(--uib-speed) * 2.5) infinite linear;
+  width: 0.425em;
+  height: 1em;
+  margin-inline: 0.62475em;
+  background-color: var(--uib-color);
+  animation: loading-keys-app-loading 0.8s infinite ease-in-out;
+  animation-delay: 0.16s;
 }
 
-.three-body__dot {
-  position: absolute;
-  height: 100%;
-  width: 30%;
-}
-
-.three-body__dot::after {
+.jimu-primary-loading::before,
+.jimu-primary-loading::after {
   content: '';
   position: absolute;
-  height: 0%;
-  width: 100%;
-  padding-bottom: 100%;
-  background-color: var(--uib-color);
-  border-radius: 50%;
-}
-
-.three-body__dot:nth-child(1) {
-  bottom: 5%;
-  left: 0;
-  transform: rotate(60deg);
-  transform-origin: 50% 85%;
-}
-
-.three-body__dot:nth-child(1)::after {
-  bottom: 0;
-  left: 0;
-  animation: loader-wobble-a var(--uib-speed) infinite ease-in-out;
-  animation-delay: calc(var(--uib-speed) * -0.3);
-}
-
-.three-body__dot:nth-child(2) {
-  bottom: 5%;
-  right: 0;
-  transform: rotate(-60deg);
-  transform-origin: 50% 85%;
-}
-
-.three-body__dot:nth-child(2)::after {
-  bottom: 0;
-  left: 0;
-  animation: loader-wobble-a var(--uib-speed) infinite calc(var(--uib-speed) * -0.15) ease-in-out;
-}
-
-.three-body__dot:nth-child(3) {
-  bottom: -5%;
-  left: 0;
-  transform: translateX(116.666%);
-}
-
-.three-body__dot:nth-child(3)::after {
   top: 0;
-  left: 0;
-  animation: loader-wobble-b var(--uib-speed) infinite ease-in-out;
+  width: 0.425em;
+  height: 1em;
+  background-color: var(--uib-color);
+  animation: loading-keys-app-loading 0.8s infinite ease-in-out;
 }
 
-@keyframes loader-spin {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
+.jimu-primary-loading::before {
+  left: -0.62475em;
 }
 
-@keyframes loader-wobble-a {
-  0%, 100% {
-    transform: translateY(0%) scale(1);
+.jimu-primary-loading::after {
+  left: 0.62475em;
+  animation-delay: 0.32s;
+}
+
+@keyframes loading-keys-app-loading {
+  0%, 80%, 100% {
+    opacity: 0.75;
+    box-shadow: 0 0 var(--uib-color);
+    height: 1em;
+  }
+  40% {
     opacity: 1;
-  }
-  50% {
-    transform: translateY(-66%) scale(0.65);
-    opacity: 0.8;
-  }
-}
-
-@keyframes loader-wobble-b {
-  0%, 100% {
-    transform: translateY(0%) scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: translateY(66%) scale(0.65);
-    opacity: 0.8;
+    box-shadow: 0 -0.25em var(--uib-color);
+    height: 1.25em;
   }
 }
 
 /* Small: for inline spots (a search list); half the default's footprint. */
-.loader--small .three-body {
+.loader--small .jimu-primary-loading {
   --uib-size: 24px;
 }
 
-.loader--fill .three-body {
+.loader--fill .jimu-primary-loading {
   --uib-size: 72px;
 }
 
-/* Held still, the three dots read as a plain triangle, so the reduced-motion fallback   keeps a soft pulse instead of an empty frame. */
+/* Held still, the bars read as a plain equaliser at rest, so the reduced-motion fallback keeps a soft pulse instead of an empty frame. */
 @media (prefers-reduced-motion: reduce) {
-  .three-body {
+  .jimu-primary-loading,
+  .jimu-primary-loading::before,
+  .jimu-primary-loading::after {
     animation: loader-hold 1.6s ease-in-out infinite;
-  }
-  .three-body__dot::after {
-    animation: none;
   }
 }
 
@@ -8385,8 +8334,8 @@ button.image-field__action:hover {
 }
 
 /* The loader on an off day card while its thread opens: smaller than the usual small one, the height of the status text. */
-.leave-card .loader--small .three-body {
-  --uib-size: 16px;
+.leave-card .loader--small .jimu-primary-loading {
+  --uib-size: 24px;
 }
 
 
