@@ -319,7 +319,7 @@ function GroupCard({ event, group, byId, me, now, onOpen, onEdit }: {
 }
 
 const HEADINGS: Record<Section, { title: string; sub: string; empty: string }> = {
-  updates: { title: 'Updates', sub: 'Tasks and meetings', empty: 'Nothing here yet' },
+  updates: { title: 'Tasks & meetings', sub: 'Latest change first', empty: 'Nothing here yet' },
   notices: { title: 'Notices', sub: 'Notices and events for the salons', empty: 'No notices yet' },
 }
 

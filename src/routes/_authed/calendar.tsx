@@ -17,7 +17,7 @@ export const Route = createFileRoute('/_authed/calendar')({
   },
   pendingMs: 0,
   pendingMinMs: 280,
-  pendingComponent: () => <Loader fill label="Loading updates…" />,
+  pendingComponent: () => <Loader fill label="Loading tasks and meetings…" />,
   errorComponent: ({ error }) => (
     <SettingsError message={error instanceof ApiError ? error.message : 'Something went wrong. Refresh to try again.'} />
   ),

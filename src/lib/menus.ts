@@ -56,7 +56,7 @@ const labels: Record<ScreenKey, string> = {
   dashboard: 'Dashboard',
   sales: 'Sales',
   clients: 'Clients',
-  calendar: 'Updates',
+  calendar: 'Tasks & meetings',
   notices: 'Notices',
   deepclean: 'Deep clean',
   contests: 'Contests',
