@@ -126,6 +126,8 @@ export function listEvents(range: {
   from?: string
   to?: string
   type?: EventType
+  /** Every type but this one (Updates leaves announcements to Notices). */
+  except?: EventType
   mine?: boolean
   assigneeId?: string
   page?: number

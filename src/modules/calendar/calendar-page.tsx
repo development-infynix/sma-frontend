@@ -10,7 +10,9 @@ import { toast } from '@/lib/toast'
 import { EventDrawer, type DrawerMode } from './event-drawer'
 import { eventLabel, formatMoment, statusLabel, statusTone, TYPE_LABEL } from './labels'
 
-const TYPES: EventType[] = ['task', 'meeting', 'announcement']
+/** Updates holds tasks and meetings; Notices, announcements. */
+export type Section = 'updates' | 'notices'
+const SECTION_TYPES: Record<Section, EventType[]> = { updates: ['task', 'meeting'], notices: ['announcement'] }
 
 const TYPE_PLURAL: Record<EventType, string> = { task: 'Tasks', meeting: 'Meetings', announcement: 'Announcements' }
 
@@ -23,10 +25,12 @@ const STATUS_OPTIONS: Record<EventType, string[]> = {
 
 type Filter = { type: EventType | 'all'; status: string | null }
 
-/** The filter as the list's query: the type, and the status as shown ("In progress" is in_progress). */
-function filterQuery(filter: Filter): { type?: EventType; state?: string } {
+/** The filter as the list's query: the type (else every type of the section), and the status as shown ("In progress" is in_progress). */
+function filterQuery(section: Section, filter: Filter): { type?: EventType; except?: EventType; state?: string } {
   return {
-    type: filter.type === 'all' ? undefined : filter.type,
+    ...(section === 'notices' ? { type: 'announcement' as const }
+      : filter.type === 'all' ? { except: 'announcement' as const }
+      : { type: filter.type }),
     state: filter.status ? filter.status.toLowerCase().replaceAll(' ', '_') : undefined,
   }
 }
@@ -57,13 +61,42 @@ function ownerChip(event: CalendarEvent, me: string): string | null {
 }
 
 function filterLabel(filter: Filter): string {
-  if (filter.type === 'all') return 'All'
+  if (filter.type === 'all') return filter.status ?? 'All'
   return filter.status ? `${TYPE_PLURAL[filter.type]} · ${filter.status}` : TYPE_PLURAL[filter.type]
 }
 
-/** The funnel (as Sales and Off days): All, or a type, then in its submenu one of that type's statuses. */
-function FilterMenu({ filter, onChange }: { filter: Filter; onChange: (filter: Filter) => void }) {
+/** The funnel (as Sales and Off days): All, or a type, then in its submenu one of that type's statuses; one type lists its statuses flat. */
+function FilterMenu({ types, filter, onChange }: { types: EventType[]; filter: Filter; onChange: (filter: Filter) => void }) {
   const label = filterLabel(filter)
+  if (types.length === 1) {
+    return (
+      <Menu>
+        <MenuTrigger
+          className="btn settings-tabs__action settings-tabs__action--icon clients-filter"
+          data-variant="primary"
+          data-active={filter.status !== null || undefined}
+          aria-label={`Filter: ${label}`}
+          title={`Filter: ${label}`}
+        >
+          <Funnel aria-hidden="true" size={16} />
+        </MenuTrigger>
+        <MenuContent className="calendar-new-menu sales-filter-menu calendar-filter-menu" align="end" sideOffset={8}>
+          {[null, ...STATUS_OPTIONS[types[0]!]].map((status) => (
+            <MenuItem
+              key={status ?? 'all'}
+              value={status ?? 'all'}
+              className="sales-filter-menu__item"
+              data-checked={filter.status === status || undefined}
+              onSelect={() => onChange({ type: 'all', status })}
+            >
+              {status ?? 'All'}
+              {filter.status === status && <Check aria-hidden="true" size={16} />}
+            </MenuItem>
+          ))}
+        </MenuContent>
+      </Menu>
+    )
+  }
   return (
     <Menu>
       <MenuTrigger
@@ -81,7 +114,7 @@ function FilterMenu({ filter, onChange }: { filter: Filter; onChange: (filter: F
           {filter.type === 'all' && <Check aria-hidden="true" size={16} />}
         </MenuItem>
         <MenuSeparator className="sales-filter-menu__separator" />
-        {TYPES.map((type) => (
+        {types.map((type) => (
           <MenuSub key={type}>
             <MenuSubTrigger className="calendar-filter-menu__sub" data-checked={filter.type === type || undefined}>
               <span className="calendar-filter-menu__type">
@@ -263,8 +296,14 @@ function GroupCard({ event, group, byId, me, now, onOpen, onEdit }: {
   )
 }
 
-/** Every task, meeting and announcement as cards, latest change first, 50 a page (the reference's Tasks & meetings screen). */
-function Updates({ list, loading, filter, onFilter, onPage, actions, ...card }: {
+const HEADINGS: Record<Section, { title: string; sub: string; empty: string }> = {
+  updates: { title: 'Updates', sub: 'Tasks and meetings', empty: 'Nothing here yet' },
+  notices: { title: 'Notices', sub: 'Notices and events for the salons', empty: 'No notices yet' },
+}
+
+/** A section's cards, latest change first, 50 a page (the reference's Tasks & meetings and Notices screens). */
+function Updates({ section, list, loading, filter, onFilter, onPage, actions, ...card }: {
+  section: Section
   list: EventList
   loading: boolean
   filter: Filter
@@ -280,14 +319,14 @@ function Updates({ list, loading, filter, onFilter, onPage, actions, ...card }: 
   const total = list.total ?? list.items.length
   const size = list.pageSize ?? 50
   return (
-    <section className="calendar-updates" aria-label="Updates" aria-busy={loading}>
+    <section className="calendar-updates" aria-label={HEADINGS[section].title} aria-busy={loading}>
       <div className="calendar-updates__head">
         <h1 className="calendar-updates__title">
-          Updates
-          <span className="calendar-updates__sub">Tasks, meetings and announcements</span>
+          {HEADINGS[section].title}
+          <span className="calendar-updates__sub">{HEADINGS[section].sub}</span>
         </h1>
         {actions}
-        <FilterMenu filter={filter} onChange={onFilter} />
+        <FilterMenu types={SECTION_TYPES[section]} filter={filter} onChange={onFilter} />
       </div>
       {cards.length ? (
         <ul className="calendar-updates__list">
@@ -297,7 +336,7 @@ function Updates({ list, loading, filter, onFilter, onPage, actions, ...card }: 
         </ul>
       ) : (
         <div className="calendar-lane__empty">
-          {loading ? <Loader label="Loading…" /> : <p className="calendar-lane__empty-title">{filter.type === 'all' ? 'Nothing here yet' : 'Nothing matches this filter'}</p>}
+          {loading ? <Loader label="Loading…" /> : <p className="calendar-lane__empty-title">{filter.type === 'all' && filter.status === null ? HEADINGS[section].empty : 'Nothing matches this filter'}</p>}
         </div>
       )}
       {total > 0 && (
@@ -320,8 +359,10 @@ function Updates({ list, loading, filter, onFilter, onPage, actions, ...card }: 
   )
 }
 
+const NEW_LABEL: Record<EventType, string> = { task: 'New task', meeting: 'New meeting', announcement: 'Post notice' }
+
 function NewMenu({ creatable, onPick, iconOnly = false }: { creatable: EventType[]; onPick: (type: EventType) => void; iconOnly?: boolean }) {
-  const label = creatable.length === 1 ? 'New task' : 'New'
+  const label = creatable.length === 1 ? NEW_LABEL[creatable[0]!] : 'New'
   const content = (
     <>
       <Plus aria-hidden="true" size={18} />
@@ -331,7 +372,7 @@ function NewMenu({ creatable, onPick, iconOnly = false }: { creatable: EventType
   const className = `btn calendar-new${iconOnly ? ' calendar-new--icon' : ''}`
   if (creatable.length === 1) {
     return (
-      <Button className={className} data-variant="primary" type="button" aria-label={label} title={label} onClick={() => onPick('task')}>
+      <Button className={className} data-variant="primary" type="button" aria-label={label} title={label} onClick={() => onPick(creatable[0]!)}>
         {content}
       </Button>
     )
@@ -352,14 +393,16 @@ function NewMenu({ creatable, onPick, iconOnly = false }: { creatable: EventType
 }
 
 /**
- * The Updates screen (the Calendar menu, renamed): every task, meeting and announcement as a list,
- * latest change first. Refresh and New sit on the top bar.
+ * The Updates screen (the Calendar menu, renamed): every task and meeting as a list, latest change
+ * first; or, as Notices, every announcement. Refresh and New sit on the top bar.
  */
 export function CalendarPage({
+  section = 'updates',
   actor,
   salons,
   initial,
 }: {
+  section?: Section
   actor: Actor
   salons: SalonSummary[]
   initial: EventList
@@ -382,7 +425,7 @@ export function CalendarPage({
   useEffect(() => {
     if (loadedKey === key) return
     let alive = true
-    listEvents({ page, ...filterQuery(filter) }).then(
+    listEvents({ page, ...filterQuery(section, filter) }).then(
       (next) => {
         if (!alive) return
         // Past the last page (items deleted): go to the last one.
@@ -397,9 +440,10 @@ export function CalendarPage({
       },
     )
     return () => { alive = false }
-  }, [key, loadedKey, page, filter])
+  }, [key, loadedKey, page, filter, section])
 
-  const creatable: EventType[] = actor.role === 'staff' ? ['task'] : TYPES
+  // Staff make tasks only, and post no notices.
+  const creatable: EventType[] = actor.role === 'staff' ? SECTION_TYPES[section].filter((type) => type === 'task') : SECTION_TYPES[section]
   const audienceSalons = actor.role === 'admin' ? salons : salons.filter((salon) => actor.salonIds.includes(salon.id))
 
   function changed(event: CalendarEvent) {
@@ -430,6 +474,7 @@ export function CalendarPage({
       )}
 
       <Updates
+        section={section}
         list={list}
         loading={loading}
         filter={filter}
@@ -445,7 +490,7 @@ export function CalendarPage({
             <Button className="calendar-icon-button" type="button" aria-label="Refresh" title="Refresh" onClick={() => setVersion((v) => v + 1)}>
               <RefreshCw aria-hidden="true" size={16} data-spinning={loading || undefined} />
             </Button>
-            <NewMenu creatable={creatable} onPick={add} iconOnly />
+            {creatable.length > 0 && <NewMenu creatable={creatable} onPick={add} iconOnly={section === 'updates'} />}
           </div>
         )}
       />

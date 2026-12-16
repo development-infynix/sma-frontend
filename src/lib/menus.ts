@@ -5,6 +5,7 @@ export const MENU_KEYS = [
   'sales',
   'clients',
   'calendar',
+  'notices',
   'checklists',
   'reports',
   'leaves',
@@ -56,6 +57,7 @@ const labels: Record<ScreenKey, string> = {
   sales: 'Sales',
   clients: 'Clients',
   calendar: 'Updates',
+  notices: 'Notices',
   deepclean: 'Deep clean',
   contests: 'Contests',
   incentives: 'Incentives',
@@ -92,15 +94,15 @@ export function lockedReason(role: MenuRole, key: PermissionKey): string {
 }
 
 const adminScreens: ScreenKey[] = [
-  'sales', 'clients', 'calendar', 'checklists', 'reports', 'leaves',
+  'sales', 'clients', 'calendar', 'notices', 'checklists', 'reports', 'leaves',
   'dashboard', 'deepclean', 'contests', 'incentives', 'settings',
 ]
 
 /** The order each role's usual menus appear in; any others they are given follow. */
 const usualOrder: Record<MenuRole, MenuKey[]> = {
-  cluster: ['sales', 'clients', 'calendar', 'checklists', 'reports'],
-  manager: ['checklists', 'reports', 'sales', 'clients', 'calendar'],
-  staff: ['reports', 'calendar'],
+  cluster: ['sales', 'clients', 'calendar', 'notices', 'checklists', 'reports'],
+  manager: ['checklists', 'reports', 'sales', 'clients', 'calendar', 'notices'],
+  staff: ['reports', 'calendar', 'notices'],
   hr: ['leaves'],
 }
 

@@ -3,6 +3,7 @@ import { BiCalendar } from 'react-icons/bi'
 import { FaClipboardList, FaListUl } from 'react-icons/fa'
 import { GiBroom } from 'react-icons/gi'
 import {
+  MdCampaign,
   MdEventBusy,
   MdContacts,
   MdEmojiEvents,
@@ -32,6 +33,7 @@ const icons: Record<ScreenKey, NavIconSpec> = {
   sales: { icon: SiMoneygram, scale: 0.81 },
   clients: { icon: MdContacts, scale: 1.02 },
   calendar: { icon: BiCalendar, scale: 1.02 },
+  notices: { icon: MdCampaign, scale: 1.02 },
   deepclean: { icon: GiBroom, scale: 1 },
   contests: { icon: MdEmojiEvents, scale: 1.07 },
   incentives: { icon: MdRedeem, scale: 0.99 },

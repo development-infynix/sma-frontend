@@ -69,12 +69,12 @@ function shownState(event: CalendarEvent): string {
 }
 
 /** The server's list, filtered as it would be; `server` can gain items (a new event) before the next load. */
-function renderPage(actor: Actor, items: CalendarEvent[], server: CalendarEvent[] = items) {
-  api.listEvents.mockImplementation(async (query: { type?: string; state?: string }) => ({
-    items: server.filter((e) => (!query.type || e.type === query.type) && (!query.state || shownState(e) === query.state)),
+function renderPage(actor: Actor, items: CalendarEvent[], server: CalendarEvent[] = items, section: 'updates' | 'notices' = 'updates') {
+  api.listEvents.mockImplementation(async (query: { type?: string; except?: string; state?: string }) => ({
+    items: server.filter((e) => (!query.type || e.type === query.type) && e.type !== query.except && (!query.state || shownState(e) === query.state)),
     truncated: false, page: 1, pageSize: 50, total: server.length, totalPages: 1,
   }))
-  return render(<CalendarPage actor={actor} salons={salons} initial={{ items, truncated: false }} />)
+  return render(<CalendarPage section={section} actor={actor} salons={salons} initial={{ items, truncated: false }} />)
 }
 
 beforeEach(() => {
@@ -133,11 +133,20 @@ describe('CalendarPage', () => {
     expect(screen.queryAllByRole('button', { name: 'New' })).toEqual([])
   })
 
-  it('offers managers task, meeting and announcement', async () => {
+  it('offers managers task and meeting in Updates; Notices posts notices', async () => {
     const user = userEvent.setup()
-    renderPage(manager, [])
+    const { unmount } = renderPage(manager, [])
     await user.click(screen.getAllByRole('button', { name: 'New' })[0]!)
-    for (const name of ['Task', 'Meeting', 'Announcement']) expect(await screen.findByRole('menuitem', { name })).toBeTruthy()
+    for (const name of ['Task', 'Meeting']) expect(await screen.findByRole('menuitem', { name })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: 'Announcement' })).toBeNull()
+    await user.keyboard('{Escape}')
+    unmount()
+    renderPage(manager, [], [], 'notices')
+    expect(screen.getByRole('heading', { name: /Notices/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Post notice' })).toBeTruthy()
+    // Staff read notices but post none.
+    renderPage(staff, [], [], 'notices')
+    expect(screen.getAllByRole('button', { name: 'Post notice' })).toHaveLength(1)
   })
 
   it('Filter narrows the list to a type, then to one of its statuses', async () => {
@@ -225,7 +234,7 @@ describe('CalendarPage', () => {
     await user.clear(title)
     await user.type(title, 'Send the full stock count')
     await user.click(within(drawer).getByRole('button', { name: /^Save/ }))
-    await waitFor(() => expect(api.listEvents).toHaveBeenCalledWith({ page: 1 }))
+    await waitFor(() => expect(api.listEvents).toHaveBeenCalledWith({ page: 1, except: 'announcement' }))
   })
 
   it('Refresh loads the list again', async () => {
@@ -233,7 +242,7 @@ describe('CalendarPage', () => {
     renderPage(staff, [task()])
     expect(api.listEvents).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Refresh' }))
-    await waitFor(() => expect(api.listEvents).toHaveBeenLastCalledWith({ page: 1 }))
+    await waitFor(() => expect(api.listEvents).toHaveBeenLastCalledWith({ page: 1, except: 'announcement' }))
   })
 
   it('lists the latest change first', () => {
@@ -313,9 +322,8 @@ describe('CalendarPage', () => {
   it('publishes a notice from the Notice tab, with no dates; the Event tab asks for them', async () => {
     const user = userEvent.setup()
     api.createEvent.mockResolvedValue(task({ type: 'announcement', kind: 'notice', status: 'published', title: 'Uniform rule' }))
-    renderPage(manager, [])
-    await user.click(screen.getAllByRole('button', { name: 'New' })[0]!)
-    await user.click(await screen.findByRole('menuitem', { name: 'Announcement' }))
+    renderPage(manager, [], [], 'notices')
+    await user.click(screen.getByRole('button', { name: 'Post notice' }))
     const drawer = await screen.findByRole('dialog')
     expect(within(drawer).getByRole('tab', { name: 'Notice' }).getAttribute('aria-selected')).toBe('true')
     expect(within(drawer).queryByLabelText('From')).toBeNull()
@@ -361,7 +369,7 @@ describe('Updates: pages, badges and card tools', () => {
     expect(screen.getByText('Page 1 of 2')).toBeTruthy()
     expect(screen.getByText('1–1 of 51')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Next page' }))
-    await waitFor(() => expect(api.listEvents).toHaveBeenLastCalledWith({ page: 2 }))
+    await waitFor(() => expect(api.listEvents).toHaveBeenLastCalledWith({ page: 2, except: 'announcement' }))
     expect(await screen.findByText('Page 2 of 2')).toBeTruthy()
   })
 
