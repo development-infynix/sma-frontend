@@ -329,11 +329,17 @@ describe('CalendarPage', () => {
     })
     const open = notice({ id: 'n1', acknowledgement: { mine: null, canAcknowledge: true, tracking: null } })
     api.acknowledgeEvent.mockResolvedValue({ ...open, acknowledgement: { mine: '2026-12-16T05:00:00Z', canAcknowledge: false, tracking: null } })
+    api.getEvent.mockResolvedValue(open)
     const { unmount } = renderPage(staff, [open], [open], 'notices')
-    await user.click(screen.getByRole('button', { name: 'Acknowledge: Uniform rule' }))
+    // Only in the drawer, not on the card.
+    expect(screen.queryByRole('button', { name: 'Acknowledge' })).toBeNull()
+    await user.click(screen.getAllByRole('button', { name: /Uniform rule/ })[0]!)
+    const drawer = within(await screen.findByRole('dialog'))
+    await user.click(await drawer.findByRole('button', { name: 'Acknowledge' }))
     expect(api.acknowledgeEvent).toHaveBeenCalledWith('n1')
-    expect(await screen.findByText(/^Acknowledged /)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Acknowledge: Uniform rule' })).toBeNull()
+    expect(await drawer.findByText(/^You acknowledged this/)).toBeTruthy()
+    expect(drawer.queryByRole('button', { name: 'Acknowledge' })).toBeNull()
+    expect((await screen.findAllByText(/^Acknowledged /)).length).toBeGreaterThan(0)
     unmount()
 
     const mine = notice({ id: 'n2', createdBy: { id: 'm1', name: 'Anjali', role: 'manager' }, acknowledgement: {

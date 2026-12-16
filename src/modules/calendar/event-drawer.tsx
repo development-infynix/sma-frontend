@@ -120,7 +120,7 @@ export function EventDrawer({
                 {loaded.error && <p className="user-form__error" role="alert">{loaded.error}</p>}
                 {/* An announcement leads with what it says. */}
                 {current.type === 'announcement' && <EventMessage event={current} />}
-                {current.type === 'announcement' && <Acknowledgement event={current} onChanged={changed} />}
+                {current.type === 'announcement' && <Acknowledgement event={current} />}
                 <LatestActivity key={`latest-${current.updatedAt}`} event={current} />
                 <StatusChange key={`${current.id}-${current.status}-${current.updatedAt}`} event={current} onChanged={changed} />
                 <EventDetails event={current} />
@@ -130,9 +130,10 @@ export function EventDrawer({
               </TabsPanel>
             </Tabs>
           )}
-          {/* Edit and Delete stay at the foot of the drawer, on both tabs. */}
-          {mode?.kind === 'view' && current && loaded.data && (current.permissions.canEdit || current.permissions.canDelete) && (
+          {/* Acknowledge, Edit and Delete stay at the foot of the drawer, on both tabs. */}
+          {mode?.kind === 'view' && current && loaded.data && (current.permissions.canEdit || current.permissions.canDelete || current.acknowledgement?.canAcknowledge) && (
             <div className="user-drawer__foot">
+              {current.acknowledgement?.canAcknowledge && <AcknowledgeButton event={current} onChanged={changed} />}
               {current.permissions.canEdit && (
                 <Button className="btn drawer-action" data-variant="secondary" type="button" onClick={() => onEdit(current)}>
                   Edit
@@ -206,8 +207,7 @@ const TASK_TONE: Partial<Record<string, 'ok' | 'warn' | 'bad' | 'muted'>> = {
  * Acknowledging an announcement: those it is for press Acknowledge (or see when they did); its poster
  * and admin see how many have, and each person.
  */
-function Acknowledgement({ event, onChanged }: { event: CalendarEvent; onChanged: (event: CalendarEvent) => void }) {
-  const [pending, setPending] = useState(false)
+function Acknowledgement({ event }: { event: CalendarEvent }) {
   const ack = event.acknowledgement
   if (!ack) return null
   if (ack.tracking) {
@@ -237,10 +237,15 @@ function Acknowledgement({ event, onChanged }: { event: CalendarEvent; onChanged
     )
   }
   if (ack.mine) return <p className="event-ack__mine">You acknowledged this {formatMoment(ack.mine)}.</p>
-  if (!ack.canAcknowledge) return null
+  return null
+}
+
+/** The footer's Acknowledge key, for those an announcement is for who have not yet. */
+function AcknowledgeButton({ event, onChanged }: { event: CalendarEvent; onChanged: (event: CalendarEvent) => void }) {
+  const [pending, setPending] = useState(false)
   return (
     <Button
-      className="btn event-ack__button"
+      className="btn drawer-action"
       data-variant="primary"
       type="button"
       disabled={pending}
