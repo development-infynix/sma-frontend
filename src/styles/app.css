@@ -8671,3 +8671,42 @@ button.image-field__action:hover {
   height: 22px;
   margin: 2px 0 2px;
 }
+
+/* Acknowledging an announcement: the card's Acknowledge key (beside Edit and Delete), its "Acknowledged" badge, and the drawer's. */
+.calendar-track[data-tools='ack'] .calendar-track__chips {
+  padding-right: 150px;
+}
+
+.btn.calendar-ack {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 var(--space-3);
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.calendar-track__chips span[data-ok] {
+  border-color: transparent;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.event-ack__role {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.event-ack__mine {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.btn.event-ack__button {
+  width: 100%;
+}

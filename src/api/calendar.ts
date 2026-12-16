@@ -50,6 +50,12 @@ export type CalendarEvent = {
   skipped?: Array<{ id: string; name: string; reason: string }>
   audience: { all: boolean; salons: Array<{ id: string; name: string }> } | null
   image: { url: string; name: string; contentType: string } | null
+  /** An announcement's acknowledgements (null for tasks and meetings); tracking for its poster and admin only. */
+  acknowledgement: {
+    mine: string | null
+    canAcknowledge: boolean
+    tracking: { done: number; total: number; people: Array<{ id: string; name: string; role: string; at: string | null }> } | null
+  } | null
   createdAt: string
   updatedAt: string
   permissions: { canEdit: boolean; canDelete: boolean; actions: EventAction[] }
@@ -160,6 +166,11 @@ export function updateEvent(id: string, input: UpdateEventInput): Promise<Calend
 /** One step: `from` is the status the screen showed (409 with the event as it stands if it moved on). */
 export function eventAction(id: string, input: { action: string; from: EventStatus } & Partial<Record<ActionField, string>>): Promise<CalendarEvent> {
   return requestData(`/calendar/${id}/actions`, json('POST', input))
+}
+
+/** The caller acknowledges an announcement made for them. */
+export function acknowledgeEvent(id: string): Promise<CalendarEvent> {
+  return requestData(`/calendar/${id}/acknowledge`, { method: 'POST' })
 }
 
 export function deleteEvent(id: string): Promise<{ id: string }> {

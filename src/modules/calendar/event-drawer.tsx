@@ -7,6 +7,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
 import { ChevronDown, X } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui-sdk/react/select'
 import {
+  acknowledgeEvent,
   deleteEvent,
   eventAction,
   eventHistory,
@@ -119,6 +120,7 @@ export function EventDrawer({
                 {loaded.error && <p className="user-form__error" role="alert">{loaded.error}</p>}
                 {/* An announcement leads with what it says. */}
                 {current.type === 'announcement' && <EventMessage event={current} />}
+                {current.type === 'announcement' && <Acknowledgement event={current} onChanged={changed} />}
                 <LatestActivity key={`latest-${current.updatedAt}`} event={current} />
                 <StatusChange key={`${current.id}-${current.status}-${current.updatedAt}`} event={current} onChanged={changed} />
                 <EventDetails event={current} />
@@ -198,6 +200,65 @@ function GroupPeople({ group }: { group: NonNullable<CalendarEvent['group']> }) 
 
 const TASK_TONE: Partial<Record<string, 'ok' | 'warn' | 'bad' | 'muted'>> = {
   completed: 'ok', failed: 'bad', on_hold: 'warn', cancel_requested: 'warn', on_review: 'warn', cancelled: 'muted',
+}
+
+/**
+ * Acknowledging an announcement: those it is for press Acknowledge (or see when they did); its poster
+ * and admin see how many have, and each person.
+ */
+function Acknowledgement({ event, onChanged }: { event: CalendarEvent; onChanged: (event: CalendarEvent) => void }) {
+  const [pending, setPending] = useState(false)
+  const ack = event.acknowledgement
+  if (!ack) return null
+  if (ack.tracking) {
+    const { done, total, people } = ack.tracking
+    return (
+      <section className="drawer-card" aria-labelledby="event-ack-title">
+        <h3 id="event-ack-title" className="drawer-card__title">Acknowledged</h3>
+        <div className="event-group__summary">
+          <span className="event-group__bar" data-done={(total > 0 && done === total) || undefined} aria-hidden="true">
+            <span style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} />
+          </span>
+          <span className="event-group__count">{done} of {total} acknowledged</span>
+        </div>
+        {people.length > 0 && (
+          <ul className="event-group__people">
+            {people.map((person) => (
+              <li key={person.id}>
+                <span>{person.name} <span className="event-ack__role">· {roleName(person.role)}</span></span>
+                {person.at
+                  ? <span className="event-pill" data-tone="ok" title={`Acknowledged ${formatMoment(person.at)}`}>{formatMoment(person.at)}</span>
+                  : <span className="event-pill" data-tone="muted">Not yet</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    )
+  }
+  if (ack.mine) return <p className="event-ack__mine">You acknowledged this {formatMoment(ack.mine)}.</p>
+  if (!ack.canAcknowledge) return null
+  return (
+    <Button
+      className="btn event-ack__button"
+      data-variant="primary"
+      type="button"
+      disabled={pending}
+      onClick={async () => {
+        setPending(true)
+        try {
+          onChanged(await acknowledgeEvent(event.id))
+          toast.success('Acknowledged')
+        } catch (caught) {
+          toast.error(caught instanceof ApiError ? caught.message : 'Could not acknowledge.')
+        } finally {
+          setPending(false)
+        }
+      }}
+    >
+      {pending ? 'Acknowledging…' : 'Acknowledge'}
+    </Button>
+  )
 }
 
 /** What an event says: its image and message (an announcement shows the image first, at the top of the drawer). */

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from '@ui-sdk/react/menu'
 import { Check, ChevronLeft, ChevronRight, Funnel, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
-import { deleteEvent, listEvents, type CalendarEvent, type EventList, type EventType } from '@/api/calendar'
+import { acknowledgeEvent, deleteEvent, listEvents, type CalendarEvent, type EventList, type EventType } from '@/api/calendar'
 import { ApiError, type Actor, type SalonSummary } from '@/api/session'
 import { Alert } from '@/defaultcomponents/alert'
 import { Loader } from '@/defaultcomponents/loader'
@@ -179,18 +179,31 @@ function Chips({ event, me, now, lead, deadline, skip }: { event: CalendarEvent;
       {owner && <span className="calendar-track__owner">{owner}</span>}
       {lead && <span>{lead}</span>}
       {trackChips(event, me).filter((chip) => !skip?.(chip)).map((chip) => <span key={chip}>{chip}</span>)}
+      {event.acknowledgement?.mine && <span data-ok>Acknowledged {formatMoment(event.acknowledgement.mine)}</span>}
       {last && <span data-due={due?.tone ?? undefined}>{last}{due && <> · {due.text}</>}</span>}
     </span>
   )
 }
 
-/** Edit and Delete on a card, for those who may (the drawer has them too). */
-function CardTools({ event, onEdit, onDelete }: { event: CalendarEvent; onEdit: (event: CalendarEvent) => void; onDelete?: (event: CalendarEvent) => void }) {
+/** Edit and Delete on a card, for those who may (the drawer has them too); Acknowledge for those an announcement is for. */
+function CardTools({ event, onEdit, onDelete, onAcknowledge }: {
+  event: CalendarEvent
+  onEdit: (event: CalendarEvent) => void
+  onDelete?: (event: CalendarEvent) => void
+  onAcknowledge?: (event: CalendarEvent) => void
+}) {
   const { canEdit, canDelete } = event.permissions
-  if (!canEdit && !(canDelete && onDelete)) return null
+  const ack = Boolean(event.acknowledgement?.canAcknowledge && onAcknowledge)
+  if (!canEdit && !(canDelete && onDelete) && !ack) return null
   const what = eventLabel(event).toLowerCase()
   return (
     <span className="calendar-track__tools">
+      {ack && (
+        <Button className="btn calendar-ack" data-variant="primary" type="button" aria-label={`Acknowledge: ${event.title}`} onClick={() => onAcknowledge!(event)}>
+          <Check aria-hidden="true" size={15} />
+          Acknowledge
+        </Button>
+      )}
       {canEdit && (
         <button type="button" className="shell-icon-button" aria-label={`Edit ${what}: ${event.title}`} title="Edit" onClick={() => onEdit(event)}>
           <Pencil aria-hidden="true" size={15} />
@@ -205,19 +218,41 @@ function CardTools({ event, onEdit, onDelete }: { event: CalendarEvent; onEdit: 
   )
 }
 
-type CardProps = { me: string; now: number; onOpen: (event: CalendarEvent) => void; onEdit: (event: CalendarEvent) => void; onDelete: (event: CalendarEvent) => void }
+type CardProps = {
+  me: string
+  now: number
+  onOpen: (event: CalendarEvent) => void
+  onEdit: (event: CalendarEvent) => void
+  onDelete: (event: CalendarEvent) => void
+  onAcknowledge: (event: CalendarEvent) => void
+}
+
+/** For an announcement's poster and admin: how many it is for have acknowledged it. */
+function AckProgress({ tracking }: { tracking: NonNullable<NonNullable<CalendarEvent['acknowledgement']>['tracking']> }) {
+  const percent = tracking.total ? Math.round((tracking.done / tracking.total) * 100) : 0
+  return (
+    <span className="calendar-track__progress">
+      <span className="calendar-track__bar" data-done={(tracking.total > 0 && tracking.done === tracking.total) || undefined} aria-hidden="true">
+        <span style={{ width: `${percent}%` }} />
+      </span>
+      <span>{tracking.done} of {tracking.total} acknowledged</span>
+    </span>
+  )
+}
 
 /** One row of the Updates list (the reference's Tasks & meetings card); Edit and Delete sit in its corner. */
-function TrackCard({ event, me, now, onOpen, onEdit, onDelete }: { event: CalendarEvent } & CardProps) {
-  const tools = event.permissions.canEdit || event.permissions.canDelete
+function TrackCard({ event, me, now, onOpen, onEdit, onDelete, onAcknowledge }: { event: CalendarEvent } & CardProps) {
+  const ack = event.acknowledgement
+  const tools = ack?.canAcknowledge ? 'ack' : event.permissions.canEdit || event.permissions.canDelete ? 'edit' : undefined
   return (
     <li className="calendar-track-item">
-      <button type="button" className="calendar-track" data-tools={tools || undefined} onClick={() => onOpen(event)} aria-label={`${eventLabel(event)}: ${event.title}`}>
+      <button type="button" className="calendar-track" data-tools={tools} onClick={() => onOpen(event)} aria-label={`${eventLabel(event)}: ${event.title}`}>
         <TrackHead event={event} />
         <Chips event={event} me={me} now={now} />
         {event.description && <span className="calendar-track__desc">{event.description}</span>}
+        {ack?.tracking && <AckProgress tracking={ack.tracking} />}
       </button>
-      <CardTools event={event} onEdit={onEdit} onDelete={onDelete} />
+      <CardTools event={event} onEdit={onEdit} onDelete={onDelete} onAcknowledge={onAcknowledge} />
     </li>
   )
 }
@@ -461,6 +496,15 @@ export function CalendarPage({
 
   const removed = () => setVersion((v) => v + 1)
 
+  async function acknowledge(event: CalendarEvent) {
+    try {
+      changed(await acknowledgeEvent(event.id))
+      toast.success('Acknowledged')
+    } catch (caught) {
+      toast.error(caught instanceof ApiError ? caught.message : 'Could not acknowledge.')
+    }
+  }
+
   const open = (event: CalendarEvent) => setDrawer({ kind: 'view', event })
   const add = (type: EventType) => setDrawer({ kind: 'new', type })
 
@@ -485,6 +529,7 @@ export function CalendarPage({
         onOpen={open}
         onEdit={(event) => setDrawer({ kind: 'edit', event })}
         onDelete={setDeleting}
+        onAcknowledge={acknowledge}
         actions={(
           <div className="calendar-head__actions">
             <Button className="calendar-icon-button" type="button" aria-label="Refresh" title="Refresh" onClick={() => setVersion((v) => v + 1)}>

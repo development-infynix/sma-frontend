@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({
   createEvent: vi.fn(),
   deleteEvent: vi.fn(),
   updateEvent: vi.fn(),
+  acknowledgeEvent: vi.fn(),
 }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }))
 vi.mock('@/lib/toast', () => ({ toast }))
@@ -51,6 +52,7 @@ function task(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
     group: null,
     audience: null,
     image: null,
+    acknowledgement: null,
     createdAt: `${today}T03:00:00.000Z`,
     updatedAt: `${today}T03:00:00.000Z`,
     permissions: { canEdit: false, canDelete: false, actions: [{ action: 'start', label: 'Start', fields: {} }] },
@@ -317,6 +319,29 @@ describe('CalendarPage', () => {
     await user.click(within(drawer).getByRole('button', { name: 'Start' }))
     expect(toast.error).toHaveBeenCalledWith('It changed meanwhile: now cancelled.')
     expect(await within(drawer).findByText('Cancelled')).toBeTruthy()
+  })
+
+  it('Notices: those it is for acknowledge it; its poster sees how many have', async () => {
+    const user = userEvent.setup()
+    const notice = (over: Partial<CalendarEvent>) => task({
+      type: 'announcement', kind: 'notice', status: 'published', title: 'Uniform rule', assignee: null, salon: null,
+      audience: { all: false, salons: [{ id: 's1', name: 'Edappally' }] }, permissions: { canEdit: false, canDelete: false, actions: [] }, ...over,
+    })
+    const open = notice({ id: 'n1', acknowledgement: { mine: null, canAcknowledge: true, tracking: null } })
+    api.acknowledgeEvent.mockResolvedValue({ ...open, acknowledgement: { mine: '2026-12-16T05:00:00Z', canAcknowledge: false, tracking: null } })
+    const { unmount } = renderPage(staff, [open], [open], 'notices')
+    await user.click(screen.getByRole('button', { name: 'Acknowledge: Uniform rule' }))
+    expect(api.acknowledgeEvent).toHaveBeenCalledWith('n1')
+    expect(await screen.findByText(/^Acknowledged /)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Acknowledge: Uniform rule' })).toBeNull()
+    unmount()
+
+    const mine = notice({ id: 'n2', createdBy: { id: 'm1', name: 'Anjali', role: 'manager' }, acknowledgement: {
+      mine: null, canAcknowledge: false, tracking: { done: 1, total: 3, people: [] },
+    } })
+    renderPage(manager, [mine], [mine], 'notices')
+    expect(screen.getByText('1 of 3 acknowledged')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Acknowledge/ })).toBeNull()
   })
 
   it('publishes a notice from the Notice tab, with no dates; the Event tab asks for them', async () => {
