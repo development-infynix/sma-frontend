@@ -48,7 +48,7 @@ describe('BR-42 Permissions tab', () => {
     api.savePermissions.mockResolvedValue(['sales', 'clients', 'reports'])
     const { user, drawer } = await openRole(/^Salon manager/)
     expect(drawer.getAllByRole('switch')).toHaveLength(13)
-    expect(drawer.getByRole('switch', { name: 'Sales' }).getAttribute('aria-checked')).toBe('true')
+    expect(drawer.getByRole('switch', { name: 'Sales & targets' }).getAttribute('aria-checked')).toBe('true')
     expect(drawer.getByRole('switch', { name: 'Targets' }).getAttribute('aria-checked')).toBe('true')
     expect(drawer.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true)
 
@@ -62,7 +62,7 @@ describe('BR-42 Permissions tab', () => {
   it('cannot save with nothing on', async () => {
     const { user, drawer } = await openRole(/^Salon manager/)
     await user.click(drawer.getByRole('switch', { name: 'Reports' }))
-    await user.click(drawer.getByRole('switch', { name: 'Sales' }))
+    await user.click(drawer.getByRole('switch', { name: 'Sales & targets' }))
     expect(drawer.getByRole('status').textContent).toBe('Leave at least one menu on.')
     expect(drawer.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true)
   })

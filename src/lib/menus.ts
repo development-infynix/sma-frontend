@@ -54,7 +54,7 @@ export type MenuRole = (typeof MENU_ROLES)[number]
 
 const labels: Record<ScreenKey, string> = {
   dashboard: 'Dashboard',
-  sales: 'Sales',
+  sales: 'Sales & targets',
   clients: 'Clients',
   calendar: 'Tasks & meetings',
   notices: 'Notices',

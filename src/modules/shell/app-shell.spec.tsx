@@ -32,17 +32,17 @@ const expectedNavigation: Record<Role, string[]> = {
   hr: ['Leaves'],
   staff: ['Tasks & meetings'],
   manager: [
-    'Sales',
+    'Sales & targets',
     'Tasks & meetings',
     'Staff',
   ],
   cluster: [
-    'Sales',
+    'Sales & targets',
     'Tasks & meetings',
     'Salons & Staffs',
   ],
   admin: [
-    'Sales',
+    'Sales & targets',
     'Clients',
     'Tasks & meetings',
     'Notices',
@@ -164,7 +164,7 @@ describe('authenticated routes', () => {
     const router = await openRole('manager', ['salon-1'], ['sales', 'contests'])
     expect(router.state.location.pathname).toBe('/sales')
     const links = Array.from(screen.getByRole('navigation', { name: 'Primary navigation' }).querySelectorAll('a'))
-    expect(links.map((link) => link.textContent)).toEqual(['Sales', 'Staff'])
+    expect(links.map((link) => link.textContent)).toEqual(['Sales & targets', 'Staff'])
     for (const to of ['/calendar', '/reports', '/contests'] as const) {
       await router.navigate({ to })
       expect(router.state.location.pathname).toBe('/sales')
@@ -214,8 +214,8 @@ describe('authenticated routes', () => {
     await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
     const rail = screen.getByRole('navigation', { name: 'Primary navigation' })
 
-    await user.hover(within(rail).getByRole('link', { name: 'Sales' }))
-    expect((await screen.findByRole('tooltip')).textContent).toBe('Sales')
+    await user.hover(within(rail).getByRole('link', { name: 'Sales & targets' }))
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Sales & targets')
 
     await user.click(screen.getByRole('button', { name: 'Expand sidebar' }))
     await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
