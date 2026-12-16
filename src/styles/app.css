@@ -8526,12 +8526,20 @@ button.image-field__action:hover {
 
 .leaves-board__cols {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(300px, 3fr);
+  grid-template-columns: minmax(300px, 3fr) minmax(0, 7fr);
   align-items: start;
   gap: var(--space-4);
 }
 
-/* The right column: the four counts (two by two), then who is away this week; it stays in view. */
+/* Desktop: the summary on the left, the leaves (70%) on the right. */
+@media (min-width: 960px) {
+  .leaves-side {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+
+/* The summary column: the four counts (two by two), then who is away this week; it stays in view. */
 .leaves-side {
   position: sticky;
   top: 0;
