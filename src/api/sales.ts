@@ -14,6 +14,10 @@ export type TargetSalon = {
   product: number
   /** Paid sales this month (service + product). */
   achieved: number
+  /** The same split by service and product, and how many paid payments made it. */
+  achievedService: number
+  achievedProduct: number
+  payments: number
 }
 
 export type TargetsView = {

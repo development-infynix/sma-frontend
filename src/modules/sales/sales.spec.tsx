@@ -77,8 +77,8 @@ const view = (over: Partial<TargetsView> = {}): TargetsView => ({
   targetCloseDay: 5,
   hasAny: true,
   salons: [
-    { id: 's1', name: 'Edappally', managerName: 'Anjali Krishnan', clusterId: 'c1', clusterName: 'Rahul Menon', service: 600000, product: 100000, achieved: 0 },
-    { id: 's2', name: 'Kakkanad', managerName: 'Fathima Rasheed', clusterId: 'c1', clusterName: 'Rahul Menon', service: 200000, product: 0, achieved: 0 },
+    { id: 's1', name: 'Edappally', managerName: 'Anjali Krishnan', clusterId: 'c1', clusterName: 'Rahul Menon', service: 600000, product: 100000, achieved: 350000, achievedService: 300000, achievedProduct: 50000, payments: 12 },
+    { id: 's2', name: 'Kakkanad', managerName: 'Fathima Rasheed', clusterId: 'c1', clusterName: 'Rahul Menon', service: 200000, product: 0, achieved: 0, achievedService: 0, achievedProduct: 0, payments: 0 },
   ],
   ...over,
 })
@@ -115,7 +115,10 @@ describe('Sales targets', () => {
     expect(totals.getByText('Total service target').nextSibling?.textContent).toBe('₹8,00,000')
     expect(totals.getByText('Total product target').nextSibling?.textContent).toBe('₹1,00,000')
     expect(totals.getByText('Assigned salons').nextSibling?.textContent).toBe('2 of 2')
-    expect(totals.getByText('Total collection').nextSibling?.textContent).toBe('₹0')
+    expect(totals.getByText('Total collection').nextSibling?.textContent).toBe('₹3,50,000')
+    expect(totals.getByText('12 payments · of ₹9,00,000 target')).toBeTruthy()
+    expect(totals.getByText('₹3,00,000 collected till now')).toBeTruthy()
+    expect(totals.getByRole('progressbar', { name: 'Total service target' }).getAttribute('aria-valuenow')).toBe('38')
   })
 
   it('sets the salon manager’s and the staff target; the salon target is manager + staff × staff count', async () => {
