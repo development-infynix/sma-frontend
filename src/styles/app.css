@@ -8694,3 +8694,36 @@ button.image-field__action:hover {
   font-size: var(--text-sm);
   font-weight: 600;
 }
+
+/* Notices on desktop: the list (70%) and, beside it, the chosen notice (the latest at first), as a drawer would show it. */
+.notices-split {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 7fr) minmax(320px, 3fr);
+  gap: var(--space-4);
+}
+
+.notices-panel {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-card, none);
+}
+
+.notices-panel__empty {
+  margin: auto;
+  padding: var(--space-6);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.calendar-track[data-selected] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}

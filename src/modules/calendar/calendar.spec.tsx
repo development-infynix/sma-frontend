@@ -350,6 +350,27 @@ describe('CalendarPage', () => {
     expect(screen.queryByRole('button', { name: /^Acknowledge/ })).toBeNull()
   })
 
+  it('Notices on desktop: the latest opens beside the list; another card replaces it, with no drawer', async () => {
+    const user = userEvent.setup()
+    const real = window.matchMedia
+    window.matchMedia = ((query: string) => ({ ...real(query), matches: query === '(min-width: 960px)' })) as typeof window.matchMedia
+    try {
+      const notice = (over: Partial<CalendarEvent>) => task({ type: 'announcement', kind: 'notice', status: 'published', assignee: null, salon: null, ...over })
+      const older = notice({ id: 'n1', title: 'Old rule', updatedAt: '2026-12-01T00:00:00Z' })
+      const newer = notice({ id: 'n2', title: 'New rule', updatedAt: '2026-12-10T00:00:00Z' })
+      api.getEvent.mockImplementation(async (id: string) => (id === 'n1' ? older : newer))
+      renderPage(manager, [older, newer], [older, newer], 'notices')
+      const panel = within(screen.getByRole('complementary', { name: 'Notice' }))
+      expect(panel.getByRole('heading', { name: 'New rule' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: /New rule/, current: true })).toBeTruthy()
+      await user.click(screen.getByRole('button', { name: /Old rule/ }))
+      expect(panel.getByRole('heading', { name: 'Old rule' })).toBeTruthy()
+      expect(screen.queryByRole('dialog')).toBeNull()
+    } finally {
+      window.matchMedia = real
+    }
+  })
+
   it('publishes a notice from the Notice tab, with no dates; the Event tab asks for them', async () => {
     const user = userEvent.setup()
     api.createEvent.mockResolvedValue(task({ type: 'announcement', kind: 'notice', status: 'published', title: 'Uniform rule' }))

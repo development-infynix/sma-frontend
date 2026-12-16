@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from '@ui-sdk/react/menu'
 import { Check, ChevronLeft, ChevronRight, Funnel, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
@@ -7,12 +7,26 @@ import { ApiError, type Actor, type SalonSummary } from '@/api/session'
 import { Alert } from '@/defaultcomponents/alert'
 import { Loader } from '@/defaultcomponents/loader'
 import { toast } from '@/lib/toast'
-import { EventDrawer, type DrawerMode } from './event-drawer'
+import { EventDrawer, EventView, type DrawerMode } from './event-drawer'
 import { eventLabel, formatMoment, statusLabel, statusTone, TYPE_LABEL } from './labels'
 
 /** Updates holds tasks and meetings; Notices, announcements. */
 export type Section = 'updates' | 'notices'
 const SECTION_TYPES: Record<Section, EventType[]> = { updates: ['task', 'meeting'], notices: ['announcement'] }
+
+/** Desktop: Notices shows the chosen notice beside the list instead of in a drawer. */
+const WIDE = '(min-width: 960px)'
+function useWide(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const media = window.matchMedia(WIDE)
+      media.addEventListener('change', onChange)
+      return () => media.removeEventListener('change', onChange)
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => false,
+  )
+}
 
 const TYPE_PLURAL: Record<EventType, string> = { task: 'Tasks', meeting: 'Meetings', announcement: 'Announcements' }
 
@@ -212,6 +226,8 @@ type CardProps = {
   onOpen: (event: CalendarEvent) => void
   onEdit: (event: CalendarEvent) => void
   onDelete: (event: CalendarEvent) => void
+  /** The card shown in Notices' side panel (desktop). */
+  selectedId?: string | null
 }
 
 /** For an announcement's poster and admin: how many it is for have acknowledged it. */
@@ -228,12 +244,18 @@ function AckProgress({ tracking }: { tracking: NonNullable<NonNullable<CalendarE
 }
 
 /** One row of the Updates list (the reference's Tasks & meetings card); Edit and Delete sit in its corner. */
-function TrackCard({ event, me, now, onOpen, onEdit, onDelete }: { event: CalendarEvent } & CardProps) {
+function TrackCard({ event, me, now, onOpen, onEdit, onDelete, selectedId }: { event: CalendarEvent } & CardProps) {
   const ack = event.acknowledgement
   const tools = event.permissions.canEdit || event.permissions.canDelete
   return (
     <li className="calendar-track-item">
-      <button type="button" className="calendar-track" data-tools={tools || undefined} onClick={() => onOpen(event)} aria-label={`${eventLabel(event)}: ${event.title}`}>
+      <button
+        type="button"
+        className="calendar-track"
+        data-tools={tools || undefined}
+        data-selected={selectedId === event.id || undefined}
+        aria-current={selectedId === event.id || undefined}
+        onClick={() => onOpen(event)} aria-label={`${eventLabel(event)}: ${event.title}`}>
         <TrackHead event={event} />
         <Chips event={event} me={me} now={now} />
         {event.description && <span className="calendar-track__desc">{event.description}</span>}
@@ -483,8 +505,39 @@ export function CalendarPage({
 
   const removed = () => setVersion((v) => v + 1)
 
-  const open = (event: CalendarEvent) => setDrawer({ kind: 'view', event })
+  // Desktop Notices: the chosen notice (else the latest) beside the list; elsewhere a drawer.
+  const wide = useWide()
+  const split = section === 'notices' && wide
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const latest = [...list.items].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null
+  const selected = split ? (list.items.find((event) => event.id === selectedId) ?? latest) : null
+  const open = (event: CalendarEvent) => (split ? setSelectedId(event.id) : setDrawer({ kind: 'view', event }))
   const add = (type: EventType) => setDrawer({ kind: 'new', type })
+
+  const listView = (
+    <Updates
+      section={section}
+      list={list}
+      loading={loading}
+      filter={filter}
+      onFilter={(next) => { setFilter(next); setPage(1) }}
+      onPage={setPage}
+      me={actor.id}
+      now={now}
+      onOpen={open}
+      onEdit={(event) => setDrawer({ kind: 'edit', event })}
+      onDelete={setDeleting}
+      selectedId={selected?.id ?? null}
+      actions={(
+        <div className="calendar-head__actions">
+          <Button className="calendar-icon-button" type="button" aria-label="Refresh" title="Refresh" onClick={() => setVersion((v) => v + 1)}>
+            <RefreshCw aria-hidden="true" size={16} data-spinning={loading || undefined} />
+          </Button>
+          {creatable.length > 0 && <NewMenu creatable={creatable} onPick={add} iconOnly={section === 'updates'} />}
+        </div>
+      )}
+    />
+  )
 
   return (
     <div className="calendar-page">
@@ -495,27 +548,29 @@ export function CalendarPage({
         </div>
       )}
 
-      <Updates
-        section={section}
-        list={list}
-        loading={loading}
-        filter={filter}
-        onFilter={(next) => { setFilter(next); setPage(1) }}
-        onPage={setPage}
-        me={actor.id}
-        now={now}
-        onOpen={open}
-        onEdit={(event) => setDrawer({ kind: 'edit', event })}
-        onDelete={setDeleting}
-        actions={(
-          <div className="calendar-head__actions">
-            <Button className="calendar-icon-button" type="button" aria-label="Refresh" title="Refresh" onClick={() => setVersion((v) => v + 1)}>
-              <RefreshCw aria-hidden="true" size={16} data-spinning={loading || undefined} />
-            </Button>
-            {creatable.length > 0 && <NewMenu creatable={creatable} onPick={add} iconOnly={section === 'updates'} />}
-          </div>
-        )}
-      />
+      {split ? (
+        <div className="notices-split">
+          {listView}
+          <aside className="notices-panel" aria-label="Notice">
+            {selected ? (
+              <>
+                <div className="user-drawer__head user-drawer__head--compact">
+                  <h2 className="user-drawer__title">{selected.title}</h2>
+                </div>
+                <EventView
+                  key={`${selected.id}:${selected.updatedAt}`}
+                  event={selected}
+                  onChanged={changed}
+                  onDeleted={() => { setSelectedId(null); removed() }}
+                  onEdit={(event) => setDrawer({ kind: 'edit', event })}
+                />
+              </>
+            ) : (
+              <p className="notices-panel__empty">Choose a notice to read it here.</p>
+            )}
+          </aside>
+        </div>
+      ) : listView}
 
       <EventDrawer
         mode={drawer}
