@@ -8727,3 +8727,35 @@ button.image-field__action:hover {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
 }
+
+/* The side panel's scrollbar (as the schedule lane's): a slim rounded thumb, no arrows, clear track; darker while the panel is hovered. */
+.notices-panel .user-drawer__body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.notices-panel .user-drawer__body::-webkit-scrollbar-button {
+  display: none;
+  height: 0;
+}
+
+.notices-panel .user-drawer__body::-webkit-scrollbar-track {
+  margin: var(--space-3) 0;
+  background: transparent;
+}
+
+.notices-panel .user-drawer__body::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--line-strong) 55%, transparent);
+}
+
+.notices-panel:hover .user-drawer__body::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+}
+
+/* Firefox has no ::-webkit-scrollbar: the standard thin scrollbar. */
+@supports not selector(::-webkit-scrollbar) {
+  .notices-panel .user-drawer__body {
+    scrollbar-color: var(--line-strong) transparent;
+    scrollbar-width: thin;
+  }
+}
