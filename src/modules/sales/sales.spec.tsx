@@ -108,6 +108,16 @@ const page = (items: Payment[]): PaymentPage => ({
 })
 
 describe('Sales targets', () => {
+  it('shows the month in four totals beside the salon cards', async () => {
+    api.getTargets.mockResolvedValue(view())
+    render(<SalesPage actor={admin} salons={salons} />)
+    const totals = within(await screen.findByRole('list', { name: 'Month totals' }))
+    expect(totals.getByText('Total service target').nextSibling?.textContent).toBe('₹8,00,000')
+    expect(totals.getByText('Total product target').nextSibling?.textContent).toBe('₹1,00,000')
+    expect(totals.getByText('Assigned salons').nextSibling?.textContent).toBe('2 of 2')
+    expect(totals.getByText('Total collection').nextSibling?.textContent).toBe('₹0')
+  })
+
   it('sets the salon manager’s and the staff target; the salon target is manager + staff × staff count', async () => {
     api.getTargets.mockResolvedValue(view())
     api.getRoles.mockResolvedValue(roles({ manager: role({ service: 200000, product: 20000 }), staff: role({ service: 150000 }) }))

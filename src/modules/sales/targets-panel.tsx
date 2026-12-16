@@ -82,6 +82,8 @@ export function TargetsPanel({ actor, actions }: { actor: Actor; actions: HTMLEl
           />
         </div>
       ) : (
+        <div className="sales-board">
+        <TargetTiles salons={data.salons} />
         <div className="day-cards sales-targets">
           {groups.map((group) => (
             <section key={group.cluster ?? '__none__'} className="day-cards__group" aria-label={group.cluster ?? 'Salons with no cluster'}>
@@ -102,6 +104,7 @@ export function TargetsPanel({ actor, actions }: { actor: Actor; actions: HTMLEl
               </ul>
             </section>
           ))}
+        </div>
         </div>
       )}
 
@@ -128,6 +131,28 @@ export function TargetsPanel({ actor, actions }: { actor: Actor; actions: HTMLEl
         }}
       />
     </>
+  )
+}
+
+/** The month in four figures, stacked on the left beside the salon cards. */
+function TargetTiles({ salons }: { salons: TargetSalon[] }) {
+  const sum = (pick: (salon: TargetSalon) => number) => salons.reduce((total, salon) => total + pick(salon), 0)
+  const assigned = salons.filter((salon) => salon.service + salon.product > 0).length
+  const tiles = [
+    { label: 'Total service target', value: rupees(sum((salon) => salon.service)) },
+    { label: 'Total product target', value: rupees(sum((salon) => salon.product)) },
+    { label: 'Assigned salons', value: `${assigned} of ${salons.length}` },
+    { label: 'Total collection', value: rupees(sum((salon) => salon.achieved)) },
+  ]
+  return (
+    <ul className="sales-tiles" aria-label="Month totals">
+      {tiles.map((tile) => (
+        <li key={tile.label} className="leaves-tile sales-tile">
+          <span className="leaves-tile__label">{tile.label}</span>
+          <span className="leaves-tile__value">{tile.value}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
 

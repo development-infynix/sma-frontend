@@ -8785,3 +8785,40 @@ button.image-field__action:hover {
 .event-ack__toggle svg[data-open] {
   transform: rotate(180deg);
 }
+
+/* Targets: the month's totals stacked on the left (30%), the salon cards on the right (70%). */
+.sales-board {
+  display: grid;
+  grid-template-columns: minmax(240px, 3fr) minmax(0, 7fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.sales-tiles {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sales-tile {
+  cursor: default;
+}
+
+/* With cluster heads (admin, cluster), the first tile starts level with the first salon card. */
+.sales-board:has(.sales-group__head) .sales-tiles {
+  margin-top: 32px;
+}
+
+/* Phone: the salon cards alone. */
+@media (max-width: 959px) {
+  .sales-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sales-tiles {
+    display: none;
+  }
+}
