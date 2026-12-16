@@ -234,6 +234,8 @@ const TASK_TONE: Partial<Record<string, 'ok' | 'warn' | 'bad' | 'muted'>> = {
  * and admin see how many have, and each person.
  */
 function Acknowledgement({ event }: { event: CalendarEvent }) {
+  // The bar and count first; the people only when asked for.
+  const [showPeople, setShowPeople] = useState(false)
   const ack = event.acknowledgement
   if (!ack) return null
   if (ack.tracking) {
@@ -248,7 +250,19 @@ function Acknowledgement({ event }: { event: CalendarEvent }) {
           <span className="event-group__count">{done} of {total} acknowledged</span>
         </div>
         {people.length > 0 && (
-          <ul className="event-group__people">
+          <button
+            type="button"
+            className="event-ack__toggle"
+            aria-expanded={showPeople}
+            aria-controls="event-ack-people"
+            onClick={() => setShowPeople((shown) => !shown)}
+          >
+            {showPeople ? 'Hide people' : `Show people (${people.length})`}
+            <ChevronDown aria-hidden="true" size={16} data-open={showPeople || undefined} />
+          </button>
+        )}
+        {showPeople && people.length > 0 && (
+          <ul id="event-ack-people" className="event-group__people">
             {people.map((person) => (
               <li key={person.id}>
                 <span>{person.name} <span className="event-ack__role">· {roleName(person.role)}</span></span>
