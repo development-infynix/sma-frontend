@@ -20,7 +20,7 @@ export type MenuKey = (typeof MENU_KEYS)[number]
  * Menus not built yet: greyed out in the sidebar and in Permissions (shown off), and their pages do
  * not open. Each role's saved setting is kept. Remove a key here once its screen is built.
  */
-const DISABLED_MENUS: readonly MenuKey[] = ['dashboard', 'deepclean', 'contests', 'incentives']
+const DISABLED_MENUS: readonly MenuKey[] = ['dashboard', 'deepclean', 'contests']
 export const isDisabledMenu = (key: string): boolean => (DISABLED_MENUS as readonly string[]).includes(key)
 /** The menus in use: what Permissions counts. */
 export const ACTIVE_MENU_KEYS: readonly MenuKey[] = MENU_KEYS.filter((key) => !isDisabledMenu(key))

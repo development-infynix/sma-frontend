@@ -22,7 +22,7 @@ describe('BR-42 menus', () => {
   })
 
   it('keeps the menus not built yet in the sidebar, but opens them for no one', () => {
-    for (const key of ['dashboard', 'deepclean', 'contests', 'incentives'] as const) {
+    for (const key of ['dashboard', 'deepclean', 'contests'] as const) {
       for (const person of [who('admin'), who('cluster', [key, 'sales', 'reports'])]) {
         expect(sidebarFor(person)).toContain(key)
         expect(screensFor(person)).not.toContain(key)
