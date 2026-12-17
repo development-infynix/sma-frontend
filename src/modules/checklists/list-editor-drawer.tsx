@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { Field, FieldLabel } from '@ui-sdk/react/field'
@@ -17,7 +17,6 @@ import { DeadlinesForm } from './deadlines-form'
 const PREVIEW_ITEMS = 5
 const POINTS_HINT = 'Points are a whole number from 1 to 1000. Leave it empty for no points.'
 
-type Item = Checklist['items'][number]
 type Run = (change: () => Promise<Checklist[]>) => Promise<boolean>
 
 /** '' is no points; else a whole number 1–1000, or undefined when it is not one. */
@@ -196,7 +195,8 @@ function ChecklistView({
   const list = lists[index]!
   const { pending, error, setError, run } = useRun(onLists)
   const [name, setName] = useState(list.name)
-  const [renaming, setRenaming] = useState<{ id: string; text: string } | null>(null)
+  // The item being edited: its text and points together.
+  const [editing, setEditing] = useState<{ id: string; text: string; points: string } | null>(null)
   const [adding, setAdding] = useState('')
   const [deleting, setDeleting] = useState(false)
   const nameChanged = name.trim() !== '' && name.trim() !== list.name
@@ -213,8 +213,18 @@ function ChecklistView({
 
   async function saveItem(event: FormEvent) {
     event.preventDefault()
-    if (renaming?.text.trim() && (await run(() => editChecklists.renameItem(renaming.id, renaming.text.trim())))) setRenaming(null)
+    const item = list.items.find((each) => each.id === editing?.id)
+    if (!editing || !item || !editing.text.trim()) return
+    const points = parsePoints(editing.points)
+    if (points === undefined) {
+      setError(POINTS_HINT)
+      return
+    }
+    if (editing.text.trim() !== item.text && !(await run(() => editChecklists.renameItem(item.id, editing.text.trim())))) return
+    if (points !== item.points && !(await run(() => editChecklists.setItemPoints(item.id, points)))) return
+    setEditing(null)
   }
+
 
   return (
     <>
@@ -256,22 +266,36 @@ function ChecklistView({
         <ul className="checklist-drawer__items">
           {list.items.map((item) => (
             <li key={item.id} className="checklist-drawer__item">
-              {renaming?.id === item.id ? (
-                <form className="checklist-drawer__inline checklist-drawer__rename" onSubmit={(event) => void saveItem(event)}>
-                  <Input aria-label="Item" autoFocus maxLength={200} value={renaming.text} disabled={pending} onValueChange={(text) => setRenaming({ id: item.id, text })} />
-                  <button type="submit" className="list-editor__tool" aria-label="Save item" title="Save item" disabled={pending || !renaming.text.trim()}>
-                    <Check aria-hidden="true" size={16} />
-                  </button>
-                  <Tool label="Cancel" disabled={pending} onClick={() => setRenaming(null)}>
-                    <X aria-hidden="true" size={16} />
-                  </Tool>
+              {editing?.id === item.id ? (
+                <form className="checklist-drawer__edit" onSubmit={(event) => void saveItem(event)}>
+                  <Input aria-label="Item" autoFocus maxLength={200} value={editing.text} disabled={pending} onValueChange={(text) => setEditing({ ...editing, text })} />
+                  <label className="checklist-drawer__points">
+                    <Input
+                      aria-label={`Points for "${item.text}"`}
+                      placeholder="—"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={editing.points}
+                      disabled={pending}
+                      onValueChange={(points) => setEditing({ ...editing, points })}
+                    />
+                    <span aria-hidden="true">pts</span>
+                  </label>
+                  <span className="list-editor__tools">
+                    <button type="submit" className="list-editor__tool" aria-label="Save item" title="Save" disabled={pending || !editing.text.trim()}>
+                      <Check aria-hidden="true" size={16} />
+                    </button>
+                    <Tool label="Cancel" disabled={pending} onClick={() => setEditing(null)}>
+                      <X aria-hidden="true" size={16} />
+                    </Tool>
+                  </span>
                 </form>
               ) : (
                 <>
                   <span className="checklist-drawer__text">{item.text}</span>
-                  <PointsInput item={item} disabled={pending} onError={setError} run={run} />
+                  {item.points && <span className="list-editor__points">{pointsLabel(item.points)}</span>}
                   <span className="list-editor__tools">
-                    <Tool label={`Edit "${item.text}"`} disabled={pending} onClick={() => setRenaming({ id: item.id, text: item.text })}>
+                    <Tool label={`Edit "${item.text}"`} disabled={pending} onClick={() => setEditing({ id: item.id, text: item.text, points: item.points ? String(item.points) : '' })}>
                       <Pencil aria-hidden="true" size={15} />
                     </Tool>
                     <Tool label={`Delete "${item.text}"`} disabled={pending || list.items.length === 1} onClick={() => void run(() => editChecklists.deleteItem(item.id))}>
@@ -309,45 +333,6 @@ function ChecklistView({
         }}
       />
     </>
-  )
-}
-
-/** An item's points, typed in place: saved on Enter or leaving the field; empty takes them off. */
-function PointsInput({ item, disabled, onError, run }: { item: Item; disabled: boolean; onError: (error: string | null) => void; run: Run }) {
-  const saved = item.points ? String(item.points) : ''
-  const [value, setValue] = useState(saved)
-
-  async function commit() {
-    if (value.trim() === saved) return
-    const points = parsePoints(value)
-    if (points === undefined) {
-      onError(POINTS_HINT)
-      setValue(saved)
-      return
-    }
-    if (!(await run(() => editChecklists.setItemPoints(item.id, points)))) setValue(saved)
-  }
-
-  return (
-    <label className="checklist-drawer__points" data-set={saved ? true : undefined}>
-      <Input
-        aria-label={`Points for "${item.text}"`}
-        placeholder="—"
-        inputMode="numeric"
-        maxLength={4}
-        value={value}
-        disabled={disabled}
-        onValueChange={setValue}
-        onBlur={() => void commit()}
-        onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
-          if (event.key === 'Enter') {
-            event.preventDefault()
-            void commit()
-          }
-        }}
-      />
-      <span aria-hidden="true">pts</span>
-    </label>
   )
 }
 

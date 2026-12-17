@@ -9248,3 +9248,21 @@ button.image-field__action:hover {
   align-self: stretch;
   min-height: 40px;
 }
+
+/* Editing an item: its text and points side by side, then save and cancel. */
+.checklist-drawer__edit {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.checklist-drawer__edit > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.checklist-drawer__item > .list-editor__points {
+  flex: 0 0 auto;
+  margin-left: 0;
+}

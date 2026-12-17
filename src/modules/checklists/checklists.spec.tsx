@@ -164,20 +164,26 @@ describe('cluster manager and admin', () => {
     await user.click(preview.getByRole('button', { name: 'View Hygiene' }))
     const card = within(await screen.findByRole('dialog'))
 
+    // Points are read only until the item is edited.
+    expect(card.queryByRole('textbox', { name: 'Points for "Floor cleaned"' })).toBeNull()
+    await user.click(card.getByRole('button', { name: 'Edit "Floor cleaned"' }))
     const field = card.getByRole('textbox', { name: 'Points for "Floor cleaned"' })
-    await user.type(field, '2.5{Enter}')
+    await user.type(field, '2.5')
+    await user.click(card.getByRole('button', { name: 'Save item' }))
     expect(await screen.findByText(/whole number from 1 to 1000/)).toBeTruthy()
     expect(api.editChecklists.setItemPoints).not.toHaveBeenCalled()
-    expect((field as HTMLInputElement).value).toBe('')
+    await user.clear(field)
     await user.type(field, '10{Enter}')
     expect(api.editChecklists.setItemPoints).toHaveBeenCalledWith('a', 10)
-    expect(await card.findByText(/14 pts/)).toBeTruthy()
+    expect(api.editChecklists.renameItem).not.toHaveBeenCalled() // the text did not change
+    expect(await card.findByText('2 items · 14 pts')).toBeTruthy()
+    expect(card.queryByRole('textbox', { name: 'Points for "Floor cleaned"' })).toBeNull()
 
-    const again = card.getByRole('textbox', { name: 'Points for "Floor cleaned"' })
-    await user.clear(again)
-    await user.tab()
+    await user.click(card.getByRole('button', { name: 'Edit "Floor cleaned"' }))
+    await user.clear(card.getByRole('textbox', { name: 'Points for "Floor cleaned"' }))
+    await user.click(card.getByRole('button', { name: 'Save item' }))
     expect(api.editChecklists.setItemPoints).toHaveBeenLastCalledWith('a', null)
-    expect(await card.findByText(/4 pts/)).toBeTruthy()
+    expect(await card.findByText('2 items · 4 pts')).toBeTruthy()
   })
 
   it('a new checklist is made in a drawer: a name and its items, one per line', async () => {
