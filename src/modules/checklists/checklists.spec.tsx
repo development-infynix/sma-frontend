@@ -18,7 +18,7 @@ const api = vi.hoisted(() => ({
   getDeadlines: vi.fn(),
   saveDeadlines: vi.fn(),
   listChecklists: vi.fn(),
-  editChecklists: { addItem: vi.fn(), deleteItem: vi.fn(), createList: vi.fn(), renameList: vi.fn(), renameItem: vi.fn(), deleteList: vi.fn(), orderLists: vi.fn(), orderItems: vi.fn(), setPoints: vi.fn() },
+  editChecklists: { addItem: vi.fn(), deleteItem: vi.fn(), createList: vi.fn(), renameList: vi.fn(), renameItem: vi.fn(), deleteList: vi.fn(), orderLists: vi.fn(), orderItems: vi.fn(), setItemPoints: vi.fn() },
 }))
 vi.mock('@/api/checklists', () => api)
 afterEach(() => vi.clearAllMocks())
@@ -40,7 +40,7 @@ const day = (checked: boolean[], status: Day['status'] = 'in_progress'): Day => 
   fillClosed: status === 'submitted',
   salonId: 's1', salonName: 'Edappally', date: '2026-12-03', status, managerName: 'Anjali', submittedAt: status === 'submitted' ? '2026-12-03T04:12:00Z' : null,
   submittedByName: status === 'submitted' ? 'Anjali' : null, done: checked.filter(Boolean).length, total: checked.length,
-  lists: [{ id: 'l1', name: 'Hygiene', points: null, submittedAt: status === 'submitted' ? '2026-12-03T04:12:00Z' : null, submittedByName: status === 'submitted' ? 'Anjali' : null, items: checked.map((c, i) => ({ id: `i${i}`, text: `Item ${i}`, checked: c })) }],
+  lists: [{ id: 'l1', name: 'Hygiene', points: null, submittedAt: status === 'submitted' ? '2026-12-03T04:12:00Z' : null, submittedByName: status === 'submitted' ? 'Anjali' : null, items: checked.map((c, i) => ({ id: `i${i}`, text: `Item ${i}`, checked: c, points: null })) }],
 })
 const summary = (status: DaySummary['status'], date = '2026-12-03'): DaySummary => ({
   ...approvals,
@@ -150,31 +150,33 @@ describe('cluster manager and admin', () => {
     expect(await drawer.findByText('Bins emptied')).toBeTruthy()
   })
 
-  it('admin gives a checklist points, takes them off, and is told when they are not a whole number', async () => {
+  it('admin gives an item points, takes them off, and is told when they are not a whole number; the checklist shows the sum', async () => {
     const user = userEvent.setup()
-    const list = { id: 'l1', name: 'Hygiene', points: null, items: [{ id: 'a', text: 'Floor cleaned' }] }
-    api.listChecklists.mockResolvedValue([list])
-    api.editChecklists.setPoints.mockResolvedValueOnce([{ ...list, points: 10 }]).mockResolvedValueOnce([list])
+    const list = { id: 'l1', name: 'Hygiene', points: null, items: [{ id: 'a', text: 'Floor cleaned', points: null }, { id: 'b', text: 'Bins emptied', points: 4 }] }
+    const pointed = { ...list, points: 14, items: [{ ...list.items[0]!, points: 10 }, list.items[1]!] }
+    api.listChecklists.mockResolvedValue([{ ...list, points: 4 }])
+    api.editChecklists.setItemPoints.mockResolvedValueOnce([pointed]).mockResolvedValueOnce([{ ...list, points: 4 }])
     render(<ChecklistsPage role="admin" salons={[salon]} days={{ items: [], nextBefore: null }} />)
-    expect(await screen.findByText('No points')).toBeTruthy()
+    const card = within(await screen.findByRole('region', { name: 'Hygiene' }))
+    expect(card.getAllByText('4 pts')).toHaveLength(2) // the item and the checklist's sum
 
-    await user.click(screen.getByRole('button', { name: 'Points for Hygiene' }))
-    const field = screen.getByRole('textbox', { name: 'Points for Hygiene' })
+    await user.click(card.getByRole('button', { name: 'Points for "Floor cleaned"' }))
+    const field = card.getByRole('textbox', { name: 'Points for "Floor cleaned"' })
     await user.type(field, '2.5')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(card.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText(/whole number from 1 to 1000/)).toBeTruthy()
-    expect(api.editChecklists.setPoints).not.toHaveBeenCalled()
+    expect(api.editChecklists.setItemPoints).not.toHaveBeenCalled()
     await user.clear(field)
     await user.type(field, '10')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(api.editChecklists.setPoints).toHaveBeenCalledWith('l1', 10)
-    expect(await screen.findByText('10 pts')).toBeTruthy()
+    await user.click(card.getByRole('button', { name: 'Save' }))
+    expect(api.editChecklists.setItemPoints).toHaveBeenCalledWith('a', 10)
+    expect(await card.findByText('14 pts')).toBeTruthy()
 
-    await user.click(screen.getByRole('button', { name: 'Points for Hygiene' }))
-    await user.clear(screen.getByRole('textbox', { name: 'Points for Hygiene' }))
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(api.editChecklists.setPoints).toHaveBeenLastCalledWith('l1', null)
-    expect(await screen.findByText('No points')).toBeTruthy()
+    await user.click(card.getByRole('button', { name: 'Points for "Floor cleaned"' }))
+    await user.clear(card.getByRole('textbox', { name: 'Points for "Floor cleaned"' }))
+    await user.click(card.getByRole('button', { name: 'Save' }))
+    expect(api.editChecklists.setItemPoints).toHaveBeenLastCalledWith('a', null)
+    expect(await card.findAllByText('4 pts')).toHaveLength(2)
   })
 
   it('the manager sees what each checklist is worth', () => {

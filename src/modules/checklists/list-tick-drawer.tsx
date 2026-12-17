@@ -6,6 +6,7 @@ import { Check, X } from 'lucide-react'
 import { submitList, tickItems, type Day } from '@/api/checklists'
 import { ApiError } from '@/api/session'
 import { Alert } from '@/defaultcomponents/alert'
+import { pointsLabel } from '@/api/points'
 import { formatTime } from '@/lib/dates'
 import { toast } from '@/lib/toast'
 
@@ -160,6 +161,7 @@ export function ListTickDrawer({
                           </CheckboxIndicator>
                         </Checkbox>
                         <span>{item.text}</span>
+{item.points && <span className="day-item__points">+{pointsLabel(item.points)}</span>}
                       </label>
                     </li>
                   )

@@ -58,6 +58,7 @@ export function DayLists({ day, onTick, busy, stacked = false }: DayListsProps) 
                       </CheckboxIndicator>
                     </Checkbox>
                     <span>{item.text}</span>
+{item.points && <span className="day-item__points">+{pointsLabel(item.points)}</span>}
                   </label>
                 </li>
               ))}

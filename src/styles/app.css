@@ -8888,3 +8888,16 @@ button.image-field__action:hover {
   color: var(--muted);
   font-size: var(--text-xs);
 }
+
+/* An item's points beside its text where the manager ticks. */
+.day-item__points {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
