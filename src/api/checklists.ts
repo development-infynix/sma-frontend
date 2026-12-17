@@ -11,8 +11,8 @@ export type DaySummary = {
   submittedAt: string | null
   done: number
   total: number
-  /** Where a submitted day is in its approvals: cluster manager, then admin. */
-  approval: 'waiting_cluster' | 'waiting_admin' | 'approved' | 'expired' | null
+  /** Where a submitted day is in its approvals: cluster manager, then admin; or rejected (final). */
+  approval: 'waiting_cluster' | 'waiting_admin' | 'approved' | 'rejected' | 'expired' | null
   /** Deadlines in force (India time, HH:MM): ticking and submitting, then approving; null: none. */
   submitBy: string | null
   approveBy: string | null
@@ -26,6 +26,10 @@ export type DaySummary = {
   clusterApprovedBy: string | null
   adminApprovedAt: string | null
   adminApprovedBy: string | null
+  /** Rejected by whoever's turn it was to approve: final, no points. */
+  rejectedAt: string | null
+  rejectedBy: string | null
+  rejectionNote: string | null
 }
 
 export type DayItem = { id: string; text: string; checked: boolean; points: number | null }
@@ -44,6 +48,8 @@ export type Day = DaySummary & {
   /** Ticking and submitting is over for this day (past day, or after the deadline). */
   fillClosed: boolean
   lists: DayList[]
+  /** A rejected day's photos, each a short-lived link. */
+  rejectionPhotos: Array<{ url: string; name: string }>
 }
 
 /**
@@ -97,6 +103,18 @@ export function saveDeadlines(deadlines: Deadlines): Promise<Deadlines> {
 /** The cluster manager (first) or admin (after) approves a submitted day. */
 export function approveDay(salonId: string, date: string): Promise<Day> {
   return requestData<Day>(`/records/${salonId}/${date}/approve`, json('POST'))
+}
+
+/** Rejects a submitted day at the caller's turn: why, and photos uploaded first (`uploadRejectionPhoto`). */
+export function rejectDay(salonId: string, date: string, note: string, photos: string[] = []): Promise<Day> {
+  return requestData<Day>(`/records/${salonId}/${date}/reject`, json('POST', { note, photos }))
+}
+
+/** A rejection photo (JPEG, PNG or WebP, at most 10 MB); returns its key for `rejectDay`. */
+export function uploadRejectionPhoto(file: File): Promise<{ key: string; name: string }> {
+  const form = new FormData()
+  form.append('file', file)
+  return requestData('/records/files', { method: 'POST', body: form })
 }
 
 /** One list's Save: several ticks together. */

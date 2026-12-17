@@ -9266,3 +9266,120 @@ button.image-field__action:hover {
   flex: 0 0 auto;
   margin-left: 0;
 }
+
+/* Rejecting a salon day: red step, the note and photos, and the form at the approver's turn. */
+.day-card__approval[data-approval='rejected'] {
+  color: var(--danger-face);
+}
+
+.approval-step[data-state='rejected'] .approval-step__dot {
+  border-color: var(--danger-face);
+  background: var(--danger-face);
+}
+
+.approval-step[data-state='rejected'] .approval-step__title {
+  color: var(--danger-face);
+}
+
+.approval-step__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.rejection {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--danger-face);
+}
+
+.rejection__note {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rejection__photos,
+.reject-form__photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rejection__photos a,
+.reject-form__photo,
+.reject-form__add {
+  position: relative;
+  display: block;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.rejection__photos img,
+.reject-form__photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.rejection__final,
+.reject-form__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.reject-form {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.reject-form__add {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-1);
+  border-style: dashed;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  text-align: center;
+  cursor: pointer;
+}
+
+.reject-form__add:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.reject-form__add input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.reject-form__remove {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+  cursor: pointer;
+}

@@ -15,6 +15,8 @@ const api = vi.hoisted(() => ({
   tickItems: vi.fn(),
   submitList: vi.fn(),
   approveDay: vi.fn(),
+  rejectDay: vi.fn(),
+  uploadRejectionPhoto: vi.fn(),
   getDeadlines: vi.fn(),
   saveDeadlines: vi.fn(),
   listChecklists: vi.fn(),
@@ -34,12 +36,13 @@ async function openApprovals(user: ReturnType<typeof userEvent.setup>) {
 }
 
 const salon: SalonSummary = { id: 's1', name: 'Edappally', code: 'EDP', location: 'Kochi', managerId: 'm1', clusterId: null, managerName: 'Anjali', clusterName: null }
-const approvals = { approval: null, submitBy: null, approveBy: null, approvalOpen: true, needsCluster: true, needsAdmin: true, clusterApprovedAt: null, clusterApprovedBy: null, adminApprovedAt: null, adminApprovedBy: null } as const
+const approvals = { approval: null, submitBy: null, approveBy: null, approvalOpen: true, needsCluster: true, needsAdmin: true, clusterApprovedAt: null, clusterApprovedBy: null, adminApprovedAt: null, adminApprovedBy: null, rejectedAt: null, rejectedBy: null, rejectionNote: null } as const
 const day = (checked: boolean[], status: Day['status'] = 'in_progress'): Day => ({
   ...approvals,
   fillClosed: status === 'submitted',
   salonId: 's1', salonName: 'Edappally', date: '2026-12-03', status, managerName: 'Anjali', submittedAt: status === 'submitted' ? '2026-12-03T04:12:00Z' : null,
   submittedByName: status === 'submitted' ? 'Anjali' : null, done: checked.filter(Boolean).length, total: checked.length,
+  rejectionPhotos: [],
   lists: [{ id: 'l1', name: 'Hygiene', points: null, submittedAt: status === 'submitted' ? '2026-12-03T04:12:00Z' : null, submittedByName: status === 'submitted' ? 'Anjali' : null, items: checked.map((c, i) => ({ id: `i${i}`, text: `Item ${i}`, checked: c, points: null })) }],
 })
 const summary = (status: DaySummary['status'], date = '2026-12-03'): DaySummary => ({
@@ -290,6 +293,47 @@ describe('cluster manager and admin', () => {
     expect(drawer.queryByRole('button', { name: 'Approve' })).toBeNull()
     expect(screen.getByText('Checklist approved')).toBeTruthy()
     expect(screen.getByRole('button', { name: /Edappally/ }).textContent).toContain('You approved · waiting for admin')
+  })
+
+  it('the Approval tab: the cluster manager rejects with a note and photos; final', async () => {
+    const user = userEvent.setup()
+    globalThis.URL.createObjectURL = vi.fn(() => 'blob:photo')
+    const waiting = { ...day([true], 'submitted'), approval: 'waiting_cluster' as const, submittedByName: 'Anjali' }
+    api.getDay.mockResolvedValue(waiting)
+    api.uploadRejectionPhoto.mockResolvedValue({ key: 'records/c1/a.png', name: 'floor.png' })
+    api.rejectDay.mockResolvedValue({
+      ...waiting,
+      approval: 'rejected',
+      rejectedAt: '2026-12-03T05:00:00Z',
+      rejectedBy: 'Rahul',
+      rejectionNote: 'Floor not mopped',
+      rejectionPhotos: [{ url: '/api/v1/files/a.png', name: 'floor.png' }],
+    })
+    render(
+      <>
+        <ChecklistsPage role="cluster" salons={[salon]} days={{ items: [{ ...summary('submitted'), approval: 'waiting_cluster' }], nextBefore: null }} />
+        <Toaster />
+      </>,
+    )
+    await user.click(screen.getByRole('button', { name: /Edappally/ }))
+    const drawer = within(await screen.findByRole('dialog'))
+    await user.click(drawer.getByRole('tab', { name: 'Approval' }))
+    await user.click(await drawer.findByRole('button', { name: 'Reject' }))
+    const confirm = drawer.getByRole('button', { name: 'Reject checklist' }) as HTMLButtonElement
+    expect(confirm.disabled).toBe(true) // a note is required
+    await user.type(drawer.getByLabelText('Why is it rejected?'), 'Floor not mopped')
+    await user.upload(drawer.getByLabelText('Add photos'), new File(['x'], 'floor.png', { type: 'image/png' }))
+    expect(drawer.getByAltText('floor.png')).toBeTruthy()
+    await user.click(confirm)
+    expect(api.uploadRejectionPhoto).toHaveBeenCalledTimes(1)
+    expect(api.rejectDay).toHaveBeenCalledWith('s1', '2026-12-03', 'Floor not mopped', ['records/c1/a.png'])
+    expect(await drawer.findByText(/Rejected by Rahul/)).toBeTruthy()
+    expect(drawer.getByText('Floor not mopped')).toBeTruthy()
+    expect(drawer.getByRole('list', { name: 'Rejection photos' })).toBeTruthy()
+    expect(drawer.queryByRole('button', { name: 'Approve' })).toBeNull()
+    expect(drawer.queryByRole('button', { name: 'Reject' })).toBeNull()
+    expect(screen.getByText('Checklist rejected')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Edappally/ }).textContent).toContain('Rejected by Rahul')
   })
 
   it('admin sets deadlines in the editor; approvals must close after checklists', async () => {
