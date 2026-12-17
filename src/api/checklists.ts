@@ -35,6 +35,8 @@ export type DayList = {
   /** Set once its manager submitted the list; it is then locked. */
   submittedAt: string | null
   submittedByName: string | null
+  /** What each of the salon's staff and its manager earn once the day is finally approved; null: none. */
+  points: number | null
   items: DayItem[]
 }
 export type Day = DaySummary & {
@@ -44,7 +46,8 @@ export type Day = DaySummary & {
   lists: DayList[]
 }
 
-export type Checklist = { id: string; name: string; items: Array<{ id: string; text: string }> }
+/** `points`: earned per approved day by each of the salon's staff and its manager; null gives none. */
+export type Checklist = { id: string; name: string; points: number | null; items: Array<{ id: string; text: string }> }
 
 const json = (method: string, body: unknown = {}) => ({ method, body: JSON.stringify(body) })
 
@@ -114,7 +117,9 @@ export function listChecklists(): Promise<Checklist[]> {
 
 /** Admin list edits; each returns every list as saved. */
 export const editChecklists = {
-  createList: (name: string, items: string[]) => requestData<Checklist[]>('/checklists', json('POST', { name, items })),
+  createList: (name: string, items: string[], points: number | null = null) =>
+    requestData<Checklist[]>('/checklists', json('POST', points ? { name, items, points } : { name, items })),
+  setPoints: (id: string, points: number | null) => requestData<Checklist[]>(`/checklists/${id}/points`, json('PUT', { points })),
   renameList: (id: string, name: string) => requestData<Checklist[]>(`/checklists/${id}`, json('PATCH', { name })),
   deleteList: (id: string) => requestData<Checklist[]>(`/checklists/${id}`, json('DELETE')),
   orderLists: (ids: string[]) => requestData<Checklist[]>('/checklists/order', json('PUT', { ids })),

@@ -18,7 +18,7 @@ const api = vi.hoisted(() => ({
   getDeadlines: vi.fn(),
   saveDeadlines: vi.fn(),
   listChecklists: vi.fn(),
-  editChecklists: { addItem: vi.fn(), deleteItem: vi.fn(), createList: vi.fn(), renameList: vi.fn(), renameItem: vi.fn(), deleteList: vi.fn(), orderLists: vi.fn(), orderItems: vi.fn() },
+  editChecklists: { addItem: vi.fn(), deleteItem: vi.fn(), createList: vi.fn(), renameList: vi.fn(), renameItem: vi.fn(), deleteList: vi.fn(), orderLists: vi.fn(), orderItems: vi.fn(), setPoints: vi.fn() },
 }))
 vi.mock('@/api/checklists', () => api)
 afterEach(() => vi.clearAllMocks())
@@ -40,7 +40,7 @@ const day = (checked: boolean[], status: Day['status'] = 'in_progress'): Day => 
   fillClosed: status === 'submitted',
   salonId: 's1', salonName: 'Edappally', date: '2026-12-03', status, managerName: 'Anjali', submittedAt: status === 'submitted' ? '2026-12-03T04:12:00Z' : null,
   submittedByName: status === 'submitted' ? 'Anjali' : null, done: checked.filter(Boolean).length, total: checked.length,
-  lists: [{ id: 'l1', name: 'Hygiene', submittedAt: status === 'submitted' ? '2026-12-03T04:12:00Z' : null, submittedByName: status === 'submitted' ? 'Anjali' : null, items: checked.map((c, i) => ({ id: `i${i}`, text: `Item ${i}`, checked: c })) }],
+  lists: [{ id: 'l1', name: 'Hygiene', points: null, submittedAt: status === 'submitted' ? '2026-12-03T04:12:00Z' : null, submittedByName: status === 'submitted' ? 'Anjali' : null, items: checked.map((c, i) => ({ id: `i${i}`, text: `Item ${i}`, checked: c })) }],
 })
 const summary = (status: DaySummary['status'], date = '2026-12-03'): DaySummary => ({
   ...approvals,
@@ -148,6 +148,40 @@ describe('cluster manager and admin', () => {
     await user.click(drawer.getByRole('button', { name: 'Add' }))
     expect(api.editChecklists.addItem).toHaveBeenCalledWith('l1', 'Bins emptied')
     expect(await drawer.findByText('Bins emptied')).toBeTruthy()
+  })
+
+  it('admin gives a checklist points, takes them off, and is told when they are not a whole number', async () => {
+    const user = userEvent.setup()
+    const list = { id: 'l1', name: 'Hygiene', points: null, items: [{ id: 'a', text: 'Floor cleaned' }] }
+    api.listChecklists.mockResolvedValue([list])
+    api.editChecklists.setPoints.mockResolvedValueOnce([{ ...list, points: 10 }]).mockResolvedValueOnce([list])
+    render(<ChecklistsPage role="admin" salons={[salon]} days={{ items: [], nextBefore: null }} />)
+    expect(await screen.findByText('No points')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Points for Hygiene' }))
+    const field = screen.getByRole('textbox', { name: 'Points for Hygiene' })
+    await user.type(field, '2.5')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(/whole number from 1 to 1000/)).toBeTruthy()
+    expect(api.editChecklists.setPoints).not.toHaveBeenCalled()
+    await user.clear(field)
+    await user.type(field, '10')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(api.editChecklists.setPoints).toHaveBeenCalledWith('l1', 10)
+    expect(await screen.findByText('10 pts')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Points for Hygiene' }))
+    await user.clear(screen.getByRole('textbox', { name: 'Points for Hygiene' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(api.editChecklists.setPoints).toHaveBeenLastCalledWith('l1', null)
+    expect(await screen.findByText('No points')).toBeTruthy()
+  })
+
+  it('the manager sees what each checklist is worth', () => {
+    const worth = day([false, false])
+    worth.lists[0]!.points = 10
+    render(<ChecklistsPage role="manager" salons={[salon]} today={worth} />)
+    expect(screen.getByRole('button', { name: /Hygiene/ }).textContent).toContain('+10 pts')
   })
 
   it('salons can be chosen together; the button shows only the count', async () => {

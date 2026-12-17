@@ -16,7 +16,9 @@ import { FaRegPenToSquare } from 'react-icons/fa6'
 import { Alert } from '@/defaultcomponents/alert'
 import { ThemeToggle } from '@/defaultcomponents/theme-toggle'
 import { isDisabledMenu, menuLabel, screensFor, sidebarFor, type ScreenPath } from '@/lib/menus'
+import { getMyPoints, pointsLabel } from '@/api/points'
 import { ApiError, logout, type Actor, type Role } from '@/api/session'
+import { useLoad } from '@/lib/use-load'
 import { ChangePasswordDrawer } from './change-password-drawer'
 import { MenuGlyph } from './menu-glyph'
 
@@ -144,6 +146,8 @@ export function AppShell({ actor }: AppShellProps) {
   const pageTitle = current?.label ?? 'Salon Manager'
   const unallocated =
     (actor.role === 'manager' || actor.role === 'staff') && actor.salonIds.length === 0
+  // Everyone but admin earns points; this month's total, read again on each page change.
+  const points = useLoad(actor.role === 'admin' ? null : `points:${pathname}`, () => getMyPoints())
 
   const account = (
     <div className="shell-account">
@@ -160,6 +164,11 @@ export function AppShell({ actor }: AppShellProps) {
             <span aria-hidden="true"> · </span>
             {salonSummary(actor)}
           </span>
+          {points.data && (
+            <span className="shell-account__points" title="Points earned this month">
+              {pointsLabel(points.data.total)} this month
+            </span>
+          )}
         </span>
       </div>
       <div className="shell-account__actions">

@@ -2,20 +2,29 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { Input } from '@ui-sdk/react/input'
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Award, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { editChecklists, listChecklists, type Checklist } from '@/api/checklists'
+import { pointsLabel } from '@/api/points'
 import { ApiError } from '@/api/session'
 import { Alert } from '@/defaultcomponents/alert'
 import { Loader } from '@/defaultcomponents/loader'
 import { useLoad } from '@/lib/use-load'
 import { DeadlinesForm } from './deadlines-form'
 
-/** What is open for typing: a rename, a new item in a list, or a new checklist. */
+/** What is open for typing: a rename, a new item in a list, a list's points, or a new checklist. */
 type Editing =
   | { kind: 'list' | 'item'; id: string; text: string }
   | { kind: 'add'; id: string; text: string }
-  | { kind: 'new'; id: 'new'; text: string; item: string }
+  | { kind: 'points'; id: string; text: string }
+  | { kind: 'new'; id: 'new'; text: string; item: string; points: string }
   | null
+
+/** '' is no points; else a whole number 1–1000, or undefined when it is not one. */
+function parsePoints(text: string): number | null | undefined {
+  const value = text.trim()
+  if (!value) return null
+  return /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 1000 ? Number(value) : undefined
+}
 
 function move<T>(values: T[], index: number, by: number): T[] {
   const next = [...values]
@@ -76,13 +85,28 @@ export function ChecklistEditor() {
 
   function save(event: FormEvent) {
     event.preventDefault()
+    if (editing?.kind === 'points') {
+      const points = parsePoints(editing.text)
+      if (points === undefined) {
+        setError('Points are a whole number from 1 to 1000. Leave it empty for no points.')
+        return
+      }
+      void run(() => editChecklists.setPoints(editing.id, points))
+      return
+    }
     if (!editing || !editing.text.trim()) return
     const { kind, id, text } = editing
     if (kind === 'list') void run(() => editChecklists.renameList(id, text))
     else if (kind === 'item') void run(() => editChecklists.renameItem(id, text))
     else if (kind === 'add') void run(() => editChecklists.addItem(id, text))
-    else if (editing.kind === 'new' && editing.item.trim())
-      void run(() => editChecklists.createList(text, [editing.item]))
+    else if (editing.kind === 'new' && editing.item.trim()) {
+      const points = parsePoints(editing.points)
+      if (points === undefined) {
+        setError('Points are a whole number from 1 to 1000. Leave it empty for no points.')
+        return
+      }
+      void run(() => editChecklists.createList(text, [editing.item], points))
+    }
   }
 
   const form = (label: string, max: number, submit: string) =>
@@ -103,6 +127,17 @@ export function ChecklistEditor() {
             maxLength={200}
             value={editing.item}
             onChange={(event) => setEditing({ ...editing, item: event.target.value })}
+            disabled={pending}
+          />
+        )}
+        {editing.kind === 'new' && (
+          <Input
+            aria-label="Points (optional)"
+            placeholder="Points (optional)"
+            inputMode="numeric"
+            maxLength={4}
+            value={editing.points}
+            onChange={(event) => setEditing({ ...editing, points: event.target.value })}
             disabled={pending}
           />
         )}
@@ -148,10 +183,46 @@ export function ChecklistEditor() {
             <section key={list.id} className="drawer-card checklist-editor__card" aria-label={list.name}>
               {editing?.kind === 'list' && editing.id === list.id ? (
                 <div className="list-editor__head">{form('Checklist name', 80, 'Save')}</div>
+              ) : editing?.kind === 'points' && editing.id === list.id ? (
+                <div className="list-editor__head">
+                  <form className="list-editor__form" onSubmit={save}>
+                    <Input
+                      aria-label={`Points for ${list.name}`}
+                      placeholder="No points"
+                      inputMode="numeric"
+                      autoFocus
+                      maxLength={4}
+                      value={editing.text}
+                      onChange={(event) => setEditing({ ...editing, text: event.target.value })}
+                      disabled={pending}
+                    />
+                    <p className="list-editor__hint">Each staff member and the manager earn these for a day once it is approved. Leave it empty for none.</p>
+                    <div className="list-editor__form-actions">
+                      <Button className="btn drawer-action" data-variant="neutral" type="button" onClick={() => setEditing(null)} disabled={pending}>
+                        Cancel
+                      </Button>
+                      <Button className="btn drawer-action" data-variant="primary" type="submit" disabled={pending}>
+                        Save
+                      </Button>
+                    </div>
+                  </form>
+                </div>
               ) : (
                 <h3 className="drawer-card__title list-editor__head">
-                  <span className="list-editor__name">{list.name}</span>
+                  <span className="list-editor__name">
+                    {list.name}
+                    <span className="list-editor__points" data-none={list.points ? undefined : true}>
+                      {list.points ? pointsLabel(list.points) : 'No points'}
+                    </span>
+                  </span>
                   <span className="list-editor__tools">
+                    <Tool
+                      label={`Points for ${list.name}`}
+                      disabled={busy}
+                      onClick={() => setEditing({ kind: 'points', id: list.id, text: list.points ? String(list.points) : '' })}
+                    >
+                      <Award aria-hidden="true" size={15} />
+                    </Tool>
                     <Tool
                       label={`Move ${list.name} up`}
                       disabled={busy || listIndex === 0}
@@ -290,7 +361,7 @@ export function ChecklistEditor() {
                   data-variant="primary"
                   type="button"
                   disabled={busy}
-                  onClick={() => setEditing({ kind: 'new', id: 'new', text: '', item: '' })}
+                  onClick={() => setEditing({ kind: 'new', id: 'new', text: '', item: '', points: '' })}
                 >
                   <Plus aria-hidden="true" size={16} /> New checklist
                 </Button>
