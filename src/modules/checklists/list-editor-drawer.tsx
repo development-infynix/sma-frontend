@@ -2,7 +2,8 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { Input } from '@ui-sdk/react/input'
-import { ArrowDown, ArrowUp, Award, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Award, ChevronRight, CircleCheck, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { MdChecklist } from 'react-icons/md'
 import { editChecklists, listChecklists, type Checklist } from '@/api/checklists'
 import { pointsLabel } from '@/api/points'
 import { ApiError } from '@/api/session'
@@ -25,6 +26,9 @@ function parsePoints(text: string): number | null | undefined {
   if (!value) return null
   return /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 1000 ? Number(value) : undefined
 }
+
+/** Items a card shows; the rest are in its drawer. */
+const PREVIEW_ITEMS = 5
 
 function move<T>(values: T[], index: number, by: number): T[] {
   const next = [...values]
@@ -69,6 +73,9 @@ export function ChecklistEditor() {
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<Editing>(null)
   const [deleting, setDeleting] = useState<Checklist | null>(null)
+  // The checklist open in the drawer, by id, so it shows each save.
+  const [openId, setOpenId] = useState<string | null>(null)
+  const openIndex = lists?.findIndex((list) => list.id === openId) ?? -1
 
   async function run(change: () => Promise<Checklist[]>): Promise<void> {
     setPending(true)
@@ -148,22 +155,9 @@ export function ChecklistEditor() {
 
   const busy = pending || editing !== null
 
-  return (
-    <div className="checklist-editor">
-      <p className="checklist-editor__intro">
-        What every salon manager ticks daily. Changes reach every salon from its next new day; days already started keep their items.
-      </p>
-      {(error ?? loaded.error) && (
-        <p className="user-form__error" role="alert">
-          {error ?? loaded.error}
-        </p>
-      )}
-      {!lists ? (
-        !loaded.error && <Loader fill label="Loading checklists…" />
-      ) : (
-        <div className="checklist-editor__grid">
-          {lists.map((list, listIndex) => (
-            <section key={list.id} className="drawer-card checklist-editor__card" aria-label={list.name}>
+  /** The open checklist, everything editable: its name, order and deletion, each item and its points. */
+  const editorFor = (lists: Checklist[], list: Checklist, listIndex: number) => (
+            <section className="drawer-card checklist-editor__card" aria-label={list.name}>
               {editing?.kind === 'list' && editing.id === list.id ? (
                 <div className="list-editor__head">{form('Checklist name', 80, 'Save')}</div>
               ) : (
@@ -245,10 +239,8 @@ export function ChecklistEditor() {
                       </form>
                     ) : (
                       <>
-                        <span className="list-editor__text">
-                          {item.text}
-                          {item.points && <span className="list-editor__points">{pointsLabel(item.points)}</span>}
-                        </span>
+                        <span className="list-editor__text">{item.text}</span>
+                        {item.points && <span className="list-editor__points list-editor__item-points">{pointsLabel(item.points)}</span>}
                         <span className="list-editor__tools">
                           <Tool
                             label={`Points for "${item.text}"`}
@@ -332,13 +324,88 @@ export function ChecklistEditor() {
                 </li>
               </ul>
             </section>
-          ))}
-          <section className="drawer-card checklist-editor__card checklist-editor__new" aria-labelledby="new-list-title">
-            <h3 id="new-list-title" className="drawer-card__title list-editor__head">Add a checklist</h3>
+  )
+
+  return (
+    <div className="checklist-editor">
+      <p className="checklist-editor__intro">
+        What every salon manager ticks daily. Changes reach every salon from its next new day; days already started keep their items.
+      </p>
+      {((openIndex < 0 ? error : null) ?? loaded.error) && (
+        <p className="user-form__error" role="alert">
+          {(openIndex < 0 ? error : null) ?? loaded.error}
+        </p>
+      )}
+      {!lists ? (
+        !loaded.error && <Loader fill label="Loading checklists…" />
+      ) : (
+        <div className="checklist-editor__grid">
+          {lists.map((list) => {
+            const shown = list.items.slice(0, PREVIEW_ITEMS)
+            const more = list.items.length - shown.length
+            return (
+              <section key={list.id} className="checklist-card" aria-label={list.name}>
+                <header className="checklist-card__head">
+                  <span className="checklist-card__icon" aria-hidden="true">
+                    <MdChecklist size={20} />
+                  </span>
+                  <span className="checklist-card__title">
+                    <h3 className="checklist-card__name">{list.name}</h3>
+                    <span className="checklist-card__count">
+                      {list.items.length} item{list.items.length === 1 ? '' : 's'}
+                    </span>
+                  </span>
+                  <span className="checklist-card__points" data-none={list.points ? undefined : true} title="The sum of its items' points">
+                    {list.points ? pointsLabel(list.points) : 'No points'}
+                  </span>
+                </header>
+                <ul className="checklist-card__items" data-fade={more > 0 || undefined}>
+                  {shown.map((item) => (
+                    <li key={item.id} className="checklist-card__item">
+                      <CircleCheck aria-hidden="true" size={15} />
+                      <span className="checklist-card__text">{item.text}</span>
+                    </li>
+                  ))}
+                </ul>
+                <footer className="checklist-card__foot">
+                  <span className="checklist-card__more">{more > 0 ? `+${more} more` : ''}</span>
+                  <button
+                    className="checklist-card__view"
+                    type="button"
+                    aria-label={`View ${list.name}`}
+                    onClick={() => {
+                      setEditing(null)
+                      setError(null)
+                      setOpenId(list.id)
+                    }}
+                  >
+                    View
+                    <ChevronRight aria-hidden="true" size={16} />
+                  </button>
+                </footer>
+              </section>
+            )
+          })}
+          <section className="checklist-card checklist-card--new" aria-labelledby="new-list-title">
             {editing?.kind === 'new' ? (
-              <div className="list-editor__item">{form('Checklist name', 80, 'Add checklist')}</div>
+              <>
+                <header className="checklist-card__head">
+                  <span className="checklist-card__icon" aria-hidden="true">
+                    <Plus size={20} />
+                  </span>
+                  <span className="checklist-card__title">
+                    <h3 id="new-list-title" className="checklist-card__name">Add a checklist</h3>
+                    <span className="checklist-card__count">A name and its first item</span>
+                  </span>
+                </header>
+                <div className="checklist-card__form">{form('Checklist name', 80, 'Add checklist')}</div>
+              </>
             ) : (
               <div className="checklist-editor__new-body">
+                <span className="checklist-card__icon checklist-card__icon--big" aria-hidden="true">
+                  <Plus size={24} />
+                </span>
+                <h3 id="new-list-title" className="checklist-card__name">Add a checklist</h3>
                 <p>For example: retail display, customer feedback calls, equipment maintenance.</p>
                 <Button
                   className="btn drawer-action"
@@ -354,6 +421,35 @@ export function ChecklistEditor() {
           </section>
         </div>
       )}
+      <Drawer
+        side="right"
+        open={openIndex >= 0}
+        onOpenChange={(next) => {
+          if (!next) {
+            setOpenId(null)
+            setEditing(null)
+            setError(null)
+          }
+        }}
+      >
+        <DrawerBackdrop className="shell-drawer__backdrop" />
+        <DrawerContent className="user-drawer">
+          <div className="user-drawer__head user-drawer__head--compact">
+            <DrawerTitle className="user-drawer__title">{lists?.[openIndex]?.name ?? 'Checklist'}</DrawerTitle>
+            <DrawerClose className="shell-icon-button" aria-label="Close" title="Close">
+              <X aria-hidden="true" size={20} />
+            </DrawerClose>
+          </div>
+          <div className="user-drawer__body">
+            {error && (
+              <p className="user-form__error" role="alert">
+                {error}
+              </p>
+            )}
+            {lists && openIndex >= 0 && editorFor(lists, lists[openIndex]!, openIndex)}
+          </div>
+        </DrawerContent>
+      </Drawer>
       <Alert
         open={deleting !== null}
         onOpenChange={(next) => {
@@ -365,7 +461,10 @@ export function ChecklistEditor() {
         pendingLabel="Deleting…"
         tone="danger"
         onConfirm={async () => {
-          if (deleting) loaded.set(await editChecklists.deleteList(deleting.id))
+          if (deleting) {
+            loaded.set(await editChecklists.deleteList(deleting.id))
+            setOpenId(null)
+          }
         }}
       />
     </div>

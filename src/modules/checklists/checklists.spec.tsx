@@ -139,9 +139,11 @@ describe('cluster manager and admin', () => {
     api.listChecklists.mockResolvedValue([{ id: 'l1', name: 'Hygiene', items: [{ id: 'a', text: 'Floor cleaned' }] }])
     api.editChecklists.addItem.mockResolvedValue([{ id: 'l1', name: 'Hygiene', items: [{ id: 'a', text: 'Floor cleaned' }, { id: 'b', text: 'Bins emptied' }] }])
     render(<ChecklistsPage role="admin" salons={[salon]} days={{ items: [], nextBefore: null }} />)
-    // The lists are the Checklists tab itself (no drawer).
-    const drawer = screen
-    expect(await drawer.findByText('Floor cleaned')).toBeTruthy()
+    // The card shows the items, view only; View opens the drawer that edits them.
+    expect(await screen.findByText('Floor cleaned')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Delete "Floor cleaned"' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'View Hygiene' }))
+    const drawer = within(await screen.findByRole('dialog'))
     expect(drawer.getByRole('button', { name: 'Delete "Floor cleaned"' }).hasAttribute('disabled')).toBe(true)
     await user.click(drawer.getByRole('button', { name: /Add item/ }))
     await user.type(drawer.getByRole('textbox', { name: 'New item for Hygiene' }), 'Bins emptied')
@@ -157,8 +159,10 @@ describe('cluster manager and admin', () => {
     api.listChecklists.mockResolvedValue([{ ...list, points: 4 }])
     api.editChecklists.setItemPoints.mockResolvedValueOnce([pointed]).mockResolvedValueOnce([{ ...list, points: 4 }])
     render(<ChecklistsPage role="admin" salons={[salon]} days={{ items: [], nextBefore: null }} />)
-    const card = within(await screen.findByRole('region', { name: 'Hygiene' }))
-    expect(card.getAllByText('4 pts')).toHaveLength(2) // the item and the checklist's sum
+    const preview = within(await screen.findByRole('region', { name: 'Hygiene' }))
+    expect(preview.getAllByText('4 pts')).toHaveLength(1) // the card shows only the checklist's sum
+    await user.click(preview.getByRole('button', { name: 'View Hygiene' }))
+    const card = within(await screen.findByRole('dialog'))
 
     await user.click(card.getByRole('button', { name: 'Points for "Floor cleaned"' }))
     const field = card.getByRole('textbox', { name: 'Points for "Floor cleaned"' })
@@ -177,6 +181,16 @@ describe('cluster manager and admin', () => {
     await user.click(card.getByRole('button', { name: 'Save' }))
     expect(api.editChecklists.setItemPoints).toHaveBeenLastCalledWith('a', null)
     expect(await card.findAllByText('4 pts')).toHaveLength(2)
+  })
+
+  it('a checklist card shows five items at most and says how many more', async () => {
+    const items = Array.from({ length: 7 }, (_, i) => ({ id: `x${i}`, text: `Step ${i + 1}`, points: null }))
+    api.listChecklists.mockResolvedValue([{ id: 'l1', name: 'Opening', points: null, items }])
+    render(<ChecklistsPage role="admin" salons={[salon]} days={{ items: [], nextBefore: null }} />)
+    const card = within(await screen.findByRole('region', { name: 'Opening' }))
+    expect(card.getAllByRole('listitem')).toHaveLength(5)
+    expect(card.queryByText('Step 6')).toBeNull()
+    expect(card.getByText('+2 more')).toBeTruthy()
   })
 
   it('the manager sees what each checklist is worth', () => {
