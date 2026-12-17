@@ -9105,3 +9105,146 @@ button.image-field__action:hover {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* The checklist drawer: a form, no cards inside. Name and place, then the items as rows (text,
+   points typed in place, tools), then Add; Delete in the footer. */
+.checklist-drawer {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.checklist-drawer__form {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.checklist-drawer__inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.checklist-drawer__inline > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.checklist-drawer__order {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.checklist-drawer__order strong {
+  color: var(--ink);
+}
+
+.checklist-drawer__section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.checklist-drawer__section-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 650;
+}
+
+.checklist-drawer__section-head span {
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.checklist-drawer__hint {
+  margin: calc(var(--space-2) * -1) 0 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.checklist-drawer__items {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checklist-drawer__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.checklist-drawer__item:first-child {
+  border-top: 1px solid var(--line);
+}
+
+.checklist-drawer__text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.checklist-drawer__rename {
+  flex: 1;
+}
+
+/* Points typed in place: a small field with "pts" after it; set points read in the accent. */
+.checklist-drawer__points {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.checklist-drawer__points input {
+  width: 48px;
+  min-height: 32px;
+  padding: 0 6px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.checklist-drawer__points[data-set] input {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.checklist-drawer__item .list-editor__tools {
+  flex: 0 0 auto;
+  gap: 0;
+}
+
+.checklist-drawer__add {
+  margin-top: calc(var(--space-2) * -1);
+}
+
+.checklist-drawer__foot {
+  justify-content: flex-start;
+}
+
+.checklist-drawer__add .btn, .checklist-drawer__name .btn {
+  align-self: stretch;
+  min-height: 40px;
+}
