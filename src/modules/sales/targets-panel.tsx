@@ -82,6 +82,8 @@ export function TargetsPanel({ actor, actions }: { actor: Actor; actions: HTMLEl
           />
         </div>
       ) : (
+        <div className="sales-board">
+        <TargetTiles salons={data.salons} />
         <div className="day-cards sales-targets">
           {groups.map((group) => (
             <section key={group.cluster ?? '__none__'} className="day-cards__group" aria-label={group.cluster ?? 'Salons with no cluster'}>
@@ -102,6 +104,7 @@ export function TargetsPanel({ actor, actions }: { actor: Actor; actions: HTMLEl
               </ul>
             </section>
           ))}
+        </div>
         </div>
       )}
 
@@ -128,6 +131,50 @@ export function TargetsPanel({ actor, actions }: { actor: Actor; actions: HTMLEl
         }}
       />
     </>
+  )
+}
+
+/** A tile's bar: the share done, full at 100% (the figure beside it does not stop there). */
+function TileBar({ done, of, label }: { done: number; of: number; label: string }) {
+  const percent = of ? Math.round((done / of) * 100) : 0
+  return (
+    <span className="sales-tile__meter">
+      <span className="sales-card__bar" data-done={percent >= 100 || undefined} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(percent, 100)}>
+        <span style={{ width: `${Math.min(percent, 100)}%` }} />
+      </span>
+      <span className="sales-card__percent">{of ? `${percent}%` : '—'}</span>
+    </span>
+  )
+}
+
+/** The month in four tiles, stacked on the left beside the salon cards, each with its progress. */
+function TargetTiles({ salons }: { salons: TargetSalon[] }) {
+  // A backend from before the split sends no service, product or count: those read as 0, never NaN.
+  const sum = (pick: (salon: TargetSalon) => number) => salons.reduce((total, salon) => total + (pick(salon) || 0), 0)
+  const service = sum((salon) => salon.service)
+  const product = sum((salon) => salon.product)
+  const serviceDone = sum((salon) => salon.achievedService)
+  const productDone = sum((salon) => salon.achievedProduct)
+  const collected = sum((salon) => salon.achieved)
+  const payments = sum((salon) => salon.payments)
+  const assigned = salons.filter((salon) => salon.service + salon.product > 0).length
+  const tiles = [
+    { label: 'Total service target', value: rupees(service), done: serviceDone, of: service, note: `${rupees(serviceDone)} collected till now` },
+    { label: 'Total product target', value: rupees(product), done: productDone, of: product, note: `${rupees(productDone)} collected till now` },
+    { label: 'Assigned salons', value: `${assigned} of ${salons.length}`, done: assigned, of: salons.length, note: assigned === salons.length ? 'Every salon has a target' : `${salons.length - assigned} without a target` },
+    { label: 'Total collection', value: rupees(collected), done: collected, of: service + product, note: `${payments} payment${payments === 1 ? '' : 's'} · of ${rupees(service + product)} target` },
+  ]
+  return (
+    <ul className="sales-tiles" aria-label="Month totals">
+      {tiles.map((tile) => (
+        <li key={tile.label} className="leaves-tile sales-tile">
+          <span className="leaves-tile__label">{tile.label}</span>
+          <span className="leaves-tile__value">{tile.value}</span>
+          <TileBar done={tile.done} of={tile.of} label={tile.label} />
+          <span className="sales-tile__note">{tile.note}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
 

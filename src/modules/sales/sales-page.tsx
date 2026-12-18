@@ -7,8 +7,8 @@ import { useStoredTab } from '@/lib/stored-tab'
 import { PaymentsPanel } from './payments-panel'
 import { TargetsPanel } from './targets-panel'
 
-/** Payments first (the daily tab), then Targets. */
-const ORDER: SalesTab[] = ['sales:payments', 'sales:targets']
+/** Targets first (on the left), then Payments. */
+const ORDER: SalesTab[] = ['sales:targets', 'sales:payments']
 
 /**
  * Sales (sales-module.md): one bar, as Clients and Checklists: the tabs this person has on the left,

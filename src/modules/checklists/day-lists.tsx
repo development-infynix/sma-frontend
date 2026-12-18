@@ -1,6 +1,7 @@
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
 import { Check } from 'lucide-react'
 import type { Day } from '@/api/checklists'
+import { pointsLabel } from '@/api/points'
 import { formatTime } from '@/lib/dates'
 
 type DayListsProps = {
@@ -30,7 +31,10 @@ export function DayLists({ day, onTick, busy, stacked = false }: DayListsProps) 
         return (
           <section key={list.id} className="drawer-card" aria-labelledby={`list-${list.id}`}>
             <h3 id={`list-${list.id}`} className="drawer-card__title day-lists__title">
-              <span>{list.name}</span>
+              <span>
+                {list.name}
+                {list.points && <span className="list-card__points">+{pointsLabel(list.points)}</span>}
+              </span>
               <span className="data-table__num">
                 {done}/{list.items.length}
               </span>
@@ -54,6 +58,7 @@ export function DayLists({ day, onTick, busy, stacked = false }: DayListsProps) 
                       </CheckboxIndicator>
                     </Checkbox>
                     <span>{item.text}</span>
+{item.points && <span className="day-item__points">+{pointsLabel(item.points)}</span>}
                   </label>
                 </li>
               ))}

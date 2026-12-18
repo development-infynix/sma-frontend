@@ -137,6 +137,8 @@ export function historyLabel(entry: HistoryEntry, type: EventType): string {
       if (type === 'task') return `Assigned to ${String(meta.assigneeName ?? 'someone')}, due ${day(meta.deadline)}`
       if (type === 'meeting') return 'Meeting created'
       return entry.toStatus === 'published' ? 'Notice published' : 'Event posted'
+    case 'acknowledged':
+      return 'Acknowledged'
     case 'hold':
       return `Put on hold until ${day(meta.until)}`
     case 'request_extension':

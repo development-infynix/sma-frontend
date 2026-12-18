@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Role, SalonSummary } from '@/api/session'
 import type { UserRow } from '@/api/users'
 import { UserDetailsDrawer } from './user-details-drawer'
+import type { Actor } from '@/api/session'
 import type { Viewer } from './viewer'
 
 const roleLabel: Record<Role, string> = {
@@ -22,12 +23,15 @@ function plural(count: number, one: string, many: string) {
  * row (or card) opens the user's details; the name is a button for keyboard users.
  */
 export function UsersTable({
+  actor,
   viewer = 'admin',
   staffOnly = viewer === 'manager',
   users,
   salons = [],
   onUserUpdated,
 }: {
+  /** The signed-in person: a user's drawer shows their off days for them. */
+  actor?: Actor
   /** Who is looking; a cluster manager gets fewer controls (BR-39). */
   viewer?: Viewer
   /** The list holds staff only, so it says staff instead of users. */
@@ -109,6 +113,7 @@ export function UsersTable({
       </div>
       {/* One drawer: it swaps itself into edit mode, then back. */}
       <UserDetailsDrawer
+        actor={actor}
         viewer={viewer}
         user={selected}
         salons={salons}

@@ -29,25 +29,31 @@ vi.mock('@/api/session', async (importOriginal) => {
 })
 
 const expectedNavigation: Record<Role, string[]> = {
-  hr: ['Off days'],
-  staff: ['Calendar'],
+  hr: ['Leaves'],
+  staff: ['Tasks & meetings', 'Rewards'],
   manager: [
-    'Sales',
-    'Calendar',
+    'Sales & targets',
+    'Tasks & meetings',
+    'Rewards',
     'Staff',
   ],
   cluster: [
-    'Sales',
-    'Calendar',
+    'Sales & targets',
+    'Tasks & meetings',
+    'Rewards',
+    'Incentives',
     'Salons & Staffs',
   ],
   admin: [
-    'Sales',
+    'Sales & targets',
     'Clients',
-    'Calendar',
+    'Tasks & meetings',
+    'Notices',
     'Checklists',
     'Reports',
-    'Off days',
+    'Leaves',
+    'Rewards',
+    'Incentives',
     'Settings',
   ],
 }
@@ -107,7 +113,7 @@ describe('authenticated routes', () => {
       )
       expect(links).toEqual(expectedNavigation[role])
       const greyed = Array.from(nav.querySelectorAll('[aria-disabled="true"]')).map((item) => item.textContent)
-      expect(greyed).toEqual({ staff: [], manager: ['Deep clean', 'Contests'] }[role as string] ?? ['Dashboard', 'Deep clean', 'Contests', 'Incentives'])
+      expect(greyed).toEqual({ staff: [], manager: ['Deep clean', 'Contests'] }[role as string] ?? ['Dashboard', 'Deep clean', 'Contests'])
     },
   )
 
@@ -163,7 +169,7 @@ describe('authenticated routes', () => {
     const router = await openRole('manager', ['salon-1'], ['sales', 'contests'])
     expect(router.state.location.pathname).toBe('/sales')
     const links = Array.from(screen.getByRole('navigation', { name: 'Primary navigation' }).querySelectorAll('a'))
-    expect(links.map((link) => link.textContent)).toEqual(['Sales', 'Staff'])
+    expect(links.map((link) => link.textContent)).toEqual(['Sales & targets', 'Rewards', 'Staff'])
     for (const to of ['/calendar', '/reports', '/contests'] as const) {
       await router.navigate({ to })
       expect(router.state.location.pathname).toBe('/sales')
@@ -213,8 +219,8 @@ describe('authenticated routes', () => {
     await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
     const rail = screen.getByRole('navigation', { name: 'Primary navigation' })
 
-    await user.hover(within(rail).getByRole('link', { name: 'Sales' }))
-    expect((await screen.findByRole('tooltip')).textContent).toBe('Sales')
+    await user.hover(within(rail).getByRole('link', { name: 'Sales & targets' }))
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Sales & targets')
 
     await user.click(screen.getByRole('button', { name: 'Expand sidebar' }))
     await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())

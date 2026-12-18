@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { MdCheckCircle, MdChecklist } from 'react-icons/md'
 import type { Day } from '@/api/checklists'
+import { pointsLabel } from '@/api/points'
 import { EmptyState } from '@/defaultcomponents/empty-state'
 import { ListTickDrawer } from './list-tick-drawer'
 
@@ -45,6 +46,7 @@ export function TodayChecklist({ day, onDay }: { day: Day; onDay: (day: Day) => 
                   {sent || complete ? <MdCheckCircle size={22} /> : <MdChecklist size={22} />}
                 </span>
                 <span className="role-card__name">{list.name}</span>
+                {list.points && <span className="list-card__points">+{pointsLabel(list.points)}</span>}
                 <span className="role-card__meta">
                   {sent ? 'Submitted' : day.status === 'exempt' ? 'Off day' : closed ? 'Closed, not submitted' : complete ? 'All ticked, ready to submit' : `${list.items.length - done} left`}
                 </span>

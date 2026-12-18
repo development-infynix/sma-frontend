@@ -31,6 +31,7 @@ export const Route = createFileRoute('/_authed/settings')({
     if (actor.role === 'manager') {
       return (
         <StaffPage
+          actor={actor}
           staff={users.filter((user) => user.role === 'staff')}
           salonName={bootstrap.salons[0]?.name ?? ''}
           onStaffCreated={reload}
@@ -40,6 +41,7 @@ export const Route = createFileRoute('/_authed/settings')({
     }
     return (
       <SettingsPage
+        actor={actor}
         viewer={actor.role === 'cluster' ? 'cluster' : 'admin'}
         users={users}
         salons={bootstrap.salons}

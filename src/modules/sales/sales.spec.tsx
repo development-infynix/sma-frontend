@@ -77,8 +77,8 @@ const view = (over: Partial<TargetsView> = {}): TargetsView => ({
   targetCloseDay: 5,
   hasAny: true,
   salons: [
-    { id: 's1', name: 'Edappally', managerName: 'Anjali Krishnan', clusterId: 'c1', clusterName: 'Rahul Menon', service: 600000, product: 100000, achieved: 0 },
-    { id: 's2', name: 'Kakkanad', managerName: 'Fathima Rasheed', clusterId: 'c1', clusterName: 'Rahul Menon', service: 200000, product: 0, achieved: 0 },
+    { id: 's1', name: 'Edappally', managerName: 'Anjali Krishnan', clusterId: 'c1', clusterName: 'Rahul Menon', service: 600000, product: 100000, achieved: 350000, achievedService: 300000, achievedProduct: 50000, payments: 12 },
+    { id: 's2', name: 'Kakkanad', managerName: 'Fathima Rasheed', clusterId: 'c1', clusterName: 'Rahul Menon', service: 200000, product: 0, achieved: 0, achievedService: 0, achievedProduct: 0, payments: 0 },
   ],
   ...over,
 })
@@ -108,6 +108,19 @@ const page = (items: Payment[]): PaymentPage => ({
 })
 
 describe('Sales targets', () => {
+  it('shows the month in four totals beside the salon cards', async () => {
+    api.getTargets.mockResolvedValue(view())
+    render(<SalesPage actor={admin} salons={salons} />)
+    const totals = within(await screen.findByRole('list', { name: 'Month totals' }))
+    expect(totals.getByText('Total service target').nextSibling?.textContent).toBe('₹8,00,000')
+    expect(totals.getByText('Total product target').nextSibling?.textContent).toBe('₹1,00,000')
+    expect(totals.getByText('Assigned salons').nextSibling?.textContent).toBe('2 of 2')
+    expect(totals.getByText('Total collection').nextSibling?.textContent).toBe('₹3,50,000')
+    expect(totals.getByText('12 payments · of ₹9,00,000 target')).toBeTruthy()
+    expect(totals.getByText('₹3,00,000 collected till now')).toBeTruthy()
+    expect(totals.getByRole('progressbar', { name: 'Total service target' }).getAttribute('aria-valuenow')).toBe('38')
+  })
+
   it('sets the salon manager’s and the staff target; the salon target is manager + staff × staff count', async () => {
     api.getTargets.mockResolvedValue(view())
     api.getRoles.mockResolvedValue(roles({ manager: role({ service: 200000, product: 20000 }), staff: role({ service: 150000 }) }))
@@ -260,11 +273,11 @@ describe('Sales tabs', () => {
     api.getTargets.mockResolvedValue(view())
     const user = userEvent.setup()
     const first = render(<SalesPage actor={admin} salons={salons} />)
-    expect(screen.getByRole('tab', { name: 'Payments' }).getAttribute('aria-selected')).toBe('true')
-    await user.click(screen.getByRole('tab', { name: 'Targets' }))
+    expect(screen.getByRole('tab', { name: 'Targets' }).getAttribute('aria-selected')).toBe('true')
+    await user.click(screen.getByRole('tab', { name: 'Payments' }))
     first.unmount()
 
     render(<SalesPage actor={admin} salons={salons} />)
-    expect(screen.getByRole('tab', { name: 'Targets' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('tab', { name: 'Payments' }).getAttribute('aria-selected')).toBe('true')
   })
 })

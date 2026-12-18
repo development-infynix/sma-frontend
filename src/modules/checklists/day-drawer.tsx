@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
-import { Check, X } from 'lucide-react'
-import { approveDay, getDay, type Day, type DaySummary } from '@/api/checklists'
+import { Check, ImagePlus, X } from 'lucide-react'
+import { approveDay, getDay, rejectDay, uploadRejectionPhoto, type Day, type DaySummary } from '@/api/checklists'
+import { ApiError } from '@/api/session'
 import type { Role } from '@/api/session'
 import { Alert } from '@/defaultcomponents/alert'
 import { EmptyState } from '@/defaultcomponents/empty-state'
@@ -14,13 +15,17 @@ import { useLoad } from '@/lib/use-load'
 import { DayLists } from './day-lists'
 import { DayProgress, DayStatusPill } from './day-status'
 
-type StepState = 'done' | 'current' | 'waiting' | 'skipped'
+type StepState = 'done' | 'current' | 'waiting' | 'skipped' | 'rejected'
+
+/** Photos a rejection may carry. */
+const MAX_PHOTOS = 5
 
 function Step({ state, title, children }: { state: StepState; title: string; children: React.ReactNode }) {
   return (
     <li className="approval-step" data-state={state}>
       <span className="approval-step__dot" aria-hidden="true">
         {state === 'done' && <Check size={16} strokeWidth={3} />}
+        {state === 'rejected' && <X size={16} strokeWidth={3} />}
       </span>
       <div className="approval-step__body">
         <h4 className="approval-step__title">{title}</h4>
@@ -36,6 +41,10 @@ function Step({ state, title, children }: { state: StepState; title: string; chi
  */
 function ApprovalSteps({ day, role, onApproved }: { day: Day; role: Role; onApproved: (day: Day) => void }) {
   const [confirming, setConfirming] = useState(false)
+  const [rejecting, setRejecting] = useState(false)
+  const rejected = day.approval === 'rejected'
+  // Who rejected it: admin once the cluster manager had approved (or with no cluster manager), else the cluster manager.
+  const rejectedAt: 'cluster' | 'admin' | null = !rejected ? null : day.needsCluster && !day.clusterApprovedAt ? 'cluster' : 'admin'
   const submitted = day.status === 'submitted'
   const level = role === 'cluster' ? 'cluster manager' : 'admin'
   const at = (iso: string | null, by: string | null) => `${by ?? 'Someone'} at ${iso ? formatTime(iso) : ''}`
@@ -43,18 +52,37 @@ function ApprovalSteps({ day, role, onApproved }: { day: Day; role: Role; onAppr
   const expired = day.approval === 'expired'
   const clusterState: StepState = !day.needsCluster
     ? 'skipped'
-    : day.clusterApprovedAt
+    : rejectedAt === 'cluster'
+      ? 'rejected'
+      : day.clusterApprovedAt
       ? 'done'
       : day.approval === 'waiting_cluster'
         ? 'current'
         : 'waiting'
-  const adminState: StepState = day.adminApprovedAt ? 'done' : day.approval === 'waiting_admin' ? 'current' : 'waiting'
+  const adminState: StepState = rejectedAt === 'admin' ? 'rejected' : day.adminApprovedAt ? 'done' : day.approval === 'waiting_admin' ? 'current' : 'waiting'
   const late = 'Not approved in time.'
-  const approveButton = (
-    <Button className="btn drawer-action" data-variant="primary" type="button" onClick={() => setConfirming(true)}>
-      <Check aria-hidden="true" size={16} />
-      Approve
-    </Button>
+  const rejection = <Rejection day={day} />
+  const approveButton = rejecting ? (
+    <RejectForm
+      day={day}
+      onCancel={() => setRejecting(false)}
+      onRejected={(saved) => {
+        setRejecting(false)
+        onApproved(saved)
+        toast.success('Checklist rejected', { description: `${day.salonName}, ${formatDay(day.date)}: no points for this day.` })
+      }}
+    />
+  ) : (
+    <div className="approval-step__actions">
+      <Button className="btn drawer-action" data-variant="primary" type="button" onClick={() => setConfirming(true)}>
+        <Check aria-hidden="true" size={16} />
+        Approve
+      </Button>
+      <Button className="btn drawer-action" data-variant="danger" type="button" onClick={() => setRejecting(true)}>
+        <X aria-hidden="true" size={16} />
+        Reject
+      </Button>
+    </div>
   )
 
   return (
@@ -74,7 +102,9 @@ function ApprovalSteps({ day, role, onApproved }: { day: Day; role: Role; onAppr
           <p className="approval-step__text">
             {clusterState === 'skipped'
               ? 'This salon has no cluster manager; admin approves alone.'
-              : clusterState === 'done'
+              : clusterState === 'rejected'
+                ? `Rejected by ${at(day.rejectedAt, day.rejectedBy)}`
+                : clusterState === 'done'
                 ? `Approved by ${at(day.clusterApprovedAt, day.clusterApprovedBy)}`
                 : clusterState === 'current'
                   ? 'Waiting for the cluster manager.'
@@ -82,13 +112,18 @@ function ApprovalSteps({ day, role, onApproved }: { day: Day; role: Role; onAppr
                     ? late
                     : 'After the salon manager submits.'}
           </p>
+          {clusterState === 'rejected' && rejection}
           {clusterState === 'current' && role === 'cluster' && approveButton}
         </Step>
         {/* Admin approval off: the step stays, marked not required (the cluster manager's approval is final). */}
-        <Step state={day.needsAdmin ? adminState : 'skipped'} title="Admin">
+        <Step state={day.needsAdmin || adminState === 'rejected' ? adminState : 'skipped'} title="Admin">
           <p className="approval-step__text">
-            {!day.needsAdmin
+            {adminState === 'rejected'
+              ? `Rejected by ${at(day.rejectedAt, day.rejectedBy)}`
+              : !day.needsAdmin
               ? 'Admin approval not required.'
+              : rejected
+                ? 'Not needed: the day was rejected.'
               : adminState === 'done'
                 ? `Approved by ${at(day.adminApprovedAt, day.adminApprovedBy)}`
                 : adminState === 'current'
@@ -99,6 +134,7 @@ function ApprovalSteps({ day, role, onApproved }: { day: Day; role: Role; onAppr
                       ? 'After the cluster manager approves.'
                       : 'After the salon manager submits.'}
           </p>
+          {adminState === 'rejected' && rejection}
           {day.needsAdmin && adminState === 'current' && role === 'admin' && approveButton}
         </Step>
       </ol>
@@ -122,6 +158,124 @@ function ApprovalSteps({ day, role, onApproved }: { day: Day; role: Role; onAppr
         }}
       />
     </>
+  )
+}
+
+/** A rejection: why, and the photos (each opens full size). */
+function Rejection({ day }: { day: Day }) {
+  return (
+    <div className="rejection">
+      <p className="rejection__note">{day.rejectionNote}</p>
+      {day.rejectionPhotos.length > 0 && (
+        <ul className="rejection__photos" aria-label="Rejection photos">
+          {day.rejectionPhotos.map((photo) => (
+            <li key={photo.url}>
+              <a href={photo.url} target="_blank" rel="noreferrer" title={photo.name}>
+                <img src={photo.url} alt={photo.name} loading="lazy" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="rejection__final">Final: this day gives no points.</p>
+    </div>
+  )
+}
+
+/**
+ * Rejecting at the caller's turn: a note (required) and up to five photos, taken with the camera or
+ * picked from the gallery. Photos upload first, then the day is rejected.
+ */
+function RejectForm({ day, onCancel, onRejected }: { day: Day; onCancel: () => void; onRejected: (day: Day) => void }) {
+  const [note, setNote] = useState('')
+  const [photos, setPhotos] = useState<Array<{ file: File; preview: string }>>([])
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  function pick(files: FileList | null) {
+    const chosen = Array.from(files ?? []).filter((file) => file.type.startsWith('image/'))
+    const room = MAX_PHOTOS - photos.length
+    if (chosen.length > room) setError(`Add at most ${MAX_PHOTOS} photos.`)
+    setPhotos([...photos, ...chosen.slice(0, room).map((file) => ({ file, preview: URL.createObjectURL(file) }))])
+  }
+
+  async function submit() {
+    if (!note.trim()) return
+    setPending(true)
+    setError(null)
+    try {
+      const keys: string[] = []
+      for (const photo of photos) keys.push((await uploadRejectionPhoto(photo.file)).key)
+      onRejected(await rejectDay(day.salonId, day.date, note.trim(), keys))
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : 'Could not reject. Try again.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <div className="reject-form">
+      {error && (
+        <p className="user-form__error" role="alert">
+          {error}
+        </p>
+      )}
+      <label className="event-form__textarea">
+        <span>Why is it rejected?</span>
+        <textarea
+          rows={3}
+          maxLength={1000}
+          autoFocus
+          placeholder="For example: back-bar not stocked, floor not mopped"
+          value={note}
+          disabled={pending}
+          onChange={(event) => setNote(event.target.value)}
+        />
+      </label>
+      <div className="reject-form__photos">
+        {photos.map((photo, index) => (
+          <span key={photo.preview} className="reject-form__photo">
+            <img src={photo.preview} alt={photo.file.name} />
+            <button
+              type="button"
+              className="reject-form__remove"
+              aria-label={`Remove ${photo.file.name}`}
+              disabled={pending}
+              onClick={() => setPhotos(photos.filter((_, at) => at !== index))}
+            >
+              <X aria-hidden="true" size={14} />
+            </button>
+          </span>
+        ))}
+        {photos.length < MAX_PHOTOS && (
+          <label className="reject-form__add">
+            <ImagePlus aria-hidden="true" size={20} />
+            <span>Add photos</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              disabled={pending}
+              aria-label="Add photos"
+              onChange={(event) => {
+                pick(event.target.files)
+                event.target.value = ''
+              }}
+            />
+          </label>
+        )}
+      </div>
+      <p className="reject-form__hint">Optional: up to {MAX_PHOTOS} photos, for example from a branch visit. Rejecting is final; the day gives no points.</p>
+      <div className="approval-step__actions">
+        <Button className="btn drawer-action" data-variant="neutral" type="button" disabled={pending} onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button className="btn drawer-action" data-variant="danger" type="button" disabled={pending || !note.trim()} onClick={() => void submit()}>
+          {pending ? 'Rejecting…' : 'Reject checklist'}
+        </Button>
+      </div>
+    </div>
   )
 }
 

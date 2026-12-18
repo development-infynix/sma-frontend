@@ -7,6 +7,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
 import { ChevronDown, X } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui-sdk/react/select'
 import {
+  acknowledgeEvent,
   deleteEvent,
   eventAction,
   eventHistory,
@@ -65,102 +66,132 @@ export function EventDrawer({
   onEdit: (event: CalendarEvent) => void
 }) {
   const open = mode !== null
-  const viewing = mode?.kind === 'view' ? mode.event : null
-  const loaded = useLoad(viewing ? viewing.id : null, () => getEvent(viewing!.id))
-  const current = loaded.data ?? viewing
-  const [tab, setTab] = useState('details')
-  const [deleteOpen, setDeleteOpen] = useState(false)
-
-  function changed(event: CalendarEvent) {
-    loaded.set(event)
-    onChanged(event)
-  }
-
   const title = mode?.kind === 'new'
     ? `New ${TYPE_LABEL[mode.type].toLowerCase()}`
     : mode?.kind === 'edit'
       ? `Edit ${eventLabel(mode.event).toLowerCase()}`
-      : current?.title ?? 'Event'
+      : mode?.event.title ?? 'Event'
+
+  return (
+    <Drawer side="right" open={open} onOpenChange={(next) => { if (!next) onClose() }}>
+      <DrawerBackdrop className="shell-drawer__backdrop" />
+      <DrawerContent className="user-drawer event-drawer">
+        <div className="user-drawer__head user-drawer__head--compact">
+          <DrawerTitle className="user-drawer__title">{title}</DrawerTitle>
+          <DrawerClose className="shell-icon-button" aria-label="Close" title="Close">
+            <X aria-hidden="true" size={20} />
+          </DrawerClose>
+        </div>
+        {mode?.kind === 'new' || mode?.kind === 'edit' ? (
+          <EventForm
+            key={mode.kind === 'edit' ? mode.event.id : mode.type}
+            type={mode.kind === 'edit' ? mode.event.type : mode.type}
+            event={mode.kind === 'edit' ? mode.event : undefined}
+            role={role}
+            salons={salons}
+            onCancel={onClose}
+            onSaved={(saved) => {
+              onChanged(saved)
+              toast.success(mode.kind === 'edit' ? 'Saved' : `${eventLabel(saved)} ${saved.kind === 'notice' ? 'published' : 'created'}`)
+              onClose()
+            }}
+          />
+        ) : mode?.kind === 'view' ? (
+          <EventView
+            key={mode.event.id}
+            event={mode.event}
+            onChanged={onChanged}
+            onDeleted={(event) => { onDeleted(event); onClose() }}
+            onEdit={onEdit}
+          />
+        ) : null}
+      </DrawerContent>
+    </Drawer>
+  )
+}
+
+/**
+ * An event as the drawer shows it, without the drawer: Details and History, then Acknowledge, Edit
+ * and Delete at the foot. Also Notices' side panel on desktop.
+ */
+export function EventView({
+  event,
+  onChanged,
+  onDeleted,
+  onEdit,
+}: {
+  event: CalendarEvent
+  onChanged: (event: CalendarEvent) => void
+  onDeleted: (event: CalendarEvent) => void
+  onEdit: (event: CalendarEvent) => void
+}) {
+  const loaded = useLoad(event.id, () => getEvent(event.id))
+  const current = loaded.data ?? event
+  const [tab, setTab] = useState('details')
+  const [deleteOpen, setDeleteOpen] = useState(false)
+
+  function changed(next: CalendarEvent) {
+    loaded.set(next)
+    onChanged(next)
+  }
 
   return (
     <>
-      <Drawer side="right" open={open} onOpenChange={(next) => { if (!next) onClose() }}>
-        <DrawerBackdrop className="shell-drawer__backdrop" />
-        <DrawerContent className="user-drawer event-drawer">
-          <div className="user-drawer__head user-drawer__head--compact">
-            <DrawerTitle className="user-drawer__title">{title}</DrawerTitle>
-            <DrawerClose className="shell-icon-button" aria-label="Close" title="Close">
-              <X aria-hidden="true" size={20} />
-            </DrawerClose>
-          </div>
-          {mode?.kind === 'new' || mode?.kind === 'edit' ? (
-            <EventForm
-              key={mode.kind === 'edit' ? mode.event.id : mode.type}
-              type={mode.kind === 'edit' ? mode.event.type : mode.type}
-              event={mode.kind === 'edit' ? mode.event : undefined}
-              role={role}
-              salons={salons}
-              onCancel={onClose}
-              onSaved={(saved) => {
-                onChanged(saved)
-                toast.success(mode.kind === 'edit' ? 'Saved' : `${eventLabel(saved)} ${saved.kind === 'notice' ? 'published' : 'created'}`)
-                onClose()
-              }}
-            />
-          ) : !current ? null : !loaded.data && !loaded.error ? (
-            <Loader fill label="Loading…" />
-          ) : (
-            <Tabs className="event-drawer__tabs" value={tab} onValueChange={(value) => setTab(String(value))}>
-              <TabsList aria-label="Event sections" className="day-drawer__tabs">
-                <TabsTab value="details">Details</TabsTab>
-                <TabsTab value="history">History</TabsTab>
-              </TabsList>
-              <TabsPanel value="details" className="user-drawer__body event-drawer__body">
-                {loaded.error && <p className="user-form__error" role="alert">{loaded.error}</p>}
-                <LatestActivity key={`latest-${current.updatedAt}`} event={current} />
-                <StatusChange key={`${current.id}-${current.status}-${current.updatedAt}`} event={current} onChanged={changed} />
-                <EventDetails event={current} />
-              </TabsPanel>
-              <TabsPanel value="history" className="user-drawer__body">
-                {tab === 'history' && <EventHistory key={current.updatedAt} event={current} />}
-              </TabsPanel>
-            </Tabs>
+      {!loaded.data && !loaded.error ? (
+        <Loader fill label="Loading…" />
+      ) : (
+        <Tabs className="event-drawer__tabs" value={tab} onValueChange={(value) => setTab(String(value))}>
+          <TabsList aria-label="Event sections" className="day-drawer__tabs">
+            <TabsTab value="details">Details</TabsTab>
+            <TabsTab value="history">History</TabsTab>
+          </TabsList>
+          <TabsPanel value="details" className="user-drawer__body event-drawer__body">
+            {loaded.error && <p className="user-form__error" role="alert">{loaded.error}</p>}
+            {/* An announcement leads with what it says. */}
+            {current.type === 'announcement' && <EventMessage event={current} />}
+            {current.type === 'announcement' && <Acknowledgement event={current} />}
+            <LatestActivity key={`latest-${current.updatedAt}`} event={current} />
+            <StatusChange key={`${current.id}-${current.status}-${current.updatedAt}`} event={current} onChanged={changed} />
+            <EventDetails event={current} />
+          </TabsPanel>
+          <TabsPanel value="history" className="user-drawer__body">
+            {tab === 'history' && <EventHistory key={current.updatedAt} event={current} />}
+          </TabsPanel>
+        </Tabs>
+      )}
+      {/* Acknowledge, Edit and Delete stay at the foot, on both tabs. */}
+      {loaded.data && (current.permissions.canEdit || current.permissions.canDelete || current.acknowledgement?.canAcknowledge) && (
+        <div className="user-drawer__foot">
+          {current.acknowledgement?.canAcknowledge && <AcknowledgeButton event={current} onChanged={changed} />}
+          {current.permissions.canEdit && (
+            <Button className="btn drawer-action" data-variant="secondary" type="button" onClick={() => onEdit(current)}>
+              Edit
+            </Button>
           )}
-          {/* Edit and Delete stay at the foot of the drawer, on both tabs. */}
-          {mode?.kind === 'view' && current && loaded.data && (current.permissions.canEdit || current.permissions.canDelete) && (
-            <div className="user-drawer__foot">
-              {current.permissions.canEdit && (
-                <Button className="btn drawer-action" data-variant="secondary" type="button" onClick={() => onEdit(current)}>
-                  Edit
-                </Button>
-              )}
-              {current.permissions.canDelete && (
-                <Button className="btn drawer-action" data-variant="danger" type="button" onClick={() => setDeleteOpen(true)}>
-                  Delete
-                </Button>
-              )}
-            </div>
+          {current.permissions.canDelete && (
+            <Button className="btn drawer-action" data-variant="danger" type="button" onClick={() => setDeleteOpen(true)}>
+              Delete
+            </Button>
           )}
-        </DrawerContent>
-      </Drawer>
+        </div>
+      )}
       <Alert
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={`Delete this ${current ? eventLabel(current).toLowerCase() : 'item'}?`}
+        title={`Delete this ${eventLabel(current).toLowerCase()}?`}
         description="It is removed for everyone, with its history. This cannot be undone."
         confirmLabel="Delete"
         tone="danger"
         onConfirm={async () => {
-          if (!current) return
           try {
             await deleteEvent(current.id)
           } catch (caught) {
             toast.error(caught instanceof ApiError ? caught.message : 'Could not delete.')
             return
           }
-          onDeleted(current)
+          setDeleteOpen(false)
           toast.success('Deleted')
-          onClose()
+          onDeleted(current)
         }}
       />
     </>
@@ -196,6 +227,104 @@ function GroupPeople({ group }: { group: NonNullable<CalendarEvent['group']> }) 
 
 const TASK_TONE: Partial<Record<string, 'ok' | 'warn' | 'bad' | 'muted'>> = {
   completed: 'ok', failed: 'bad', on_hold: 'warn', cancel_requested: 'warn', on_review: 'warn', cancelled: 'muted',
+}
+
+/**
+ * Acknowledging an announcement: those it is for press Acknowledge (or see when they did); its poster
+ * and admin see how many have, and each person.
+ */
+function Acknowledgement({ event }: { event: CalendarEvent }) {
+  // The bar and count first; the people only when asked for.
+  const [showPeople, setShowPeople] = useState(false)
+  const ack = event.acknowledgement
+  if (!ack) return null
+  if (ack.tracking) {
+    const { done, total, people } = ack.tracking
+    return (
+      <section className="drawer-card" aria-labelledby="event-ack-title">
+        <h3 id="event-ack-title" className="drawer-card__title">Acknowledged</h3>
+        <div className="event-group__summary">
+          <span className="event-group__bar" data-done={(total > 0 && done === total) || undefined} aria-hidden="true">
+            <span style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} />
+          </span>
+          <span className="event-group__count">{done} of {total} acknowledged</span>
+        </div>
+        {people.length > 0 && (
+          <button
+            type="button"
+            className="event-ack__toggle"
+            aria-expanded={showPeople}
+            aria-controls="event-ack-people"
+            onClick={() => setShowPeople((shown) => !shown)}
+          >
+            {showPeople ? 'Hide people' : `Show people (${people.length})`}
+            <ChevronDown aria-hidden="true" size={16} data-open={showPeople || undefined} />
+          </button>
+        )}
+        {showPeople && people.length > 0 && (
+          <ul id="event-ack-people" className="event-group__people">
+            {people.map((person) => (
+              <li key={person.id}>
+                <span>{person.name} <span className="event-ack__role">· {roleName(person.role)}</span></span>
+                {person.at
+                  ? <span className="event-pill" data-tone="ok" title={`Acknowledged ${formatMoment(person.at)}`}>{formatMoment(person.at)}</span>
+                  : <span className="event-pill" data-tone="muted">Not yet</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    )
+  }
+  if (ack.mine) return <p className="event-ack__mine">You acknowledged this {formatMoment(ack.mine)}.</p>
+  return null
+}
+
+/** The footer's Acknowledge key, for those an announcement is for who have not yet. */
+function AcknowledgeButton({ event, onChanged }: { event: CalendarEvent; onChanged: (event: CalendarEvent) => void }) {
+  const [pending, setPending] = useState(false)
+  return (
+    <Button
+      className="btn drawer-action"
+      data-variant="primary"
+      type="button"
+      disabled={pending}
+      onClick={async () => {
+        setPending(true)
+        try {
+          onChanged(await acknowledgeEvent(event.id))
+          toast.success('Acknowledged')
+        } catch (caught) {
+          toast.error(caught instanceof ApiError ? caught.message : 'Could not acknowledge.')
+        } finally {
+          setPending(false)
+        }
+      }}
+    >
+      {pending ? 'Acknowledging…' : 'Acknowledge'}
+    </Button>
+  )
+}
+
+/** What an event says: its image and message (an announcement shows the image first, at the top of the drawer). */
+function EventMessage({ event }: { event: CalendarEvent }) {
+  const announcement = event.type === 'announcement'
+  const image = event.image && (
+    <a href={event.image.url} target="_blank" rel="noreferrer" className="event-drawer__image">
+      <img src={event.image.url} alt={event.image.name} />
+    </a>
+  )
+  if (!event.description && !event.image) return null
+  return (
+    <section className="drawer-card" aria-labelledby="event-description-title">
+      <h3 id="event-description-title" className="drawer-card__title">{announcement ? 'Message' : 'Description'}</h3>
+      <div className="event-drawer__text">
+        {announcement && image}
+        {event.description && <p>{event.description}</p>}
+        {!announcement && image}
+      </div>
+    </section>
+  )
 }
 
 function EventDetails({ event }: { event: CalendarEvent }) {
@@ -245,19 +374,7 @@ function EventDetails({ event }: { event: CalendarEvent }) {
           )}
         </dl>
       </section>
-      {(event.description || event.image) && (
-        <section className="drawer-card" aria-labelledby="event-description-title">
-          <h3 id="event-description-title" className="drawer-card__title">{event.type === 'announcement' ? 'Message' : 'Description'}</h3>
-          <div className="event-drawer__text">
-            {event.description && <p>{event.description}</p>}
-            {event.image && (
-              <a href={event.image.url} target="_blank" rel="noreferrer" className="event-drawer__image">
-                <img src={event.image.url} alt={event.image.name} />
-              </a>
-            )}
-          </div>
-        </section>
-      )}
+      {event.type !== 'announcement' && <EventMessage event={event} />}
     </>
   )
 }

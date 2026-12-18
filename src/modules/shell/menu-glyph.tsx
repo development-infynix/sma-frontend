@@ -3,12 +3,14 @@ import { BiCalendar } from 'react-icons/bi'
 import { FaClipboardList, FaListUl } from 'react-icons/fa'
 import { GiBroom } from 'react-icons/gi'
 import {
+  MdCampaign,
   MdEventBusy,
   MdContacts,
   MdEmojiEvents,
   MdRedeem,
   MdSettings,
   MdSpaceDashboard,
+  MdStars,
 } from 'react-icons/md'
 import { SiMoneygram } from 'react-icons/si'
 import type { ScreenKey } from '@/lib/menus'
@@ -32,12 +34,14 @@ const icons: Record<ScreenKey, NavIconSpec> = {
   sales: { icon: SiMoneygram, scale: 0.81 },
   clients: { icon: MdContacts, scale: 1.02 },
   calendar: { icon: BiCalendar, scale: 1.02 },
+  notices: { icon: MdCampaign, scale: 1.02 },
   deepclean: { icon: GiBroom, scale: 1 },
   contests: { icon: MdEmojiEvents, scale: 1.07 },
   incentives: { icon: MdRedeem, scale: 0.99 },
   checklists: { icon: FaListUl, scale: 0.9 },
   reports: { icon: FaClipboardList, scale: 0.9 },
   leaves: { icon: MdEventBusy, scale: 1.02 },
+  rewards: { icon: MdStars, scale: 0.97 },
   settings: { icon: MdSettings, scale: 1.02 },
 }
 

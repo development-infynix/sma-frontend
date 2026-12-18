@@ -11,9 +11,12 @@ import { NoSalons } from './no-salons'
 import { PermissionsTab } from './permissions-tab'
 import { SalonsTable } from './salons-table'
 import { UsersTable } from './users-table'
+import type { Actor } from '@/api/session'
 import type { Viewer } from './viewer'
 
 type SettingsPageProps = {
+  /** The signed-in person: a user's drawer shows their off days for them. */
+  actor?: Actor
   /** Who is looking; a cluster manager gets fewer controls (BR-39). */
   viewer?: Viewer
   users: UserRow[]
@@ -33,6 +36,7 @@ type SettingsPageProps = {
 type Section = 'users' | 'salons' | 'permissions'
 
 export function SettingsPage({
+  actor,
   viewer = 'admin',
   users,
   salons,
@@ -90,7 +94,7 @@ export function SettingsPage({
         </div>
       </div>
       <TabsPanel value="users">
-        <UsersTable viewer={viewer} users={users} salons={salons} onUserUpdated={onUserUpdated} />
+        <UsersTable actor={actor} viewer={viewer} users={users} salons={salons} onUserUpdated={onUserUpdated} />
       </TabsPanel>
       <TabsPanel value="salons">
         <SalonsTable

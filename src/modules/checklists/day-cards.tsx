@@ -58,7 +58,9 @@ export function DayCards({
           </span>
           {day.approval && (
             <span className="day-card__approval" data-approval={day.approval}>
-              {!day.approvalOpen && day.submitBy && day.approval !== 'approved'
+              {day.approval === 'rejected'
+                ? `Rejected by ${day.rejectedBy ?? 'someone'}`
+                : !day.approvalOpen && day.submitBy && day.approval !== 'approved'
                 ? `Approval opens at ${clockLabel(day.submitBy)}`
                 : day.approval === 'approved'
                 ? 'Approved'

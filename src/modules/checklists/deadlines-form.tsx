@@ -162,6 +162,7 @@ function DeadlinesFields({
                   {adminApproval
                     ? 'The cluster manager approves first, then admin.'
                     : "The cluster manager's approval is final. Salons with no cluster manager are still approved by admin."}
+                  {saved.adminApproval && !adminApproval && ' Once saved, days waiting for admin are approved and give their points.'}
                 </span>
               </span>
               <Switch

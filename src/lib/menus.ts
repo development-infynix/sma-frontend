@@ -5,6 +5,7 @@ export const MENU_KEYS = [
   'sales',
   'clients',
   'calendar',
+  'notices',
   'checklists',
   'reports',
   'leaves',
@@ -19,7 +20,7 @@ export type MenuKey = (typeof MENU_KEYS)[number]
  * Menus not built yet: greyed out in the sidebar and in Permissions (shown off), and their pages do
  * not open. Each role's saved setting is kept. Remove a key here once its screen is built.
  */
-const DISABLED_MENUS: readonly MenuKey[] = ['dashboard', 'deepclean', 'contests', 'incentives']
+const DISABLED_MENUS: readonly MenuKey[] = ['dashboard', 'deepclean', 'contests']
 export const isDisabledMenu = (key: string): boolean => (DISABLED_MENUS as readonly string[]).includes(key)
 /** The menus in use: what Permissions counts. */
 export const ACTIVE_MENU_KEYS: readonly MenuKey[] = MENU_KEYS.filter((key) => !isDisabledMenu(key))
@@ -42,9 +43,10 @@ export function tabsOf(key: MenuKey): readonly SalesTab[] {
 
 /**
  * Settings is one screen, not a permission: Settings for admin, Salons & Staffs for cluster managers,
- * Staff for salon managers, each with what that role may manage (BR-39).
+ * Staff for salon managers, each with what that role may manage (BR-39). Rewards is not a permission
+ * either: admin, cluster and salon managers and staff have it (HR earns no points yet).
  */
-export type ScreenKey = MenuKey | 'settings'
+export type ScreenKey = MenuKey | 'rewards' | 'settings'
 export type ScreenPath = `/${ScreenKey}`
 
 /** The roles whose menus can be changed. */
@@ -53,15 +55,17 @@ export type MenuRole = (typeof MENU_ROLES)[number]
 
 const labels: Record<ScreenKey, string> = {
   dashboard: 'Dashboard',
-  sales: 'Sales',
+  sales: 'Sales & targets',
   clients: 'Clients',
-  calendar: 'Calendar',
+  calendar: 'Tasks & meetings',
+  notices: 'Notices',
   deepclean: 'Deep clean',
   contests: 'Contests',
   incentives: 'Incentives',
   checklists: 'Checklists',
   reports: 'Reports',
-  leaves: 'Off days',
+  leaves: 'Leaves',
+  rewards: 'Rewards',
   settings: 'Settings',
 }
 
@@ -92,17 +96,20 @@ export function lockedReason(role: MenuRole, key: PermissionKey): string {
 }
 
 const adminScreens: ScreenKey[] = [
-  'sales', 'clients', 'calendar', 'checklists', 'reports', 'leaves',
+  'sales', 'clients', 'calendar', 'notices', 'checklists', 'reports', 'leaves', 'rewards',
   'dashboard', 'deepclean', 'contests', 'incentives', 'settings',
 ]
 
 /** The order each role's usual menus appear in; any others they are given follow. */
 const usualOrder: Record<MenuRole, MenuKey[]> = {
-  cluster: ['sales', 'clients', 'calendar', 'checklists', 'reports'],
-  manager: ['checklists', 'reports', 'sales', 'clients', 'calendar'],
-  staff: ['reports', 'calendar'],
+  cluster: ['sales', 'clients', 'calendar', 'notices', 'checklists', 'reports'],
+  manager: ['checklists', 'reports', 'sales', 'clients', 'calendar', 'notices'],
+  staff: ['reports', 'calendar', 'notices'],
   hr: ['leaves'],
 }
+
+/** The screens still to come sit after Rewards, just before Settings. */
+const LATER: readonly MenuKey[] = ['dashboard', 'deepclean', 'contests', 'incentives']
 
 /** A menu with tabs shows only when it is on and at least one of its tabs is. */
 function hasMenu(actor: Actor, key: MenuKey): boolean {
@@ -116,7 +123,12 @@ export function sidebarFor(actor: Actor): ScreenKey[] {
   if (actor.role === 'admin') return adminScreens
   const usual = usualOrder[actor.role]
   const menus = [...new Set([...usual, ...MENU_KEYS])].filter((key) => hasMenu(actor, key))
-  return actor.role === 'cluster' || actor.role === 'manager' ? [...menus, 'settings'] : menus
+  // Someone with every menu off has no Rewards either, so "No menus" still shows.
+  const screens: ScreenKey[] =
+    menus.length && actor.role !== 'hr'
+      ? [...menus.filter((key) => !LATER.includes(key)), 'rewards', ...menus.filter((key) => LATER.includes(key))]
+      : menus
+  return actor.role === 'cluster' || actor.role === 'manager' ? [...screens, 'settings'] : screens
 }
 
 /** The screens they can open. */
