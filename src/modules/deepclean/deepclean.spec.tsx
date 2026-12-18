@@ -92,6 +92,11 @@ describe('Deep clean', () => {
     expect(screen.getByText('40 pts for each person')).toBeTruthy()
     expect(create.hasAttribute('disabled')).toBe(true) // nothing to tick yet
     await user.type(screen.getByRole('textbox', { name: 'Item 1' }), 'Change bulbs{Enter}')
+    await user.type(screen.getByRole('textbox', { name: 'Item 2' }), 'A mistake')
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    expect(screen.getByRole('button', { name: 'Add item' }).hasAttribute('disabled')).toBe(true) // the last row is empty
+    await user.click(screen.getByRole('button', { name: 'Remove item 2' }))
+    expect(screen.queryByRole('button', { name: 'Remove item 2' })).toBeNull() // the last row has only +
     await user.type(screen.getByRole('textbox', { name: 'Item 2' }), 'Polish the sign{Enter}') // the third stays empty
     expect(create.hasAttribute('disabled')).toBe(false)
     await user.click(screen.getByRole('radio', { name: /Custom points/ }))
