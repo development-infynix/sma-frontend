@@ -10109,6 +10109,13 @@ button.reward-alloc__card:focus-visible {
   padding: 0;
 }
 
+/* Nothing to show: the picture on the page itself, no card. */
+.deep-clean__empty {
+  display: grid;
+  min-height: max(228px, calc(70dvh - 85px));
+  place-items: center;
+}
+
 .deep-clean__redo {
   margin-top: 0;
 }

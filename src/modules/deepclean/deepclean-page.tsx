@@ -109,7 +109,7 @@ function Cards({ role, loaded, empty, onOpen }: {
   const { data, error } = loaded
   if (error) return <p className="user-form__error" role="alert">{error}</p>
   if (!data) return <Loader fill label="Loading deep cleans…" />
-  if (data.items.length === 0) return <div className="day-cards__empty"><EmptyState message={empty} /></div>
+  if (data.items.length === 0) return <div className="deep-clean__empty"><EmptyState message={empty} /></div>
 
   const groups = new Map<string, DeepCleanSummary[]>()
   for (const item of data.items) groups.set(item.date, [...(groups.get(item.date) ?? []), item])
