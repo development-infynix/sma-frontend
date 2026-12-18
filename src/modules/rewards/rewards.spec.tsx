@@ -154,7 +154,7 @@ describe('Allocation: admin edits a checklist in its own container', () => {
     expect(drawer.queryByRole('form')).toBeNull()
   })
 
-  it('adds a checklist from the last button, and says why a save failed', async () => {
+  it('adds a checklist from the footer, and says why a save failed', async () => {
     const { user, drawer } = await openDrawer()
     const buttons = drawer.getAllByRole('button')
     expect(buttons.at(-1)!.textContent).toContain('Add checklist')

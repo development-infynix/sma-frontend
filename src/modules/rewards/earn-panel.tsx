@@ -69,7 +69,7 @@ function CardText({ name, icon: Icon, about }: { name: string; icon: Glyph; abou
   )
 }
 
-/** What each checklist gives. Admin sees them all: Edit turns one into fields in its place, Delete asks first, and the last button adds one. */
+/** What each checklist gives. Admin sees them all: Edit turns one into fields in its place, Delete asks first, and the footer adds one. */
 function ChecklistsDrawer({ open, onOpenChange, view, isAdmin }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -158,14 +158,17 @@ function ChecklistsDrawer({ open, onOpenChange, view, isAdmin }: {
                     </section>
                   )))}
                   {!isAdmin && !shown.length && <p className="reward-earn__intro">No checklist gives points yet.</p>}
-                  {isAdmin && (editing === 'new' ? <ChecklistEditCard {...edit} /> : (
-                    <Button className="btn" data-variant="secondary" type="button" disabled={editing !== null} onClick={() => setEditing('new')}>
-                      <Plus aria-hidden="true" size={16} /> Add checklist
-                    </Button>
-                  ))}
+                  {isAdmin && editing === 'new' && <ChecklistEditCard {...edit} />}
                 </div>
               )}
           </div>
+          {isAdmin && view.data && (
+            <div className="user-drawer__foot">
+              <Button className="btn drawer-action" data-variant="primary" type="button" disabled={editing !== null} onClick={() => setEditing('new')}>
+                <Plus aria-hidden="true" size={16} /> Add checklist
+              </Button>
+            </div>
+          )}
         </DrawerContent>
       </Drawer>
       <Alert
