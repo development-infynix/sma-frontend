@@ -8,7 +8,7 @@ import { indiaMonth } from '@/modules/sales/labels'
 import { UsersTable } from '@/modules/settings/users-table'
 import { RewardsPage } from './rewards-page'
 
-const api = vi.hoisted(() => ({ getMyPoints: vi.fn(), getPointsInsights: vi.fn(), getPointsHistory: vi.fn(), savePointsApplications: vi.fn(), getPointsRules: vi.fn() }))
+const api = vi.hoisted(() => ({ getMyPoints: vi.fn(), getPointsHistory: vi.fn(), savePointsApplications: vi.fn(), getPointsRules: vi.fn() }))
 const lists = vi.hoisted(() => ({ saveChecklist: vi.fn(), editChecklists: { deleteList: vi.fn() } }))
 vi.mock('@/api/checklists', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/checklists')>()), ...lists }))
 vi.mock('@/api/points', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/points')>()), ...api }))
@@ -19,19 +19,11 @@ const NO_REJECTION = { on: false, use: 'checklist' as const, points: null }
 const actor = (role: Role): Actor => ({ id: 'me', name: 'Me', role, salonIds: ['s1', 's2'], clusterSalonIds: [], menus: [] })
 const award = (id: string, label: string, points: number, day: string): PointAward => ({ id, source: 'checklist', label, points, earnedOn: `${month}-${day}`, salonName: 'Kakkattil' })
 const awards = [award('1', 'Grooming', 90, '17'), award('2', 'Hygiene', 10, '17'), award('3', 'Grooming', 90, '16')]
-const insights = {
-  month, total: 1220, previousTotal: 1000, earning: 3, people: 4,
-  waiting: { points: 150, cluster: 2, admin: 1 }, missed: { points: 80, rejected: 1, unfinished: 2, expired: 0 },
-  salons: [{ id: 's1', name: 'Kakkattil', points: 1220, people: 4 }, { id: 's2', name: 'Vatakara', points: 0, people: 0 }],
-  sources: [{ source: 'checklist', label: 'Grooming', points: 900 }, { source: 'checklist', label: 'Hygiene', points: 320 }],
-  top: [{ id: 'a', name: 'Akhil Raj', role: 'manager', points: 600 }, { id: 's', name: 'Soumya Haridas', role: 'staff', points: 400 }],
-}
 
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   api.getMyPoints.mockResolvedValue({ month, total: 190, awards })
-  api.getPointsInsights.mockResolvedValue(insights)
   api.getPointsRules.mockResolvedValue({
     applications: { approval: { on: false, points: null, rejection: NO_REJECTION }, target: { on: true, points: 200 }, deepClean: DEEP_OFF },
     checklists: [
@@ -60,42 +52,12 @@ describe('Rewards', () => {
     const sources = within(screen.getByRole('region', { name: 'Where they came from' }))
     expect(sources.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Grooming180', 'Hygiene10'])
     expect(screen.getByText('100 pts')).toBeTruthy() // the 17th's two awards
-    expect(api.getPointsInsights).not.toHaveBeenCalled()
   })
 
-  it('shows the month of the people as figures and charts', async () => {
+  it('keeps Analytics blank for now, with no month to pick', () => {
     render(<RewardsPage actor={actor('admin')} />)
-    const given = await screen.findByText('Points given')
-    expect(given.parentElement!.textContent).toMatch(/^Points given1,22022% more than /)
-    expect(api.getPointsInsights).toHaveBeenCalledWith(month)
-    const tile = (label: string) => screen.getByText(label).parentElement!.textContent
-    expect(tile('Waiting for approval')).toBe('Waiting for approval1502 days with cluster, 1 day with admin')
-    expect(tile('Points missed')).toBe('Points missed801 rejected, 2 unfinished')
-    expect(tile('People with no points')).toBe('People with no points1Out of 4')
-    const salons = within(screen.getByRole('region', { name: 'Points by salon' }))
-    expect(salons.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Kakkattil 305 pts a person1,220100%', 'Vatakara00%'])
-    const top = within(screen.getByRole('region', { name: 'Top five people' }))
-    expect(top.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Akhil Raj Salon manager600', 'Soumya Haridas Staff400'])
-  })
-
-  it('leaves out Points by salon for one salon, and says when a month has no points', async () => {
-    const user = userEvent.setup()
-    api.getPointsInsights.mockResolvedValueOnce({ ...insights, salons: insights.salons.slice(0, 1) })
-    const view = render(<RewardsPage actor={actor('manager')} />)
-    await user.click(screen.getByRole('tab', { name: 'Analytics' }))
-    expect(await screen.findByRole('region', { name: 'What gave points' })).toBeTruthy()
-    expect(screen.queryByRole('region', { name: 'Points by salon' })).toBeNull()
-    view.unmount()
-    const nothing = { ...insights, total: 0, sources: [], top: [] }
-    api.getPointsInsights.mockResolvedValueOnce(nothing)
-    const waiting = render(<RewardsPage actor={actor('admin')} />)
-    expect(await screen.findByText(/^No points in /)).toBeTruthy()
-    expect(screen.getByText('Waiting for approval')).toBeTruthy() // none given, but some are on their way
-    waiting.unmount()
-    api.getPointsInsights.mockResolvedValueOnce({ ...nothing, waiting: { points: 0, cluster: 0, admin: 0 }, missed: { points: 0, rejected: 0, unfinished: 0, expired: 0 } })
-    render(<RewardsPage actor={actor('admin')} />)
-    expect(await screen.findByText(/^No points in /)).toBeTruthy()
-    expect(screen.queryByText('Waiting for approval')).toBeNull()
+    expect(screen.getByRole('tabpanel', { name: 'Analytics' }).textContent).toBe('')
+    expect(screen.queryByRole('button')).toBeNull()
   })
 
   it('has six allocation cards; Checklists opens its points, and only admin sees those without', async () => {

@@ -34,15 +34,6 @@
   --accent-hover: var(--color-persimmon);
   --accent-soft: #f9e6e1;
   --accent-text: #cf2a43;
-  /* Charts with a colour for each thing. The order is checked for colour-blind readers, round a ring too: keep it. */
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --series-3: #00b894;
-  --series-4: #ec4647;
-  --series-5: #6a4ce2;
-  --series-6: #f2a600;
-  --series-7: #ee7fac;
-  --series-8: #008a17;
   --focus: #f03b53;
 
   /* Bevel: soft face gradient + inset edge only, no extrusion (design.md §5, DERIVED) */
@@ -182,15 +173,6 @@
   --accent-hover: #ff7a59;
   --accent-soft: #2a1619;
   --accent-text: #ff8091;
-  /* Charts with a colour for each thing. The order is checked for colour-blind readers, round a ring too: keep it. */
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --series-3: #00a888;
-  --series-4: #eb6263;
-  --series-5: #9887ef;
-  --series-6: #d28e05;
-  --series-7: #e24d8b;
-  --series-8: #0aac23;
   --focus: #ff5065;
 
   --ok: #5cc996;

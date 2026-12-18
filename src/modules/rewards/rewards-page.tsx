@@ -5,7 +5,6 @@ import type { Actor } from '@/api/session'
 import { useStoredTab } from '@/lib/stored-tab'
 import { MonthFilter } from '@/modules/sales/filters'
 import { indiaMonth } from '@/modules/sales/labels'
-import { AnalyticsPanel } from './analytics-panel'
 import { EarnPanel } from './earn-panel'
 import { MinePanel } from './mine-panel'
 
@@ -14,7 +13,7 @@ const LABELS: Record<RewardsTab, string> = { mine: 'My points', analytics: 'Anal
 
 /**
  * Rewards (backend docs/points.md): the points ledger on its own screen. Everyone but admin has their
- * own points; admin, cluster and salon managers have their salons' figures; everyone sees the allocation.
+ * own points; admin, cluster and salon managers have Analytics (blank for now); everyone sees the allocation.
  */
 export function RewardsPage({ actor }: { actor: Actor }) {
   const tabs: RewardsTab[] =
@@ -37,14 +36,14 @@ export function RewardsPage({ actor }: { actor: Actor }) {
         </TabsList>
         <div ref={setActions} className="settings-tabs__actions checklists-actions sales-actions" />
       </div>
-      {/* The rules are as set now, not a month's. */}
-      {current !== 'earn' && actions && createPortal(<MonthFilter value={month} onChange={setMonth} />, actions)}
+      {/* Only My points is a month's. */}
+      {current === 'mine' && actions && createPortal(<MonthFilter value={month} onChange={setMonth} />, actions)}
       {tabs.map((tab) => (
         <TabsPanel key={tab} value={tab}>
           {tab === current && (
             tab === 'mine' ? <MinePanel month={month} />
-            : tab === 'analytics' ? <AnalyticsPanel month={month} />
-            : <EarnPanel isAdmin={actor.role === 'admin'} />
+            : tab === 'earn' ? <EarnPanel isAdmin={actor.role === 'admin'} />
+            : null // Analytics: blank until its figures and charts are decided.
           )}
         </TabsPanel>
       ))}

@@ -17,25 +17,6 @@ export function getMyPoints(month?: string): Promise<PointsMonth> {
   return requestData<PointsMonth>(`/points/mine${month ? `?month=${month}` : ''}`)
 }
 
-/** A month at the reader's salons: the Analytics tab's figures and charts. */
-export type PointsInsights = {
-  month: string
-  total: number
-  /** The month before; up to the same day while `month` is still running. */
-  previousTotal: number
-  /** People who earned any, out of everyone there. */
-  earning: number
-  people: number
-  /** Submitted salon days not finally approved yet: what they will give, and how many are with whom. */
-  waiting: { points: number; cluster: number; admin: number }
-  /** Salon days that give nothing, and what they would have given. */
-  missed: { points: number; rejected: number; unfinished: number; expired: number }
-  /** `people`: its staff and manager. */
-  salons: Array<{ id: string; name: string; points: number; people: number }>
-  sources: Array<{ source: string; label: string; points: number }>
-  /** The five with the most points. */
-  top: Array<{ id: string; name: string; role: string; points: number }>
-}
 /** One person's awards, 100 a page; `total` counts every page. */
 export type PointsHistory = { total: number; awards: PointAward[]; hasMore: boolean }
 /** Ways to earn beside the checklists; points are kept while one is off. */
@@ -49,11 +30,6 @@ export type PointsApplications = {
 export type PointsRules = {
   applications: PointsApplications
   checklists: Array<{ id: string; name: string; points: number | null; items: Array<{ id: string; text: string; points: number | null }> }>
-}
-
-/** Admin, cluster and salon managers. */
-export function getPointsInsights(month: string): Promise<PointsInsights> {
-  return requestData<PointsInsights>(`/points/insights?month=${month}`)
 }
 
 /** Every month's awards, or one month's (YYYY-MM). */
