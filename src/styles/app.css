@@ -2101,6 +2101,8 @@ button, input {
 
 .checklists-filter .settings-tabs__action-label {
   overflow: hidden;
+/* Room for the tails of p and g, which the overflow would cut. */
+  line-height: 1.5;
   text-overflow: ellipsis;
 }
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@ui-sdk/react/button'
-import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
-import { Plus } from 'lucide-react'
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@ui-sdk/react/select'
+import { ChevronDown, ListFilter, Plus } from 'lucide-react'
 import { listDeepCleans, type DeepCleanSummary } from '@/api/deepclean'
 import { pointsLabel } from '@/api/points'
 import { ApiError, type Role, type SalonSummary } from '@/api/session'
@@ -15,7 +15,9 @@ import { CreateDrawer } from './create-drawer'
 import { DeepCleanDrawer } from './deepclean-drawer'
 import { DeepCleanPill } from './status'
 
-const TABS = ['open', 'done'] as const
+const VIEWS = ['open', 'done'] as const
+type View = (typeof VIEWS)[number]
+const VIEW_LABELS: Record<View, string> = { open: 'Open', done: 'Completed' }
 type Loaded = { items: DeepCleanSummary[]; hasMore: boolean }
 
 /**
@@ -23,13 +25,13 @@ type Loaded = { items: DeepCleanSummary[]; hasMore: boolean }
  * them, then they are approved. Staff only look.
  */
 export function DeepCleanPage({ role, salons }: { role: Role; salons: SalonSummary[] }) {
-  const [tab, setTab] = useStoredTab('deepclean:tab', TABS)
+  const [view, setView] = useStoredTab('deepclean:tab', VIEWS)
   const [creating, setCreating] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   // Counts up when one is approved, so Completed loads again.
   const [finished, setFinished] = useState(0)
   const open = useLoad<Loaded>('open', () => listDeepCleans('open'))
-  const done = useLoad<Loaded>(tab === 'done' ? `done:${finished}` : null, () => listDeepCleans('done'))
+  const done = useLoad<Loaded>(view === 'done' ? `done:${finished}` : null, () => listDeepCleans('done'))
   const canCreate = role === 'admin' || role === 'cluster'
   if (role !== 'admin' && salons.length === 0) return <NoSalons />
 
@@ -43,27 +45,25 @@ export function DeepCleanPage({ role, salons }: { role: Role; salons: SalonSumma
   }
 
   return (
-    <Tabs className="settings-tabs checklists-page" value={tab} onValueChange={(value) => setTab(value as (typeof TABS)[number])}>
+    <section className="settings-tabs checklists-page" aria-label="Deep cleans">
       <div className="settings-tabs__bar checklists-bar">
-        <TabsList aria-label="Deep clean sections">
-          <TabsTab value="open">Open</TabsTab>
-          <TabsTab value="done">Completed</TabsTab>
-        </TabsList>
-        {canCreate && (
-          <div className="settings-tabs__actions checklists-actions">
+        <div className="settings-tabs__actions checklists-actions">
+          {canCreate && (
             <Button className="btn settings-tabs__action" data-variant="primary" aria-label="New deep clean" title="New deep clean" onClick={() => setCreating(true)}>
               <Plus aria-hidden="true" size={18} />
               <span className="settings-tabs__action-label">New deep clean</span>
             </Button>
-          </div>
+          )}
+          <ViewFilter value={view} onChange={setView} />
+        </div>
+      </div>
+      <div>
+        {view === 'open' ? (
+          <Cards key="open" role={role} loaded={open} empty={canCreate ? 'No deep cleans planned. Create one to get started.' : 'No deep cleans planned.'} onOpen={setSelected} />
+        ) : (
+          <Cards key="done" role={role} loaded={done} empty="No deep clean is approved yet." onOpen={setSelected} />
         )}
       </div>
-      <TabsPanel value="open">
-        <Cards role={role} loaded={open} empty={canCreate ? 'No deep cleans planned. Create one to get started.' : 'No deep cleans planned.'} onOpen={setSelected} />
-      </TabsPanel>
-      <TabsPanel value="done">
-        <Cards role={role} loaded={done} empty="No deep clean is approved yet." onOpen={setSelected} />
-      </TabsPanel>
       <DeepCleanDrawer
         id={selected}
         role={role}
@@ -81,12 +81,32 @@ export function DeepCleanPage({ role, salons }: { role: Role; salons: SalonSumma
           onClose={() => setCreating(false)}
           onCreated={(made) => {
             setCreating(false)
-            setTab('open')
+            setView('open')
             setItems([...items, ...made].sort((a, b) => a.date.localeCompare(b.date) || a.salonName.localeCompare(b.salonName)))
           }}
         />
       )}
-    </Tabs>
+    </section>
+  )
+}
+
+/** Open or Completed; on phones only its icon shows, as the buttons beside it. */
+function ViewFilter({ value, onChange }: { value: View; onChange: (view: View) => void }) {
+  return (
+    <Select
+      items={VIEWS.map((view) => ({ value: view, label: VIEW_LABELS[view] }))}
+      value={value}
+      onValueChange={(next) => { if (next === 'open' || next === 'done') onChange(next) }}
+    >
+      <SelectTrigger className="btn settings-tabs__action checklists-filter" data-variant="primary" aria-label={`Show: ${VIEW_LABELS[value]}`} title={VIEW_LABELS[value]}>
+        <ListFilter aria-hidden="true" size={18} />
+        <span className="settings-tabs__action-label">{VIEW_LABELS[value]}</span>
+        <ChevronDown className="filter-chevron" aria-hidden="true" size={16} />
+      </SelectTrigger>
+      <SelectContent>
+        {VIEWS.map((view) => <SelectItem key={view} value={view}>{VIEW_LABELS[view]}</SelectItem>)}
+      </SelectContent>
+    </Select>
   )
 }
 

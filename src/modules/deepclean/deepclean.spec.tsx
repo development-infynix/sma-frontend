@@ -69,6 +69,17 @@ describe('Deep clean', () => {
     }
   })
 
+  it('filters between open and completed', async () => {
+    api.listDeepCleans.mockImplementation(async (view: string) => ({ items: view === 'done' ? [{ ...submitted, status: 'approved' }] : [], hasMore: false }))
+    const user = userEvent.setup()
+    render(<DeepCleanPage role="staff" salons={salons} />)
+    await screen.findByText(/No deep cleans planned/)
+    await user.click(screen.getByRole('combobox', { name: 'Show: Open' }))
+    await user.click(await screen.findByRole('option', { name: 'Completed' }))
+    expect(await screen.findByText('Approved')).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Show: Completed' })).toBeTruthy()
+  })
+
   it('creates with the default points, or custom ones', async () => {
     const { user, create } = await openCreate()
     expect(create.hasAttribute('disabled')).toBe(true)
