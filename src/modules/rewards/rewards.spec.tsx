@@ -28,6 +28,12 @@ const stars = {
   ],
 }
 
+/** Admin has no tabs: the allocation is the page. */
+async function openAllocation(user: ReturnType<typeof userEvent.setup>) {
+  const tab = screen.queryByRole('tab', { name: 'Allocation' })
+  if (tab) await user.click(tab)
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
@@ -45,13 +51,13 @@ beforeEach(() => {
 
 describe('Rewards', () => {
   it.each([
-    ['admin', ['Allocation']],
+    ['admin', []],
     ['cluster', ['My points', 'Allocation']],
     ['manager', ['My points', 'Allocation']],
     ['staff', ['My points', 'Allocation']],
   ] as const)('gives %s their tabs', (role, tabs) => {
     render(<RewardsPage actor={actor(role)} />)
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(tabs)
+    expect(screen.queryAllByRole('tab').map((tab) => tab.textContent)).toEqual(tabs)
   })
 
   it('shows staff their total, what gave it, and the awards by day', async () => {
@@ -67,7 +73,7 @@ describe('Rewards', () => {
   it('has six allocation cards; Checklists opens its points, and only admin sees those without', async () => {
     const user = userEvent.setup()
     const view = render(<RewardsPage actor={actor('admin')} />)
-    await user.click(screen.getByRole('tab', { name: 'Allocation' }))
+    await openAllocation(user)
     expect(await screen.findByText('90 pts a day')).toBeTruthy()
     const cards = within(screen.getByRole('list', { name: 'Allocation' })).getAllByRole('listitem')
     expect(cards.map((card) => card.querySelector('.reward-alloc__name')?.textContent)).toEqual([
@@ -80,7 +86,7 @@ describe('Rewards', () => {
     expect(within(drawer.getByRole('region', { name: 'Closing checklist' })).getByText(/no points/)).toBeTruthy()
     view.unmount()
     render(<RewardsPage actor={actor('staff')} />)
-    await user.click(screen.getByRole('tab', { name: 'Allocation' }))
+    await openAllocation(user)
     await user.click(await screen.findByRole('button', { name: /90 pts a day/ }))
     expect(await screen.findByText('Clean uniform')).toBeTruthy()
     expect(screen.queryByText('Name badge')).toBeNull()
@@ -93,7 +99,7 @@ describe('Allocation: admin edits a checklist in its own container', () => {
   async function openDrawer() {
     const user = userEvent.setup()
     render(<><RewardsPage actor={actor('admin')} /><Toaster /></>)
-    await user.click(screen.getByRole('tab', { name: 'Allocation' }))
+    await openAllocation(user)
     await user.click(await screen.findByRole('button', { name: /90 pts a day/ }))
     return { user, drawer: within(await screen.findByRole('dialog')) }
   }
@@ -171,7 +177,7 @@ describe('Allocation: Applications', () => {
   async function openApplications(role: Role) {
     const user = userEvent.setup()
     render(<><RewardsPage actor={actor(role)} /><Toaster /></>)
-    await user.click(screen.getByRole('tab', { name: 'Allocation' }))
+    await openAllocation(user)
     await user.click(await screen.findByRole('button', { name: /1 of 3 on/ }))
     return { user, drawer: within(await screen.findByRole('dialog')) }
   }
@@ -262,7 +268,7 @@ describe('Allocation: Points to stars', () => {
   async function openStars(role: Role) {
     const user = userEvent.setup()
     render(<><RewardsPage actor={actor(role)} /><Toaster /></>)
-    await user.click(screen.getByRole('tab', { name: 'Allocation' }))
+    await openAllocation(user)
     await user.click(await screen.findByRole('button', { name: /500 pts a star/ }))
     return { user, drawer: within(await screen.findByRole('dialog')) }
   }
