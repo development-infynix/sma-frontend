@@ -22,7 +22,6 @@ const awards = [award('1', 'Grooming', 90, '17'), award('2', 'Hygiene', 10, '17'
 const insights = {
   month, total: 1220, previousTotal: 1000, earning: 3, people: 4,
   waiting: { points: 150, cluster: 2, admin: 1 }, missed: { points: 80, rejected: 1, unfinished: 2, expired: 0 },
-  days: [{ date: `${month}-16`, points: 500 }, { date: `${month}-17`, points: 720 }],
   salons: [{ id: 's1', name: 'Kakkattil', points: 1220, people: 4 }, { id: 's2', name: 'Vatakara', points: 0, people: 0 }],
   sources: [{ source: 'checklist', label: 'Grooming', points: 900 }, { source: 'checklist', label: 'Hygiene', points: 320 }],
   top: [{ id: 'a', name: 'Akhil Raj', role: 'manager', points: 600 }, { id: 's', name: 'Soumya Haridas', role: 'staff', points: 400 }],
@@ -73,23 +72,21 @@ describe('Rewards', () => {
     expect(tile('Waiting for approval')).toBe('Waiting for approval1502 days with cluster, 1 day with admin')
     expect(tile('Points missed')).toBe('Points missed801 rejected, 2 unfinished')
     expect(tile('People with no points')).toBe('People with no points1Out of 4')
-    const salons = within(screen.getByRole('region', { name: 'By salon' }))
-    expect(salons.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Kakkattil 305 a person1,220', 'Vatakara0'])
-    const days = within(screen.getByRole('region', { name: 'Points by day' }))
-    expect(days.getAllByRole('listitem').map((row) => row.textContent)).toEqual([expect.stringMatching(/500 pts$/), expect.stringMatching(/720 pts$/)])
+    const salons = within(screen.getByRole('region', { name: 'Points by salon' }))
+    expect(salons.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Kakkattil 305 pts a person1,220100%', 'Vatakara00%'])
     const top = within(screen.getByRole('region', { name: 'Top five people' }))
     expect(top.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Akhil Raj Salon manager600', 'Soumya Haridas Staff400'])
   })
 
-  it('leaves out By salon for one salon, and says when a month has no points', async () => {
+  it('leaves out Points by salon for one salon, and says when a month has no points', async () => {
     const user = userEvent.setup()
     api.getPointsInsights.mockResolvedValueOnce({ ...insights, salons: insights.salons.slice(0, 1) })
     const view = render(<RewardsPage actor={actor('manager')} />)
     await user.click(screen.getByRole('tab', { name: 'Analytics' }))
     expect(await screen.findByRole('region', { name: 'What gave points' })).toBeTruthy()
-    expect(screen.queryByRole('region', { name: 'By salon' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Points by salon' })).toBeNull()
     view.unmount()
-    const nothing = { ...insights, total: 0, days: [], sources: [], top: [] }
+    const nothing = { ...insights, total: 0, sources: [], top: [] }
     api.getPointsInsights.mockResolvedValueOnce(nothing)
     const waiting = render(<RewardsPage actor={actor('admin')} />)
     expect(await screen.findByText(/^No points in /)).toBeTruthy()

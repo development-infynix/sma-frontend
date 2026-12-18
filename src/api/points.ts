@@ -30,8 +30,6 @@ export type PointsInsights = {
   waiting: { points: number; cluster: number; admin: number }
   /** Salon days that give nothing, and what they would have given. */
   missed: { points: number; rejected: number; unfinished: number; expired: number }
-  /** Days with points only, oldest first. */
-  days: Array<{ date: string; points: number }>
   /** `people`: its staff and manager. */
   salons: Array<{ id: string; name: string; points: number; people: number }>
   sources: Array<{ source: string; label: string; points: number }>
