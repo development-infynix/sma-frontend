@@ -1,8 +1,11 @@
 import { pointsLabel, type PointAward } from '@/api/points'
-import { formatDay } from '@/lib/dates'
+import { formatDay, todayInKolkata } from '@/lib/dates'
 
 /** What gave an award, as people read it. */
 const SOURCES: Record<string, string> = { checklist: 'Checklist' }
+
+/** A day, with its year once that is not this one. */
+const dayName = (date: string) => (date.slice(0, 4) === todayInKolkata().slice(0, 4) ? formatDay(date) : `${formatDay(date)} ${date.slice(0, 4)}`)
 
 /** Awards by the day they were earned, newest first, each day with its total. */
 export function AwardList({ awards }: { awards: PointAward[] }) {
@@ -19,9 +22,9 @@ export function AwardList({ awards }: { awards: PointAward[] }) {
   return (
     <div className="reward-days">
       {days.map((day) => (
-        <section key={day.date} aria-label={formatDay(day.date)}>
+        <section key={day.date} aria-label={dayName(day.date)}>
           <div className="reward-days__head">
-            <h3>{formatDay(day.date)}</h3>
+            <h3>{dayName(day.date)}</h3>
             <span>{pointsLabel(day.total)}</span>
           </div>
           <ul className="reward-days__list">
@@ -44,7 +47,7 @@ export function AwardList({ awards }: { awards: PointAward[] }) {
 }
 
 /** A tile of named amounts with a bar each, against the largest. */
-export function ShareTile({ title, rows }: { title: string; rows: Array<{ key: string; name: string; points: number }> }) {
+export function ShareTile({ title, rows }: { title: string; rows: Array<{ key: string; name: string; meta?: string; points: number }> }) {
   const most = Math.max(1, ...rows.map((row) => row.points))
   return (
     <section className="leaves-tile sales-tile" aria-label={title}>
@@ -53,8 +56,11 @@ export function ShareTile({ title, rows }: { title: string; rows: Array<{ key: s
         {rows.map((row) => (
           <li key={row.key}>
             <span className="reward-share__line">
-              <span>{row.name}</span>
-              <strong>{row.points}</strong>
+              <span>
+                {row.name}
+                {row.meta && <span className="reward-row__meta"> {row.meta}</span>}
+              </span>
+              <strong>{row.points.toLocaleString('en-IN')}</strong>
             </span>
             <span className="sales-card__bar" aria-hidden="true">
               <span style={{ width: `${(row.points / most) * 100}%` }} />

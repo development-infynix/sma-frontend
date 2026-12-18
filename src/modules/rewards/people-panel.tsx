@@ -1,97 +1,102 @@
 import { useState } from 'react'
-import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
-import { ChevronRight, X } from 'lucide-react'
-import { getPersonPoints, getPointsPeople, type PointsPerson } from '@/api/points'
+import { getPointsInsights, pointsLabel, type PointsInsights } from '@/api/points'
 import { EmptyState } from '@/defaultcomponents/empty-state'
 import { Loader } from '@/defaultcomponents/loader'
+import { formatDay } from '@/lib/dates'
 import { useLoad } from '@/lib/use-load'
-import { monthLabel } from '@/modules/sales/labels'
-import { AwardList, ShareTile } from './award-list'
+import { indiaMonth, monthLabel, previousMonthName, shortDay } from '@/modules/sales/labels'
+import { ShareTile } from './award-list'
 
 const ROLES: Record<string, string> = { cluster: 'Cluster manager', manager: 'Salon manager', staff: 'Staff', hr: 'HR' }
-const where = (person: PointsPerson) => [ROLES[person.role] ?? person.role, ...person.salonNames].join(' · ')
+/** What gave points: the largest few; the rest add up in one row. */
+const SOURCES_SHOWN = 6
 
-/** The month's points of everyone at the reader's salons, most first; a person opens their awards. */
+const number = (value: number) => value.toLocaleString('en-IN')
+
+/** The month's points at the reader's salons, as figures and charts. One person's are in Settings, their drawer. */
 export function PeoplePanel({ month }: { month: string }) {
-  const [open, setOpen] = useState<PointsPerson | null>(null)
-  const view = useLoad(`rewards-people:${month}`, () => getPointsPeople(month))
+  const view = useLoad(`rewards-insights:${month}`, () => getPointsInsights(month))
   if (view.error) return <p className="user-form__error" role="alert">{view.error}</p>
   if (!view.data) return <Loader fill label="Loading points…" />
-  const { total, people, salons } = view.data
-  if (!people.length) {
+  const data = view.data
+  if (!data.total) {
     return (
       <div className="clients-empty">
-        <EmptyState art="targets" message="No people to show" detail="Staff and managers appear here once they are allocated to a salon." />
+        <EmptyState art="targets" message={`No points in ${monthLabel(month)}`} detail="Points arrive once a salon’s checklists for a day get their final approval." />
       </div>
     )
   }
-  const earning = people.filter((person) => person.points > 0).length
-  // Equal points share a place; nobody with none has one.
-  const place = (person: PointsPerson) => (person.points ? people.filter((other) => other.points > person.points).length + 1 : null)
+  const best = data.days.reduce((top, day) => (day.points > top.points ? day : top))
+  const rest = data.sources.slice(SOURCES_SHOWN).reduce((sum, each) => sum + each.points, 0)
+  const sources = data.sources.slice(0, SOURCES_SHOWN).map((each) => ({ key: `${each.source}:${each.label}`, name: each.label, points: each.points }))
 
   return (
-    <>
-      <div className="sales-board reward-board">
-        <div className="sales-tiles">
-          <div className="leaves-tile sales-tile">
-            <span className="leaves-tile__label">Points given in {monthLabel(month)}</span>
-            <span className="leaves-tile__value reward-total">{total}</span>
-            <span className="sales-tile__note">{earning} of {people.length} people have points</span>
-          </div>
-          {salons.length > 1 && <ShareTile title="By salon" rows={salons.map((salon) => ({ key: salon.id, name: salon.name, points: salon.points }))} />}
-        </div>
-        <ol className="reward-card reward-people" aria-label="People by points">
-          {people.map((person) => (
-            <li key={person.id}>
-              <button type="button" className="reward-person" data-none={!person.points || undefined} onClick={() => setOpen(person)}>
-                <span className="reward-person__place">{place(person) ?? '–'}</span>
-                <span className="reward-row__text">
-                  <span className="reward-row__name">{person.name}</span>
-                  <span className="reward-row__meta">{where(person)}</span>
-                </span>
-                <span className="reward-row__points">{person.points}</span>
-                <ChevronRight aria-hidden="true" size={16} />
-              </button>
-            </li>
-          ))}
-        </ol>
+    <div className="reward-insights">
+      <dl className="reward-kpis">
+        <Kpi label="Points given" value={number(data.total)} note={change(data)} />
+        <Kpi label="People earning" value={`${data.earning} of ${data.people}`} note={data.people > data.earning ? `${data.people - data.earning} with no points yet` : 'Everyone has points'} />
+        <Kpi label="Average per person" value={number(Math.round(data.total / data.people))} note={`Across ${data.people} ${data.people === 1 ? 'person' : 'people'}`} />
+        <Kpi label="Best day" value={shortDay(best.date)} note={`${number(best.points)} pts given`} />
+      </dl>
+      <DayChart key={month} month={month} days={data.days} />
+      <div className="reward-charts">
+        {data.salons.length > 1 && <ShareTile title="By salon" rows={data.salons.map((salon) => ({ key: salon.id, name: salon.name, points: salon.points }))} />}
+        <ShareTile title="What gave points" rows={rest ? [...sources, { key: 'rest', name: 'Everything else', points: rest }] : sources} />
+        <ShareTile title="Top five people" rows={data.top.map((person) => ({ key: person.id, name: person.name, meta: ROLES[person.role], points: person.points }))} />
       </div>
-      <PersonDrawer person={open} month={month} onClose={() => setOpen(null)} />
-    </>
+    </div>
   )
 }
 
-/** One person's awards in the month. */
-function PersonDrawer({ person, month, onClose }: { person: PointsPerson | null; month: string; onClose: () => void }) {
-  // Keep showing the last one while the drawer animates closed.
-  const [shown, setShown] = useState(person)
-  if (person && person !== shown) setShown(person)
-  const view = useLoad(shown ? `rewards-person:${shown.id}:${month}` : null, () => getPersonPoints(shown!.id, month))
+function change({ month, total, previousTotal }: PointsInsights): string {
+  const before = previousMonthName(month)
+  if (!previousTotal) return `None in ${before} to compare with`
+  // A running month is compared with the same days of the one before.
+  const than = month === indiaMonth() ? `this time in ${before}` : before
+  const percent = Math.round(((total - previousTotal) / previousTotal) * 100)
+  if (!percent) return `Same as ${than}`
+  return `${Math.abs(percent)}% ${percent > 0 ? 'more' : 'less'} than ${than}`
+}
 
+function Kpi({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <Drawer side="right" open={person !== null} onOpenChange={(next) => { if (!next) onClose() }}>
-      <DrawerBackdrop className="shell-drawer__backdrop" />
-      <DrawerContent className="user-drawer">
-        <div className="user-drawer__head user-drawer__head--compact">
-          <DrawerTitle className="user-drawer__title">{shown?.name ?? 'Points'}</DrawerTitle>
-          <DrawerClose className="shell-icon-button" aria-label="Close points" title="Close">
-            <X aria-hidden="true" size={20} />
-          </DrawerClose>
-        </div>
-        {shown && (
-          <div className="user-drawer__body">
-            <div className="reward-summary">
-              <span className="leaves-tile__value reward-total">{view.data?.total ?? shown.points}</span>
-              <span className="reward-row__meta">points in {monthLabel(month)}</span>
-              <span className="reward-row__meta">{where(shown)}</span>
-            </div>
-            {view.error ? <p className="user-form__error" role="alert">{view.error}</p>
-              : !view.data ? <Loader label="Loading points…" />
-              : view.data.awards.length ? <AwardList awards={view.data.awards} />
-              : <p className="reward-row__meta">No points this month.</p>}
+    <div className="leaves-tile sales-tile">
+      <dt className="leaves-tile__label">{label}</dt>
+      <dd className="leaves-tile__value">{value}</dd>
+      <dd className="sales-tile__note">{note}</dd>
+    </div>
+  )
+}
+
+/** Points by day, a column each; the heading reads out the day under the pointer. */
+function DayChart({ month, days }: { month: string; days: PointsInsights['days'] }) {
+  const [active, setActive] = useState<string | null>(null)
+  const [year, monthNumber] = month.split('-').map(Number) as [number, number]
+  const given = new Map(days.map((day) => [day.date, day.points]))
+  const all = Array.from({ length: new Date(year, monthNumber, 0).getDate() }, (_, index) => {
+    const date = `${month}-${String(index + 1).padStart(2, '0')}`
+    return { date, day: index + 1, points: given.get(date) ?? 0 }
+  })
+  const most = Math.max(...all.map((day) => day.points))
+  return (
+    <section className="leaves-tile sales-tile reward-chart" aria-label="Points by day">
+      <div className="reward-chart__head">
+        <h2 className="leaves-tile__label reward-share__title">Points by day</h2>
+        <span aria-hidden="true">{active ? `${formatDay(active)} · ${number(given.get(active) ?? 0)} pts` : `Most in a day: ${number(most)} pts`}</span>
+      </div>
+      <div className="reward-chart__plot" aria-hidden="true" onPointerLeave={() => setActive(null)}>
+        {all.map((day) => (
+          <div key={day.date} className="reward-chart__day" data-active={active === day.date || undefined} onPointerEnter={() => setActive(day.date)}>
+            <span className="reward-chart__track">
+              {day.points > 0 && <span style={{ height: `${(day.points / most) * 100}%` }} />}
+            </span>
+            <span className="reward-chart__label">{day.day === 1 || day.day % 5 === 0 ? day.day : ''}</span>
           </div>
-        )}
-      </DrawerContent>
-    </Drawer>
+        ))}
+      </div>
+      <ul className="visually-hidden">
+        {days.map((day) => <li key={day.date}>{formatDay(day.date)}: {pointsLabel(day.points)}</li>)}
+      </ul>
+    </section>
   )
 }

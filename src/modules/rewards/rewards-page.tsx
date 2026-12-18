@@ -14,7 +14,7 @@ const LABELS: Record<RewardsTab, string> = { mine: 'My points', people: 'People'
 
 /**
  * Rewards (backend docs/points.md): the points ledger on its own screen. Everyone but admin has their
- * own points; admin, cluster and salon managers have their people's; everyone sees what gives points.
+ * own points; admin, cluster and salon managers have their salons' figures; everyone sees the allocation.
  */
 export function RewardsPage({ actor }: { actor: Actor }) {
   const tabs: RewardsTab[] =

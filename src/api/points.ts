@@ -17,20 +17,36 @@ export function getMyPoints(month?: string): Promise<PointsMonth> {
   return requestData<PointsMonth>(`/points/mine${month ? `?month=${month}` : ''}`)
 }
 
-export type PointsPerson = { id: string; name: string; role: string; salonNames: string[]; points: number; awards: number }
-/** The people of the reader's salons, most points first, and the points given at each salon. */
-export type PointsPeople = { month: string; total: number; people: PointsPerson[]; salons: Array<{ id: string; name: string; points: number }> }
+/** A month at the reader's salons: the People tab's figures and charts. */
+export type PointsInsights = {
+  month: string
+  total: number
+  /** The month before; up to the same day while `month` is still running. */
+  previousTotal: number
+  /** People who earned any, out of everyone there. */
+  earning: number
+  people: number
+  /** Days with points only, oldest first. */
+  days: Array<{ date: string; points: number }>
+  salons: Array<{ id: string; name: string; points: number }>
+  sources: Array<{ source: string; label: string; points: number }>
+  /** The five with the most points. */
+  top: Array<{ id: string; name: string; role: string; points: number }>
+}
+/** One person's awards, 100 a page; `total` counts every page. */
+export type PointsHistory = { total: number; awards: PointAward[]; hasMore: boolean }
 export type PointsRules = {
   checklists: Array<{ id: string; name: string; points: number | null; items: Array<{ id: string; text: string; points: number | null }> }>
 }
 
 /** Admin, cluster and salon managers. */
-export function getPointsPeople(month: string): Promise<PointsPeople> {
-  return requestData<PointsPeople>(`/points/people?month=${month}`)
+export function getPointsInsights(month: string): Promise<PointsInsights> {
+  return requestData<PointsInsights>(`/points/insights?month=${month}`)
 }
 
-export function getPersonPoints(userId: string, month: string): Promise<PointsMonth & { person: PointsPerson }> {
-  return requestData(`/points/people/${userId}?month=${month}`)
+/** Every month's awards, or one month's (YYYY-MM). */
+export function getPointsHistory(userId: string, page: number, month: string | null): Promise<PointsHistory> {
+  return requestData<PointsHistory>(`/points/people/${userId}?page=${page}${month ? `&month=${month}` : ''}`)
 }
 
 /** What gives points, as set now. */

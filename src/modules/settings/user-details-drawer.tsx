@@ -13,6 +13,7 @@ import type { Actor, Role, SalonSummary } from '@/api/session'
 import { setUserActive, type UserRow } from '@/api/users'
 import { Alert } from '@/defaultcomponents/alert'
 import { PersonOffDays } from '@/modules/leaves/person-off-days'
+import { PersonPoints } from '@/modules/rewards/person-points'
 import { UserEditForm } from './user-edit-form'
 import { mayManageUser, type Viewer } from './viewer'
 
@@ -41,7 +42,7 @@ const allocationLabel: Record<Role, string> = {
 }
 
 type UserDetailsDrawerProps = {
-  /** The signed-in person: with it, people who take off days get an Off days tab. */
+  /** The signed-in person: with it, everyone but admin gets Off days and Points tabs. */
   actor?: Actor
   /** Who is looking; a cluster manager gets fewer controls (BR-39). */
   viewer?: Viewer
@@ -89,7 +90,7 @@ export function UserDetailsDrawer({ actor, viewer = 'admin', user, salons = [], 
   const [notice, setNotice] = useState<string | null>(null)
   // Opening a different person always starts in the read-only view.
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [tab, setTab] = useState<'details' | 'off-days'>('details')
+  const [tab, setTab] = useState<'details' | 'off-days' | 'points'>('details')
   if (user && user.id !== editingId) {
     setEditingId(user.id)
     setEditing(false)
@@ -97,7 +98,7 @@ export function UserDetailsDrawer({ actor, viewer = 'admin', user, salons = [], 
     setTab('details')
   }
 
-  // People who take off days (not admin) get a tab with them, when the drawer knows who is looking.
+  // Everyone but admin takes off days and earns points: a tab each, when the drawer knows who is looking.
   const offDays = actor !== undefined && shown !== null && shown.role !== 'admin'
 
   function close() {
@@ -152,6 +153,7 @@ export function UserDetailsDrawer({ actor, viewer = 'admin', user, salons = [], 
                     <TabsList aria-label={`${shown.name}: sections`} className="day-drawer__tabs">
                       <TabsTab value="details">Details</TabsTab>
                       <TabsTab value="off-days">Off days</TabsTab>
+                      <TabsTab value="points">Points</TabsTab>
                     </TabsList>
                   </div>
                   <TabsPanel value="details" className="day-drawer__panel">
@@ -251,6 +253,9 @@ export function UserDetailsDrawer({ actor, viewer = 'admin', user, salons = [], 
                   </TabsPanel>
                   <TabsPanel value="off-days" className="user-drawer__body">
                     {tab === 'off-days' && <PersonOffDays personId={shown.id} actor={actor!} onBusyChange={setBusy} />}
+                  </TabsPanel>
+                  <TabsPanel value="points" className="user-drawer__body">
+                    {tab === 'points' && <PersonPoints personId={shown.id} />}
                   </TabsPanel>
                 </Tabs>
               ) : (
