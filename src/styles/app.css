@@ -9826,11 +9826,6 @@ button.image-field__action:hover {
   font-weight: 600;
 }
 
-.reward-app__points[data-disabled] {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
 .reward-app > .user-form__error, .reward-app__sub > .user-form__error {
   margin: 0;
 }
