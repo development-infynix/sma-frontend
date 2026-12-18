@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@ui-sdk/react/select'
+import { MdSettings } from 'react-icons/md'
 import { ChevronDown, ListFilter, Plus } from 'lucide-react'
 import { listDeepCleans, type DeepCleanSummary } from '@/api/deepclean'
 import { pointsLabel } from '@/api/points'
@@ -13,6 +14,7 @@ import { useLoad } from '@/lib/use-load'
 import { NoSalons } from '@/modules/settings/no-salons'
 import { CreateDrawer } from './create-drawer'
 import { DeepCleanDrawer } from './deepclean-drawer'
+import { SettingsDrawer } from './settings-drawer'
 import { DeepCleanPill } from './status'
 
 const VIEWS = ['open', 'done'] as const
@@ -27,10 +29,13 @@ type Loaded = { items: DeepCleanSummary[]; hasMore: boolean }
 export function DeepCleanPage({ role, salons }: { role: Role; salons: SalonSummary[] }) {
   const [view, setView] = useStoredTab('deepclean:tab', VIEWS)
   const [creating, setCreating] = useState(false)
+  const [settings, setSettings] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
+  // Counts up when the settings may have approved some, so Open loads again.
+  const [version, setVersion] = useState(0)
   // Counts up when one is approved, so Completed loads again.
   const [finished, setFinished] = useState(0)
-  const open = useLoad<Loaded>('open', () => listDeepCleans('open'))
+  const open = useLoad<Loaded>(`open:${version}`, () => listDeepCleans('open'))
   const done = useLoad<Loaded>(view === 'done' ? `done:${finished}` : null, () => listDeepCleans('done'))
   const canCreate = role === 'admin' || role === 'cluster'
   if (role !== 'admin' && salons.length === 0) return <NoSalons />
@@ -55,6 +60,11 @@ export function DeepCleanPage({ role, salons }: { role: Role; salons: SalonSumma
             </Button>
           )}
           <ViewFilter value={view} onChange={setView} />
+          {role === 'admin' && (
+            <Button className="btn settings-tabs__action settings-tabs__action--icon" data-variant="primary" aria-label="Deep clean settings" title="Deep clean settings" onClick={() => setSettings(true)}>
+              <MdSettings aria-hidden="true" size={18} />
+            </Button>
+          )}
         </div>
       </div>
       <div>
@@ -74,6 +84,16 @@ export function DeepCleanPage({ role, salons }: { role: Role; salons: SalonSumma
           setItems(items.filter((item) => item.id !== id))
         }}
       />
+      {role === 'admin' && (
+        <SettingsDrawer
+          open={settings}
+          onClose={() => setSettings(false)}
+          onSaved={() => {
+            setVersion((count) => count + 1)
+            setFinished((count) => count + 1)
+          }}
+        />
+      )}
       {canCreate && (
         <CreateDrawer
           open={creating}

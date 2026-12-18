@@ -10096,19 +10096,43 @@ button.reward-alloc__card:focus-visible {
   border-radius: var(--radius-md);
 }
 
-.deep-clean-form__salons legend, .deep-clean-form__points h3 {
+.deep-clean-form__salons legend, .deep-clean-form__part h3 {
   margin: 0;
   font-size: var(--text-sm);
   font-weight: 600;
 }
 
-.deep-clean-form__points {
+.deep-clean-form__part {
   display: grid;
   gap: var(--space-3);
 }
 
-.deep-clean-form__points .report-settings__chain-options {
+.deep-clean-form__part .report-settings__chain-options {
   padding: 0;
+}
+
+.deep-clean-form__part .reward-app__head h3 {
+  font-family: inherit;
+}
+
+.deep-clean-items, .deep-clean-items ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deep-clean-items li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.deep-clean-items .list-editor__add {
+  justify-self: start;
+  min-height: 32px;
 }
 
 /* Nothing to show: the picture on the page itself, no card. */

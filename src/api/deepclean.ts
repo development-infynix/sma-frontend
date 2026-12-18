@@ -35,12 +35,20 @@ export type DeepCleanSummary = {
 
 export type DeepClean = DeepCleanSummary & {
   notes: string
+  /** Both photos are needed to submit. */
+  photosRequired: boolean
   items: Array<{ id: string; text: string; checked: boolean }>
   /** Short-lived links. */
   before: { url: string; name: string } | null
   after: { url: string; name: string } | null
 }
 export type PhotoSide = 'before' | 'after'
+
+export type DeepCleanSettings = {
+  /** Off: the cluster manager's approval is final. */
+  adminApproval: boolean
+  photosRequired: boolean
+}
 
 const json = (method: string, body: unknown = {}) => ({ method, body: JSON.stringify(body) })
 
@@ -53,8 +61,18 @@ export function getDeepClean(id: string): Promise<DeepClean> {
   return requestData<DeepClean>(`/deepclean/${id}`)
 }
 
-/** Admin and cluster managers: one for each salon; `points` null uses the default ones. */
-export function createDeepCleans(input: { salonIds: string[]; date: string; points: number | null }): Promise<DeepCleanSummary[]> {
+/** Admin. */
+export function getDeepCleanSettings(): Promise<DeepCleanSettings> {
+  return requestData<DeepCleanSettings>('/deepclean/settings')
+}
+
+/** Admin. */
+export function saveDeepCleanSettings(settings: DeepCleanSettings): Promise<DeepCleanSettings> {
+  return requestData<DeepCleanSettings>('/deepclean/settings', json('PUT', settings))
+}
+
+/** Admin and cluster managers: one for each salon; `points` null uses the default ones. `items`: what to tick. */
+export function createDeepCleans(input: { salonIds: string[]; date: string; points: number | null; items: string[] }): Promise<DeepCleanSummary[]> {
   return requestData<DeepCleanSummary[]>('/deepclean', json('POST', input))
 }
 

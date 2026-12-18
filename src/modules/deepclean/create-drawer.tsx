@@ -12,6 +12,7 @@ import { Loader } from '@/defaultcomponents/loader'
 import { formatDay, todayInKolkata } from '@/lib/dates'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
+import { filledRows, ItemRows, newRow, type ItemRow } from './item-rows'
 
 type Props = { salons: SalonSummary[]; onClose: () => void; onCreated: (made: DeepCleanSummary[]) => void }
 
@@ -56,13 +57,15 @@ function CreateForm({ salons, rule, onClose, onCreated, onBusyChange }: Props & 
   // With no default set, only custom points are possible.
   const [use, setUse] = useState<'default' | 'custom'>(rule.custom && !rule.points ? 'custom' : 'default')
   const [points, setPoints] = useState('')
+  const [rows, setRows] = useState<ItemRow[]>(() => [newRow()])
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const custom = rule.on && rule.custom && use === 'custom'
   const own = /^\d{1,5}$/.test(points.trim()) && Number(points) >= 1 && Number(points) <= 10_000 ? Number(points) : null
   const noDefault = rule.on && !rule.custom && !rule.points
-  const ready = chosen.length > 0 && date >= today && (!custom || own !== null) && !noDefault
+  const items = filledRows(rows)
+  const ready = chosen.length > 0 && items.length > 0 && date >= today && (!custom || own !== null) && !noDefault
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -71,7 +74,7 @@ function CreateForm({ salons, rule, onClose, onCreated, onBusyChange }: Props & 
     onBusyChange(true)
     setError(null)
     try {
-      const made = await createDeepCleans({ salonIds: chosen, date, points: custom ? own : null })
+      const made = await createDeepCleans({ salonIds: chosen, date, points: custom ? own : null, items })
       toast.success(made.length === 1 ? 'Deep clean created' : `${made.length} deep cleans created`, { description: formatDay(date) })
       onBusyChange(false)
       onCreated(made)
@@ -113,7 +116,12 @@ function CreateForm({ salons, rule, onClose, onCreated, onBusyChange }: Props & 
           <FieldLabel>Date</FieldLabel>
           <Input type="date" min={today} value={date} disabled={pending} onValueChange={(value) => setDate(String(value))} />
         </Field>
-        <div className="deep-clean-form__points">
+        <section className="deep-clean-form__part" aria-labelledby="deep-clean-tasks">
+          <h3 id="deep-clean-tasks">Items to tick</h3>
+          <p className="event-form__hint">What to make sure is covered. The salon manager ticks each one.</p>
+          <ItemRows rows={rows} disabled={pending} onChange={setRows} />
+        </section>
+        <div className="deep-clean-form__part">
           <h3 id="deep-clean-points">Points</h3>
           {!rule.on ? (
             <p className="event-form__hint">Deep clean points are switched off in Rewards, so it gives none.</p>
@@ -143,7 +151,7 @@ function CreateForm({ salons, rule, onClose, onCreated, onBusyChange }: Props & 
                   <Radio value="custom"><RadioIndicator /></Radio>
                   <span>
                     <strong>Custom points</strong>
-                    <span className="menu-switch__why">Only for this deep clean.</span>
+                    <span className="menu-switch__why">Your own total for this deep clean, for example more for extra work.</span>
                   </span>
                 </label>
               </RadioGroup>

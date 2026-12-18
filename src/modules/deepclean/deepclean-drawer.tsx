@@ -95,8 +95,8 @@ function Details({ item, role, onClose, onChanged, onDeleted }: Props & { item: 
   const fills = role === 'manager' && ['due', 'overdue', 'redo'].includes(item.status)
   const missing = [
     ...(left ? [`${left} ${left === 1 ? 'item' : 'items'} to tick`] : []),
-    ...(item.before ? [] : ['the before photo']),
-    ...(item.after ? [] : ['the after photo']),
+    ...(item.before || !item.photosRequired ? [] : ['the before photo']),
+    ...(item.after || !item.photosRequired ? [] : ['the after photo']),
   ]
 
   function save(work: () => Promise<DeepClean>, fallback: string, settle: () => void) {
@@ -146,7 +146,7 @@ function Details({ item, role, onClose, onChanged, onDeleted }: Props & { item: 
           <div className="rejection deep-clean__redo" role="note">
             <strong>{item.redoBy} asked for a redo</strong>
             <p className="rejection__note">{item.redoNote}</p>
-            <p className="rejection__final">Take a new after photo, then submit again.</p>
+            <p className="rejection__final">{item.photosRequired ? 'Take a new after photo, then submit again.' : 'Fix it, then submit again.'}</p>
           </div>
         )}
         <section className="drawer-card" aria-labelledby="deep-clean-summary">
@@ -191,14 +191,16 @@ function Details({ item, role, onClose, onChanged, onDeleted }: Props & { item: 
           </ul>
         </section>
 
+        {(fills || item.photosRequired || item.before || item.after) && (
         <section className="drawer-card" aria-labelledby="deep-clean-photos">
-          <h3 id="deep-clean-photos" className="drawer-card__title">Photos</h3>
+          <h3 id="deep-clean-photos" className="drawer-card__title">Photos{item.photosRequired ? '' : ' (optional)'}</h3>
           <div className="deep-clean__photos">
             {(['before', 'after'] as const).map((side) => (
               <PhotoSlot key={side} side={side} photo={item[side]} uploading={uploading === side} onFile={fills && !uploading ? (file) => upload(side, file) : undefined} />
             ))}
           </div>
         </section>
+        )}
 
         {fills ? (
           <label className="event-form__textarea">
