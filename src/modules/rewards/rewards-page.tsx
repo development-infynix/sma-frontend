@@ -8,18 +8,15 @@ import { indiaMonth } from '@/modules/sales/labels'
 import { EarnPanel } from './earn-panel'
 import { MinePanel } from './mine-panel'
 
-type RewardsTab = 'mine' | 'analytics' | 'earn'
-const LABELS: Record<RewardsTab, string> = { mine: 'My points', analytics: 'Analytics', earn: 'Allocation' }
+type RewardsTab = 'mine' | 'earn'
+const LABELS: Record<RewardsTab, string> = { mine: 'My points', earn: 'Allocation' }
 
 /**
  * Rewards (backend docs/points.md): the points ledger on its own screen. Everyone but admin has their
- * own points; admin, cluster and salon managers have Analytics (blank for now); everyone sees the allocation.
+ * own points; everyone sees the allocation.
  */
 export function RewardsPage({ actor }: { actor: Actor }) {
-  const tabs: RewardsTab[] =
-    actor.role === 'admin' ? ['analytics', 'earn']
-    : actor.role === 'staff' ? ['mine', 'earn']
-    : ['mine', 'analytics', 'earn']
+  const tabs: RewardsTab[] = actor.role === 'admin' ? ['earn'] : ['mine', 'earn']
   const [current, setCurrent] = useStoredTab<RewardsTab>('rewards:tab', tabs)
   const [month, setMonth] = useState(indiaMonth)
   const [actions, setActions] = useState<HTMLDivElement | null>(null)
@@ -41,9 +38,7 @@ export function RewardsPage({ actor }: { actor: Actor }) {
       {tabs.map((tab) => (
         <TabsPanel key={tab} value={tab}>
           {tab === current && (
-            tab === 'mine' ? <MinePanel month={month} />
-            : tab === 'earn' ? <EarnPanel isAdmin={actor.role === 'admin'} />
-            : null // Analytics: blank until its figures and charts are decided.
+            tab === 'mine' ? <MinePanel month={month} /> : <EarnPanel isAdmin={actor.role === 'admin'} />
           )}
         </TabsPanel>
       ))}

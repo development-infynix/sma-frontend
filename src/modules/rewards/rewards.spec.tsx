@@ -45,9 +45,9 @@ beforeEach(() => {
 
 describe('Rewards', () => {
   it.each([
-    ['admin', ['Analytics', 'Allocation']],
-    ['cluster', ['My points', 'Analytics', 'Allocation']],
-    ['manager', ['My points', 'Analytics', 'Allocation']],
+    ['admin', ['Allocation']],
+    ['cluster', ['My points', 'Allocation']],
+    ['manager', ['My points', 'Allocation']],
     ['staff', ['My points', 'Allocation']],
   ] as const)('gives %s their tabs', (role, tabs) => {
     render(<RewardsPage actor={actor(role)} />)
@@ -62,12 +62,6 @@ describe('Rewards', () => {
     const sources = within(screen.getByRole('region', { name: 'Where they came from' }))
     expect(sources.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Grooming180', 'Hygiene10'])
     expect(screen.getByText('100 pts')).toBeTruthy() // the 17th's two awards
-  })
-
-  it('keeps Analytics blank for now, with no month to pick', () => {
-    render(<RewardsPage actor={actor('admin')} />)
-    expect(screen.getByRole('tabpanel', { name: 'Analytics' }).textContent).toBe('')
-    expect(screen.queryByRole('button')).toBeNull()
   })
 
   it('has six allocation cards; Checklists opens its points, and only admin sees those without', async () => {
