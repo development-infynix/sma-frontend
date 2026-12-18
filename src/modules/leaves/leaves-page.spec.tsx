@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Leave } from '@/api/leaves'
 import type { Actor, SalonSummary } from '@/api/session'
 import type { UserRow } from '@/api/users'
+import { indiaMonth, monthLabel } from '@/modules/sales/labels'
 import { UsersTable } from '@/modules/settings/users-table'
 import { LeavesPage } from './leaves-page'
 
@@ -67,7 +68,7 @@ describe('Leaves (the reference board)', () => {
 })
 
 describe('Settings: a user drawer has Details and Off days', () => {
-  it('opens Off days with the person\'s every month', async () => {
+  it('opens Off days on this month, with every month a choice', async () => {
     const user = userEvent.setup()
     api.personLeaves.mockResolvedValue({
       person: { id: 'st1', name: 'Nisha', role: 'staff', active: true, salon: { id: 's1', name: 'Edappally' }, summary: { month: '2099-01', days: 0, waiting: 1, approved: 0, unapproved: 0, total: 1 } },
@@ -81,14 +82,13 @@ describe('Settings: a user drawer has Details and Off days', () => {
     await user.click(drawer.getByRole('tab', { name: 'Off days' }))
     // The count is behind the info icon, not in the bar.
     await user.click(await drawer.findByRole('button', { name: 'About Nisha' }))
-    expect((await screen.findByText('Off days, all months')).parentElement!.textContent).toBe('Off days, all months1')
+    expect((await screen.findByText(`Off days in ${monthLabel(indiaMonth())}`)).parentElement!.textContent).toMatch(/1$/)
     expect(drawer.queryByText('1 off day')).toBeNull()
     await user.keyboard('{Escape}')
-    expect(api.personLeaves).toHaveBeenCalledWith('st1', 1, null)
-    // A month, from the server.
-    await user.click(drawer.getByRole('combobox', { name: 'Month: All months' }))
-    const option = (await screen.findAllByRole('option'))[1]!
-    await user.click(option)
-    await waitFor(() => expect(api.personLeaves).toHaveBeenLastCalledWith('st1', 1, expect.stringMatching(/^\d{4}-\d{2}$/)))
+    expect(api.personLeaves).toHaveBeenCalledWith('st1', 1, indiaMonth())
+    // Every month, from the server.
+    await user.click(drawer.getByRole('combobox', { name: /^Month: / }))
+    await user.click(await screen.findByRole('option', { name: 'All months' }))
+    await waitFor(() => expect(api.personLeaves).toHaveBeenLastCalledWith('st1', 1, null))
   })
 })

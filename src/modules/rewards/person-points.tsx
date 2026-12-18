@@ -5,13 +5,13 @@ import { EmptyState } from '@/defaultcomponents/empty-state'
 import { Loader } from '@/defaultcomponents/loader'
 import { useLoad } from '@/lib/use-load'
 import { MonthFilter } from '@/modules/sales/filters'
-import { monthLabel } from '@/modules/sales/labels'
+import { indiaMonth, monthLabel } from '@/modules/sales/labels'
 import { AwardList } from './award-list'
 
-/** One person's points, every month or one, newest first, 100 at a time (Settings, the user drawer's Points tab). */
+/** One person's points, this month first, then any month or all, newest first, 100 at a time (Settings, the user drawer's Points tab). */
 export function PersonPoints({ personId }: { personId: string }) {
-  // '' is every month.
-  const [month, setMonth] = useState('')
+  // Opens on this month; '' is every month.
+  const [month, setMonth] = useState(indiaMonth)
   return (
     <div className="person-off-days">
       <History key={month} personId={personId} month={month} onMonth={setMonth} />

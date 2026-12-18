@@ -10,7 +10,7 @@ import { Loader } from '@/defaultcomponents/loader'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
 import { MonthFilter } from '@/modules/sales/filters'
-import { monthLabel } from '@/modules/sales/labels'
+import { indiaMonth, monthLabel } from '@/modules/sales/labels'
 import { LeaveThread } from './leave-drawer'
 import { LeaveCard } from './leave-list'
 import { canDeleteLeave, leaveDates } from './labels'
@@ -25,12 +25,12 @@ function useKept<T>(group: string, data: T | undefined): T | undefined {
 }
 
 /**
- * One person's off days, every month or one (the server filters), newest first, 100 at a time (Settings,
+ * One person's off days, this month first, then any month or all (the server filters), newest first, 100 at a time (Settings,
  * the user drawer's Off days tab). A record opens its thread in place, with every action, and closes again: no second drawer.
  */
 export function PersonOffDays({ personId, actor, onBusyChange }: { personId: string; actor: Actor; onBusyChange?: (busy: boolean) => void }) {
-  // '' is every month.
-  const [month, setMonth] = useState('')
+  // Opens on this month; '' is every month.
+  const [month, setMonth] = useState(indiaMonth)
   const [pages, setPages] = useState(1)
   const [version, setVersion] = useState(0)
   const [expanded, setExpanded] = useState<string | null>(null)

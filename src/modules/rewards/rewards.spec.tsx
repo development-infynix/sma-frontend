@@ -110,7 +110,7 @@ describe('Rewards', () => {
 })
 
 describe('Settings: the Points tab of a user drawer', () => {
-  it('shows every month, page by page, or one month', async () => {
+  it('opens on this month, with every month a choice, page by page', async () => {
     const user = userEvent.setup()
     api.getPointsHistory.mockImplementation((_id: string, page: number, only: string | null) => Promise.resolve(
       only ? { total: 0, awards: [], hasMore: false }
@@ -121,14 +121,14 @@ describe('Settings: the Points tab of a user drawer', () => {
     await user.click(screen.getByRole('button', { name: 'Soumya Haridas' }))
     const drawer = within(await screen.findByRole('dialog'))
     await user.click(drawer.getByRole('tab', { name: 'Points' }))
+    expect(await drawer.findByText(/^No points in /)).toBeTruthy()
+    expect(api.getPointsHistory).toHaveBeenCalledWith('s', 1, month)
+    await user.click(drawer.getByRole('combobox', { name: /^Month: / }))
+    await user.click(await screen.findByRole('option', { name: 'All months' }))
     expect(await drawer.findByText('190 pts')).toBeTruthy()
-    expect(api.getPointsHistory).toHaveBeenCalledWith('s', 1, null)
+    expect(api.getPointsHistory).toHaveBeenLastCalledWith('s', 1, null)
     await user.click(drawer.getByRole('button', { name: 'Load more' }))
     expect(await drawer.findByText('100 pts')).toBeTruthy() // the 17th, from both pages
     expect(drawer.queryByRole('button', { name: 'Load more' })).toBeNull()
-    await user.click(drawer.getByRole('combobox', { name: 'Month: All months' }))
-    await user.click((await screen.findAllByRole('option'))[1]!)
-    expect(await drawer.findByText(/^No points in /)).toBeTruthy()
-    expect(api.getPointsHistory).toHaveBeenLastCalledWith('s', 1, expect.stringMatching(/^\d{4}-\d{2}$/))
   })
 })
