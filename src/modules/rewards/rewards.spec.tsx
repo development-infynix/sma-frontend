@@ -21,8 +21,9 @@ const award = (id: string, label: string, points: number, day: string): PointAwa
 const awards = [award('1', 'Grooming', 90, '17'), award('2', 'Hygiene', 10, '17'), award('3', 'Grooming', 90, '16')]
 const insights = {
   month, total: 1220, previousTotal: 1000, earning: 3, people: 4,
+  waiting: { points: 150, cluster: 2, admin: 1 }, missed: { points: 80, rejected: 1, unfinished: 2, expired: 0 },
   days: [{ date: `${month}-16`, points: 500 }, { date: `${month}-17`, points: 720 }],
-  salons: [{ id: 's1', name: 'Kakkattil', points: 1220 }, { id: 's2', name: 'Vatakara', points: 0 }],
+  salons: [{ id: 's1', name: 'Kakkattil', points: 1220, people: 4 }, { id: 's2', name: 'Vatakara', points: 0, people: 0 }],
   sources: [{ source: 'checklist', label: 'Grooming', points: 900 }, { source: 'checklist', label: 'Hygiene', points: 320 }],
   top: [{ id: 'a', name: 'Akhil Raj', role: 'manager', points: 600 }, { id: 's', name: 'Soumya Haridas', role: 'staff', points: 400 }],
 }
@@ -43,9 +44,9 @@ beforeEach(() => {
 
 describe('Rewards', () => {
   it.each([
-    ['admin', ['People', 'Allocation']],
-    ['cluster', ['My points', 'People', 'Allocation']],
-    ['manager', ['My points', 'People', 'Allocation']],
+    ['admin', ['Analytics', 'Allocation']],
+    ['cluster', ['My points', 'Analytics', 'Allocation']],
+    ['manager', ['My points', 'Analytics', 'Allocation']],
     ['staff', ['My points', 'Allocation']],
   ] as const)('gives %s their tabs', (role, tabs) => {
     render(<RewardsPage actor={actor(role)} />)
@@ -68,10 +69,12 @@ describe('Rewards', () => {
     const given = await screen.findByText('Points given')
     expect(given.parentElement!.textContent).toMatch(/^Points given1,22022% more than /)
     expect(api.getPointsInsights).toHaveBeenCalledWith(month)
-    expect(screen.getByText('3 of 4')).toBeTruthy()
-    expect(screen.getByText('1 with no points yet')).toBeTruthy()
-    expect(screen.getByText('305')).toBeTruthy()
-    expect(screen.getByText('720 pts given')).toBeTruthy()
+    const tile = (label: string) => screen.getByText(label).parentElement!.textContent
+    expect(tile('Waiting for approval')).toBe('Waiting for approval1502 days with cluster, 1 day with admin')
+    expect(tile('Points missed')).toBe('Points missed801 rejected, 2 unfinished')
+    expect(tile('People with no points')).toBe('People with no points1Out of 4')
+    const salons = within(screen.getByRole('region', { name: 'By salon' }))
+    expect(salons.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Kakkattil 305 a person1,220', 'Vatakara0'])
     const days = within(screen.getByRole('region', { name: 'Points by day' }))
     expect(days.getAllByRole('listitem').map((row) => row.textContent)).toEqual([expect.stringMatching(/500 pts$/), expect.stringMatching(/720 pts$/)])
     const top = within(screen.getByRole('region', { name: 'Top five people' }))
@@ -82,13 +85,20 @@ describe('Rewards', () => {
     const user = userEvent.setup()
     api.getPointsInsights.mockResolvedValueOnce({ ...insights, salons: insights.salons.slice(0, 1) })
     const view = render(<RewardsPage actor={actor('manager')} />)
-    await user.click(screen.getByRole('tab', { name: 'People' }))
+    await user.click(screen.getByRole('tab', { name: 'Analytics' }))
     expect(await screen.findByRole('region', { name: 'What gave points' })).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'By salon' })).toBeNull()
     view.unmount()
-    api.getPointsInsights.mockResolvedValueOnce({ ...insights, total: 0, days: [], sources: [], top: [] })
+    const nothing = { ...insights, total: 0, days: [], sources: [], top: [] }
+    api.getPointsInsights.mockResolvedValueOnce(nothing)
+    const waiting = render(<RewardsPage actor={actor('admin')} />)
+    expect(await screen.findByText(/^No points in /)).toBeTruthy()
+    expect(screen.getByText('Waiting for approval')).toBeTruthy() // none given, but some are on their way
+    waiting.unmount()
+    api.getPointsInsights.mockResolvedValueOnce({ ...nothing, waiting: { points: 0, cluster: 0, admin: 0 }, missed: { points: 0, rejected: 0, unfinished: 0, expired: 0 } })
     render(<RewardsPage actor={actor('admin')} />)
     expect(await screen.findByText(/^No points in /)).toBeTruthy()
+    expect(screen.queryByText('Waiting for approval')).toBeNull()
   })
 
   it('has six allocation cards; Checklists opens its points, and only admin sees those without', async () => {

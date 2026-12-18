@@ -17,7 +17,7 @@ export function getMyPoints(month?: string): Promise<PointsMonth> {
   return requestData<PointsMonth>(`/points/mine${month ? `?month=${month}` : ''}`)
 }
 
-/** A month at the reader's salons: the People tab's figures and charts. */
+/** A month at the reader's salons: the Analytics tab's figures and charts. */
 export type PointsInsights = {
   month: string
   total: number
@@ -26,9 +26,14 @@ export type PointsInsights = {
   /** People who earned any, out of everyone there. */
   earning: number
   people: number
+  /** Submitted salon days not finally approved yet: what they will give, and how many are with whom. */
+  waiting: { points: number; cluster: number; admin: number }
+  /** Salon days that give nothing, and what they would have given. */
+  missed: { points: number; rejected: number; unfinished: number; expired: number }
   /** Days with points only, oldest first. */
   days: Array<{ date: string; points: number }>
-  salons: Array<{ id: string; name: string; points: number }>
+  /** `people`: its staff and manager. */
+  salons: Array<{ id: string; name: string; points: number; people: number }>
   sources: Array<{ source: string; label: string; points: number }>
   /** The five with the most points. */
   top: Array<{ id: string; name: string; role: string; points: number }>

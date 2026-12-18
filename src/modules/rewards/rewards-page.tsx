@@ -5,12 +5,12 @@ import type { Actor } from '@/api/session'
 import { useStoredTab } from '@/lib/stored-tab'
 import { MonthFilter } from '@/modules/sales/filters'
 import { indiaMonth } from '@/modules/sales/labels'
+import { AnalyticsPanel } from './analytics-panel'
 import { EarnPanel } from './earn-panel'
 import { MinePanel } from './mine-panel'
-import { PeoplePanel } from './people-panel'
 
-type RewardsTab = 'mine' | 'people' | 'earn'
-const LABELS: Record<RewardsTab, string> = { mine: 'My points', people: 'People', earn: 'Allocation' }
+type RewardsTab = 'mine' | 'analytics' | 'earn'
+const LABELS: Record<RewardsTab, string> = { mine: 'My points', analytics: 'Analytics', earn: 'Allocation' }
 
 /**
  * Rewards (backend docs/points.md): the points ledger on its own screen. Everyone but admin has their
@@ -18,9 +18,9 @@ const LABELS: Record<RewardsTab, string> = { mine: 'My points', people: 'People'
  */
 export function RewardsPage({ actor }: { actor: Actor }) {
   const tabs: RewardsTab[] =
-    actor.role === 'admin' ? ['people', 'earn']
+    actor.role === 'admin' ? ['analytics', 'earn']
     : actor.role === 'staff' ? ['mine', 'earn']
-    : ['mine', 'people', 'earn']
+    : ['mine', 'analytics', 'earn']
   const [current, setCurrent] = useStoredTab<RewardsTab>('rewards:tab', tabs)
   const [month, setMonth] = useState(indiaMonth)
   const [actions, setActions] = useState<HTMLDivElement | null>(null)
@@ -43,7 +43,7 @@ export function RewardsPage({ actor }: { actor: Actor }) {
         <TabsPanel key={tab} value={tab}>
           {tab === current && (
             tab === 'mine' ? <MinePanel month={month} />
-            : tab === 'people' ? <PeoplePanel month={month} />
+            : tab === 'analytics' ? <AnalyticsPanel month={month} />
             : <EarnPanel isAdmin={actor.role === 'admin'} />
           )}
         </TabsPanel>
