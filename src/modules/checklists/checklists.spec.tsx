@@ -189,21 +189,70 @@ describe('cluster manager and admin', () => {
     expect(await card.findByText('2 items · 4 pts')).toBeTruthy()
   })
 
-  it('a new checklist is made in a drawer: a name and its items, one per line', async () => {
+  it('a new checklist is made in a drawer: a name and its items, one row each with its points', async () => {
     const user = userEvent.setup()
-    api.editChecklists.createList.mockResolvedValue([{ id: 'n1', name: 'Retail display', points: null, items: [{ id: 'r1', text: 'Shelves dusted', points: null }, { id: 'r2', text: 'Prices labelled', points: null }] }])
+    api.editChecklists.createList.mockResolvedValue([{ id: 'n1', name: 'Retail display', points: 5, items: [{ id: 'r1', text: 'Shelves dusted', points: 5 }, { id: 'r2', text: 'Prices labelled', points: null }] }])
     render(<ChecklistsPage role="admin" salons={[salon]} days={{ items: [], nextBefore: null }} />)
     await user.click(await screen.findByRole('button', { name: /New checklist/ }))
     const drawer = within(await screen.findByRole('dialog'))
     const add = drawer.getByRole('button', { name: 'Add checklist' })
     expect(add.hasAttribute('disabled')).toBe(true)
     await user.type(drawer.getByRole('textbox', { name: 'Name' }), 'Retail display')
-    await user.type(drawer.getByRole('textbox', { name: 'Items, one per line' }), 'Shelves dusted{Enter}{Enter}Prices labelled')
-    expect(drawer.getByText(/2 items\./)).toBeTruthy()
+    // One row to start; + is idle until it has text.
+    const addItem = drawer.getByRole('button', { name: 'Add item' })
+    expect(addItem.hasAttribute('disabled')).toBe(true)
+    await user.type(drawer.getByRole('textbox', { name: 'Item 1' }), 'Shelves dusted')
+    await user.type(drawer.getByRole('textbox', { name: 'Points for item 1' }), '5')
+    expect(add.hasAttribute('disabled')).toBe(false)
+    await user.click(addItem)
+    // The first row's + turns into −, and the new row has the +.
+    expect(drawer.queryByRole('button', { name: 'Add item' })).toBeTruthy()
+    expect(drawer.getByRole('button', { name: 'Remove item 1' })).toBeTruthy()
+    expect(drawer.getAllByRole('textbox', { name: /^Item / })).toHaveLength(2)
+    await user.type(drawer.getByRole('textbox', { name: 'Item 2' }), 'Prices labelled')
+    expect(drawer.getByText(/2 items, worth 5 pts\./)).toBeTruthy()
     await user.click(add)
-    expect(api.editChecklists.createList).toHaveBeenCalledWith('Retail display', ['Shelves dusted', 'Prices labelled'])
+    expect(api.editChecklists.createList).toHaveBeenCalledWith('Retail display', [
+      { text: 'Shelves dusted', points: 5 },
+      { text: 'Prices labelled', points: null },
+    ])
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(await screen.findByRole('region', { name: 'Retail display' })).toBeTruthy()
+  })
+
+  it('points in a new row must be a whole number 1 to 1000, or left empty', async () => {
+    const user = userEvent.setup()
+    render(<ChecklistsPage role="admin" salons={[salon]} days={{ items: [], nextBefore: null }} />)
+    await user.click(await screen.findByRole('button', { name: /New checklist/ }))
+    const drawer = within(await screen.findByRole('dialog'))
+    await user.type(drawer.getByRole('textbox', { name: 'Name' }), 'Retail display')
+    await user.type(drawer.getByRole('textbox', { name: 'Item 1' }), 'Shelves dusted')
+    const add = drawer.getByRole('button', { name: 'Add checklist' })
+    expect(add.hasAttribute('disabled')).toBe(false)
+    await user.type(drawer.getByRole('textbox', { name: 'Points for item 1' }), '0')
+    expect(add.hasAttribute('disabled')).toBe(true)
+    expect(drawer.getByRole('alert').textContent).toContain('Points are a whole number from 1 to 1000. Leave it empty for no points.')
+    await user.clear(drawer.getByRole('textbox', { name: 'Points for item 1' }))
+    await user.type(drawer.getByRole('textbox', { name: 'Points for item 1' }), '1001')
+    expect(add.hasAttribute('disabled')).toBe(true)
+    await user.clear(drawer.getByRole('textbox', { name: 'Points for item 1' }))
+    expect(add.hasAttribute('disabled')).toBe(false)
+  })
+
+  it('an item row: − takes it out, Enter on the last row adds the next', async () => {
+    const user = userEvent.setup()
+    render(<ChecklistsPage role="admin" salons={[salon]} days={{ items: [], nextBefore: null }} />)
+    await user.click(await screen.findByRole('button', { name: /New checklist/ }))
+    const drawer = within(await screen.findByRole('dialog'))
+    await user.type(drawer.getByRole('textbox', { name: 'Item 1' }), 'Shelves dusted{Enter}')
+    expect(drawer.getAllByRole('textbox', { name: /^Item / })).toHaveLength(2)
+    await user.type(drawer.getByRole('textbox', { name: 'Item 2' }), 'Prices labelled')
+    // Removing the first row keeps the second one's text.
+    await user.click(drawer.getByRole('button', { name: 'Remove item 1' }))
+    expect(drawer.getAllByRole('textbox', { name: /^Item / })).toHaveLength(1)
+    expect((drawer.getByRole('textbox', { name: 'Item 1' }) as HTMLInputElement).value).toBe('Prices labelled')
+    // The only row is the last: it has + again.
+    expect(drawer.getByRole('button', { name: 'Add item' })).toBeTruthy()
   })
 
   it('a checklist card shows five items at most and says how many more', async () => {

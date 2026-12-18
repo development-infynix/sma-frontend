@@ -9132,6 +9132,79 @@ button.image-field__action:hover {
   min-width: 0;
 }
 
+/* A new checklist's items: one row each (its text, its points, then + on the last, − above). */
+.checklist-drawer__items-field {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: var(--space-2);
+}
+
+.checklist-drawer__items-label {
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: var(--leading-sm);
+}
+
+.checklist-drawer__rows {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row: its item, then under it its points (as wide as the item) and the row's + or −. */
+.checklist-drawer__row {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.checklist-drawer__row-under {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+/* Points under the item, as wide as it: the field says Points until one is typed; the accent once set. */
+.checklist-drawer__row-points {
+  display: block;
+  min-width: 0;
+}
+
+.checklist-drawer__row-points input {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.checklist-drawer__row-points[data-set] input {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.checklist-drawer__row[data-invalid] .checklist-drawer__row-points input {
+  border-color: var(--danger-face);
+}
+
+.checklist-drawer__rows .list-editor__tool {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--accent-text);
+}
+
+.checklist-drawer__rows .list-editor__tool:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
 .checklist-drawer__order {
   display: flex;
   align-items: center;
@@ -9207,7 +9280,7 @@ button.image-field__action:hover {
   flex: 1;
 }
 
-/* Points typed in place: a small field with "pts" after it; set points read in the accent. */
+/* Points typed in place: the field says Points until one is typed; set points read in the accent. */
 .checklist-drawer__points {
   display: inline-flex;
   flex: 0 0 auto;
@@ -9216,14 +9289,6 @@ button.image-field__action:hover {
   color: var(--muted);
   font-size: var(--text-xs);
   font-weight: 600;
-}
-
-.checklist-drawer__points input {
-  width: 48px;
-  min-height: 32px;
-  padding: 0 6px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 
 .checklist-drawer__points[data-set] input {
@@ -9249,17 +9314,38 @@ button.image-field__action:hover {
   min-height: 40px;
 }
 
-/* Editing an item: its text and points side by side, then save and cancel. */
+/* Editing an item, as a row of the New checklist drawer: its text, then its points under it (as wide). */
 .checklist-drawer__edit {
-  display: flex;
+  display: grid;
   flex: 1;
+  gap: var(--space-2);
   align-items: center;
+}
+
+.checklist-drawer__edit-under {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
   gap: var(--space-2);
 }
 
-.checklist-drawer__edit > :first-child {
-  flex: 1;
-  min-width: 0;
+.checklist-drawer__edit .list-editor__tools {
+  flex: 0 0 auto;
+  gap: var(--space-1);
+}
+
+.checklist-drawer__edit .list-editor__tool {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--accent-text);
+}
+
+.checklist-drawer__edit .list-editor__tool:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 .checklist-drawer__item > .list-editor__points {

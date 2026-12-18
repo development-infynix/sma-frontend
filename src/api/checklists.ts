@@ -149,9 +149,12 @@ export function saveChecklist(list: {
   return requestData<Checklist[]>('/checklists', json('PUT', list))
 }
 
+/** An item as the New checklist drawer sends it: its text, and its points (null: none). */
+export type NewChecklistItem = { text: string; points: number | null }
+
 /** Admin list edits; each returns every list as saved. */
 export const editChecklists = {
-  createList: (name: string, items: string[]) => requestData<Checklist[]>('/checklists', json('POST', { name, items })),
+  createList: (name: string, items: NewChecklistItem[]) => requestData<Checklist[]>('/checklists', json('POST', { name, items })),
   setItemPoints: (itemId: string, points: number | null) =>
     requestData<Checklist[]>(`/checklists/items/${itemId}/points`, json('PUT', { points })),
   renameList: (id: string, name: string) => requestData<Checklist[]>(`/checklists/${id}`, json('PATCH', { name })),

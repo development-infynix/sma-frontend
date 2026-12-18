@@ -1,9 +1,9 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
-import { Field, FieldLabel } from '@ui-sdk/react/field'
+import { Field, FieldLabel, FieldLegend, FieldSet } from '@ui-sdk/react/field'
 import { Input } from '@ui-sdk/react/input'
-import { Check, ChevronRight, CircleCheck, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Check, ChevronRight, CircleCheck, Minus, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { MdChecklist } from 'react-icons/md'
 import { editChecklists, listChecklists, type Checklist } from '@/api/checklists'
 import { pointsLabel } from '@/api/points'
@@ -15,6 +15,8 @@ import { DeadlinesForm } from './deadlines-form'
 
 /** Items a card shows; the rest are in its drawer. */
 const PREVIEW_ITEMS = 5
+/** What the server takes in one checklist. */
+const MAX_ITEMS = 50
 const POINTS_HINT = 'Points are a whole number from 1 to 1000. Leave it empty for no points.'
 
 type Run = (change: () => Promise<Checklist[]>) => Promise<boolean>
@@ -269,26 +271,28 @@ function ChecklistView({
               {editing?.id === item.id ? (
                 <form className="checklist-drawer__edit" onSubmit={(event) => void saveItem(event)}>
                   <Input aria-label="Item" autoFocus maxLength={200} value={editing.text} disabled={pending} onValueChange={(text) => setEditing({ ...editing, text })} />
-                  <label className="checklist-drawer__points">
-                    <Input
-                      aria-label={`Points for "${item.text}"`}
-                      placeholder="—"
-                      inputMode="numeric"
-                      maxLength={4}
-                      value={editing.points}
-                      disabled={pending}
-                      onValueChange={(points) => setEditing({ ...editing, points })}
-                    />
-                    <span aria-hidden="true">pts</span>
-                  </label>
-                  <span className="list-editor__tools">
-                    <button type="submit" className="list-editor__tool" aria-label="Save item" title="Save" disabled={pending || !editing.text.trim()}>
-                      <Check aria-hidden="true" size={16} />
-                    </button>
-                    <Tool label="Cancel" disabled={pending} onClick={() => setEditing(null)}>
-                      <X aria-hidden="true" size={16} />
-                    </Tool>
-                  </span>
+                  <div className="checklist-drawer__edit-under">
+                    <label className="checklist-drawer__row-points" data-set={editing.points.trim() ? true : undefined}>
+                      <Input
+                        aria-label={`Points for "${item.text}"`}
+                        placeholder="Points (optional)"
+                        inputMode="numeric"
+                        maxLength={4}
+                        title={POINTS_HINT}
+                        value={editing.points}
+                        disabled={pending}
+                        onValueChange={(points) => setEditing({ ...editing, points })}
+                      />
+                    </label>
+                    <span className="list-editor__tools">
+                      <button type="submit" className="list-editor__tool" aria-label="Save item" title="Save" disabled={pending || !editing.text.trim()}>
+                        <Check aria-hidden="true" size={16} />
+                      </button>
+                      <Tool label="Cancel" disabled={pending} onClick={() => setEditing(null)}>
+                        <X aria-hidden="true" size={16} />
+                      </Tool>
+                    </span>
+                  </div>
                 </form>
               ) : (
                 <>
@@ -336,16 +340,44 @@ function ChecklistView({
   )
 }
 
-/** New checklist: a name and its items, one per line (each item's points are set after, in its drawer). */
+type DraftRow = { id: number; text: string; points: string }
+
+/** New checklist: a name, then its items one row each (text and points), + adds the next, − takes one out. */
 function NewChecklist({ onCancel, onMade }: { onCancel: () => void; onMade: (lists: Checklist[]) => void }) {
   const { pending, error, run } = useRun(onMade)
   const [name, setName] = useState('')
-  const [items, setItems] = useState('')
-  const lines = items.split('\n').map((line) => line.trim()).filter(Boolean)
+  // One row per item, keyed by id so removing one keeps the others' text with them.
+  const [rows, setRows] = useState<DraftRow[]>([{ id: 0, text: '', points: '' }])
+  // A row without text is left out; its points must be blank or a whole number 1–1000.
+  const items = rows
+    .filter((row) => row.text.trim())
+    .map((row) => ({ text: row.text.trim(), points: parsePoints(row.points) }))
+  const badPoints = items.some((item) => item.points === undefined)
+  const ready = Boolean(name.trim()) && items.length > 0 && !badPoints && rows.length <= MAX_ITEMS
+
+  function editRow(id: number, change: Partial<Pick<DraftRow, 'text' | 'points'>>) {
+    setRows((each) => each.map((row) => (row.id === id ? { ...row, ...change } : row)))
+  }
+
+  function addRow() {
+    setRows((each) => [...each, { id: each[each.length - 1]!.id + 1, text: '', points: '' }])
+  }
+
+  function removeRow(id: number) {
+    setRows((each) => each.filter((row) => row.id !== id))
+  }
+
+  // Enter adds the next row (from its text or points) instead of making the checklist early.
+  function onRowKeyDown(event: KeyboardEvent<HTMLInputElement>, index: number) {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    if (index === rows.length - 1 && rows[index]!.text.trim() && rows.length < MAX_ITEMS) addRow()
+  }
 
   async function create(event: FormEvent) {
     event.preventDefault()
-    if (name.trim() && lines.length) await run(() => editChecklists.createList(name.trim(), lines))
+    if (!ready) return
+    await run(() => editChecklists.createList(name.trim(), items.map((item) => ({ text: item.text, points: item.points ?? null }))))
   }
 
   return (
@@ -366,26 +398,66 @@ function NewChecklist({ onCancel, onMade }: { onCancel: () => void; onMade: (lis
           <FieldLabel>Name</FieldLabel>
           <Input autoFocus maxLength={80} placeholder="For example: Retail display" value={name} disabled={pending} onValueChange={setName} />
         </Field>
-        <label className="event-form__textarea">
-          <span>Items, one per line</span>
-          <textarea
-            rows={8}
-            maxLength={5000}
-            placeholder={'Shelves dusted\nPrices labelled\nTesters filled'}
-            value={items}
-            disabled={pending}
-            onChange={(event) => setItems(event.target.value)}
-          />
-        </label>
-        <p className="checklist-drawer__hint">
-          {lines.length ? `${lines.length} item${lines.length === 1 ? '' : 's'}. ` : ''}Give items points after, from the checklist&apos;s View.
+        <FieldSet className="checklist-drawer__items-field">
+          <FieldLegend className="checklist-drawer__items-label">Items</FieldLegend>
+          <ul className="checklist-drawer__rows">
+            {rows.map((row, index) => {
+              const last = index === rows.length - 1
+              const points = parsePoints(row.points)
+              return (
+                <li key={row.id} className="checklist-drawer__row" data-invalid={points === undefined ? true : undefined}>
+                  <Input
+                    aria-label={`Item ${index + 1}`}
+                    autoFocus={index > 0}
+                    maxLength={200}
+                    placeholder={index === 0 ? 'For example: Shelves dusted' : 'Next item'}
+                    value={row.text}
+                    disabled={pending}
+                    onValueChange={(text) => editRow(row.id, { text })}
+                    onKeyDown={(event) => onRowKeyDown(event, index)}
+                  />
+                  <div className="checklist-drawer__row-under">
+                    <label className="checklist-drawer__row-points" data-set={points ? true : undefined}>
+                      <Input
+                        aria-label={`Points for item ${index + 1}`}
+                        aria-invalid={points === undefined || undefined}
+                        placeholder="Points (optional)"
+                        inputMode="numeric"
+                        maxLength={4}
+                        title={POINTS_HINT}
+                        value={row.points}
+                        disabled={pending}
+                        onValueChange={(points) => editRow(row.id, { points })}
+                        onKeyDown={(event) => onRowKeyDown(event, index)}
+                      />
+                    </label>
+                    {last ? (
+                      <Tool label="Add item" disabled={pending || !row.text.trim() || rows.length >= MAX_ITEMS} onClick={addRow}>
+                        <Plus aria-hidden="true" size={16} />
+                      </Tool>
+                    ) : (
+                      <Tool label={`Remove item ${index + 1}`} disabled={pending} onClick={() => removeRow(row.id)}>
+                        <Minus aria-hidden="true" size={16} />
+                      </Tool>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </FieldSet>
+        <p className="checklist-drawer__hint" role={badPoints ? 'alert' : undefined}>
+          {badPoints
+            ? POINTS_HINT
+            : `${items.length ? `${items.length} item${items.length === 1 ? '' : 's'}` : 'No items yet'}, worth ${pointsLabel(items.reduce((sum, item) => sum + (item.points ?? 0), 0))}.`}{' '}
+          Each staff member and the manager earn the points for an approved day.
         </p>
       </div>
       <div className="user-drawer__foot">
         <Button className="btn drawer-action" data-variant="neutral" type="button" disabled={pending} onClick={onCancel}>
           Cancel
         </Button>
-        <Button className="btn drawer-action" data-variant="primary" type="submit" disabled={pending || !name.trim() || lines.length === 0 || lines.length > 50}>
+        <Button className="btn drawer-action" data-variant="primary" type="submit" disabled={pending || !ready}>
           {pending ? 'Adding…' : 'Add checklist'}
         </Button>
       </div>
