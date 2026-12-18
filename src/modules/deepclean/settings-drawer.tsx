@@ -111,7 +111,7 @@ function SettingsForm({ saved, onBusyChange, onClose, onSaved }: {
             </Switch>
           </div>
           <p id="deep-clean-photos-why" className="event-form__hint">
-            {photosRequired ? 'The salon manager needs a before and an after photo to submit.' : 'The salon manager may add photos, but can submit without them.'}
+            {photosRequired ? 'The salon manager needs at least one before and after photo to submit.' : 'The salon manager may add photos, but can submit without them.'}
           </p>
         </section>
       </div>

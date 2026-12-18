@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   deleteDeepClean: vi.fn(),
   tickDeepClean: vi.fn(),
   uploadDeepCleanPhoto: vi.fn(),
+  removeDeepCleanPair: vi.fn(),
   submitDeepClean: vi.fn(),
   approveDeepClean: vi.fn(),
   redoDeepClean: vi.fn(),
@@ -31,9 +32,9 @@ const clean: DeepClean = {
   id: 'd1', salonId: 's1', salonName: 'Edappally', date: today, status: 'due', waitingFor: null, points: 40, done: 0, total: 2,
   createdBy: 'Rahul Menon', completedAt: null, completedBy: null, late: false, needsCluster: true, needsAdmin: true,
   clusterApprovedAt: null, clusterApprovedBy: null, adminApprovedAt: null, adminApprovedBy: null, redoNote: null, redoBy: null, canDelete: false,
-  notes: '', photosRequired: true, items: [{ id: 'i1', text: 'Floor scrubbed', checked: false }, { id: 'i2', text: 'Vents cleaned', checked: false }], before: null, after: null,
+  notes: '', photosRequired: true, photosNeeded: 'Add a before and an after photo.', items: [{ id: 'i1', text: 'Floor scrubbed', checked: false }, { id: 'i2', text: 'Vents cleaned', checked: false }], photos: [],
 }
-const filled: DeepClean = { ...clean, done: 2, items: clean.items.map((item) => ({ ...item, checked: true })), before: photo('before'), after: photo('after') }
+const filled: DeepClean = { ...clean, done: 2, items: clean.items.map((item) => ({ ...item, checked: true })), photosNeeded: null, photos: [{ pair: 1, before: photo('before'), after: photo('after') }] }
 const submitted: DeepClean = { ...filled, status: 'submitted', waitingFor: 'cluster', completedAt: `${today}T09:00:00.000Z`, completedBy: 'Anjali Nair' }
 
 const settings = { adminApproval: true, photosRequired: true }
@@ -134,17 +135,17 @@ describe('Deep clean', () => {
 
   it('the manager ticks, adds both photos and submits', async () => {
     const { user, drawer } = await open('manager', clean)
-    expect(drawer.getByRole('status').textContent).toBe('Before you submit: 2 items to tick, the before photo, the after photo.')
+    expect(drawer.getByRole('status').textContent).toBe('2 items left to tick. Add a before and an after photo.')
     expect(drawer.getByRole('button', { name: 'Submit' }).hasAttribute('disabled')).toBe(true)
-    api.tickDeepClean.mockResolvedValue({ ...filled, before: null, after: null })
+    api.tickDeepClean.mockResolvedValue({ ...filled, photos: [], photosNeeded: clean.photosNeeded })
     await user.click(drawer.getByRole('checkbox', { name: 'Tick all' }))
     expect(api.tickDeepClean).toHaveBeenCalledWith('d1', [{ id: 'i1', checked: true }, { id: 'i2', checked: true }])
-    api.uploadDeepCleanPhoto.mockResolvedValueOnce({ ...filled, after: null }).mockResolvedValueOnce(filled)
+    api.uploadDeepCleanPhoto.mockResolvedValueOnce({ ...filled, photos: [{ ...filled.photos[0]!, after: null }], photosNeeded: 'Each pair needs both.' }).mockResolvedValueOnce(filled)
     const file = new File(['x'], 'floor.png', { type: 'image/png' })
     await user.upload(drawer.getByLabelText('Before photo'), file)
-    await drawer.findByRole('img', { name: 'Before the deep clean' })
+    await drawer.findByRole('img', { name: 'Before' })
     await user.upload(drawer.getByLabelText('After photo'), file)
-    await drawer.findByRole('img', { name: 'After the deep clean' })
+    await drawer.findByRole('img', { name: 'After' })
     await user.type(drawer.getByRole('textbox', { name: 'Note (optional)' }), 'Drain loose')
     await waitFor(() => expect(drawer.getByRole('button', { name: 'Submit' }).hasAttribute('disabled')).toBe(false))
     await user.click(drawer.getByRole('button', { name: 'Submit' }))
@@ -152,6 +153,26 @@ describe('Deep clean', () => {
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Submit' }))
     expect(api.submitDeepClean).toHaveBeenCalledWith('d1', 'Drain loose')
     expect(await drawer.findByText('Waiting for the cluster manager.')).toBeTruthy()
+  })
+
+  it('adds before and after pairs, and takes one out again', async () => {
+    const { user, drawer } = await open('manager', filled)
+    const file = new File(['x'], 'basin.png', { type: 'image/png' })
+    expect(drawer.queryByRole('button', { name: /^Remove photos/ })).toBeNull() // the only pair stays
+    await user.click(drawer.getByRole('button', { name: 'Add before and after' }))
+    const two: DeepClean = { ...filled, photosNeeded: 'Each pair needs both.', photos: [...filled.photos, { pair: 2, before: photo('basin'), after: null }] }
+    api.uploadDeepCleanPhoto.mockResolvedValue(two)
+    await user.upload(drawer.getByLabelText('Before 2 photo'), file)
+    expect(api.uploadDeepCleanPhoto).toHaveBeenCalledWith('d1', 2, 'before', file)
+    await drawer.findByRole('img', { name: 'Before 2' })
+    await user.click(drawer.getByRole('button', { name: 'Add before and after' }))
+    expect(drawer.getAllByRole('group')).toHaveLength(3)
+    await user.click(drawer.getByRole('button', { name: 'Remove photos 3' })) // empty: nothing to save
+    expect(api.removeDeepCleanPair).not.toHaveBeenCalled()
+    api.removeDeepCleanPair.mockResolvedValue(filled)
+    await user.click(drawer.getByRole('button', { name: 'Remove photos 2' }))
+    expect(api.removeDeepCleanPair).toHaveBeenCalledWith('d1', 2)
+    await waitFor(() => expect(drawer.getAllByRole('group')).toHaveLength(1))
   })
 
   it('puts a tick back when it was not saved', async () => {
@@ -163,7 +184,7 @@ describe('Deep clean', () => {
   })
 
   it('needs no photos while they are optional', async () => {
-    const { drawer } = await open('manager', { ...filled, before: null, after: null, photosRequired: false })
+    const { drawer } = await open('manager', { ...filled, photos: [], photosRequired: false })
     expect(drawer.getByRole('button', { name: 'Submit' }).hasAttribute('disabled')).toBe(false)
     expect(drawer.getByLabelText('Before photo')).toBeTruthy()
   })
@@ -210,7 +231,7 @@ describe('Deep clean', () => {
     const send = drawer.getByRole('button', { name: 'Send back' })
     expect(send.hasAttribute('disabled')).toBe(true)
     await user.type(drawer.getByRole('textbox', { name: 'What needs to be redone?' }), 'Vents are dusty')
-    api.redoDeepClean.mockResolvedValue({ ...filled, status: 'redo', after: null, redoNote: 'Vents are dusty', redoBy: 'Rahul Menon' })
+    api.redoDeepClean.mockResolvedValue({ ...filled, status: 'redo', redoNote: 'Vents are dusty', redoBy: 'Rahul Menon' })
     await user.click(send)
     expect(api.redoDeepClean).toHaveBeenCalledWith('d1', 'Vents are dusty')
     expect(await drawer.findByText('Rahul Menon asked for a redo')).toBeTruthy()

@@ -10126,11 +10126,30 @@ button.reward-alloc__card:focus-visible {
   margin-top: 0;
 }
 
-.deep-clean__photos {
+.deep-clean__pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
   padding: var(--space-4);
+}
+
+/* More pairs under the first; Remove under the pair it takes out, Add under the last. */
+.deep-clean__pair + .deep-clean__pair {
+  border-top: 1px solid var(--line);
+}
+
+.deep-clean__pair-remove, .deep-clean__pair-add {
+  justify-self: start;
+  min-height: 32px;
+}
+
+.deep-clean__pair-remove {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+
+.deep-clean__pair-add {
+  margin: 0 var(--space-4) var(--space-3);
 }
 
 .deep-clean__photo {

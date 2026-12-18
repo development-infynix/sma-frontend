@@ -35,13 +35,16 @@ export type DeepCleanSummary = {
 
 export type DeepClean = DeepCleanSummary & {
   notes: string
-  /** Both photos are needed to submit. */
+  /** A before and an after photo are needed to submit. */
   photosRequired: boolean
+  /** What the photos still need before a submit, in words; null: nothing. */
+  photosNeeded: string | null
   items: Array<{ id: string; text: string; checked: boolean }>
-  /** Short-lived links. */
-  before: { url: string; name: string } | null
-  after: { url: string; name: string } | null
+  /** In the order they were added; short-lived links. */
+  photos: PhotoPair[]
 }
+type PhotoLink = { url: string; name: string }
+export type PhotoPair = { pair: number; before: PhotoLink | null; after: PhotoLink | null }
 export type PhotoSide = 'before' | 'after'
 
 export type DeepCleanSettings = {
@@ -84,11 +87,16 @@ export function tickDeepClean(id: string, items: Array<{ id: string; checked: bo
   return requestData<DeepClean>(`/deepclean/${id}/items`, json('PATCH', { items }))
 }
 
-/** JPEG, PNG or WebP, at most 10 MB; a new one replaces it. */
-export function uploadDeepCleanPhoto(id: string, side: PhotoSide, file: File): Promise<DeepClean> {
+/** JPEG, PNG or WebP, at most 10 MB; a new one replaces it, and a new pair number starts a pair. */
+export function uploadDeepCleanPhoto(id: string, pair: number, side: PhotoSide, file: File): Promise<DeepClean> {
   const form = new FormData()
   form.append('file', file)
-  return requestData<DeepClean>(`/deepclean/${id}/photos/${side}`, { method: 'POST', body: form })
+  return requestData<DeepClean>(`/deepclean/${id}/photos/${pair}/${side}`, { method: 'POST', body: form })
+}
+
+/** Both photos of a pair. */
+export function removeDeepCleanPair(id: string, pair: number): Promise<DeepClean> {
+  return requestData<DeepClean>(`/deepclean/${id}/photos/${pair}`, { method: 'DELETE' })
 }
 
 export function submitDeepClean(id: string, notes: string): Promise<DeepClean> {

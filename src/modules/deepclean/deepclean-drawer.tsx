@@ -2,16 +2,18 @@ import { useRef, useState } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
-import { Camera, Check, RotateCcw, X } from 'lucide-react'
+import { Camera, Check, Minus, Plus, RotateCcw, X } from 'lucide-react'
 import {
   approveDeepClean,
   deleteDeepClean,
   getDeepClean,
   redoDeepClean,
+  removeDeepCleanPair,
   submitDeepClean,
   tickDeepClean,
   uploadDeepCleanPhoto,
   type DeepClean,
+  type PhotoPair,
   type PhotoSide,
 } from '@/api/deepclean'
 import { pointsLabel } from '@/api/points'
@@ -26,6 +28,7 @@ import { DeepCleanPill } from './status'
 
 /** "Wed, 3 Dec, 9:42 am" */
 const when = (iso: string | null) => (iso ? `${formatDay(todayInKolkata(new Date(iso)))}, ${formatTime(iso)}` : '')
+const MAX_PAIRS = 20
 const message = (caught: unknown, fallback: string) => (caught instanceof ApiError ? caught.message : fallback)
 
 type Props = {
@@ -82,60 +85,71 @@ export function DeepCleanDrawer({ id, ...props }: Props & { id: string | null })
 function Details({ item, role, onClose, onChanged, onDeleted }: Props & { item: DeepClean }) {
   const [notes, setNotes] = useState(item.notes)
   const [pending, setPending] = useState<Record<string, boolean>>({})
-  const [uploading, setUploading] = useState<PhotoSide | null>(null)
+  // `pair:side` of the photos on their way.
+  const [uploading, setUploading] = useState<string[]>([])
+  // Pairs opened with Add, empty until their first photo is saved.
+  const [added, setAdded] = useState<number[]>([])
   const [error, setError] = useState<string | null>(null)
   const [asking, setAsking] = useState<'submit' | 'delete' | null>(null)
   // Saves run one after another, so an older answer never replaces a newer one.
   const queue = useRef(Promise.resolve())
   const waiting = useRef(0)
+  const latest = useRef<DeepClean | null>(null)
   const [saving, setSaving] = useState(false)
 
   const ticked = (id: string, saved: boolean) => pending[id] ?? saved
   const left = item.items.filter((each) => !ticked(each.id, each.checked)).length
   const fills = role === 'manager' && ['due', 'overdue', 'redo'].includes(item.status)
-  const missing = [
-    ...(left ? [`${left} ${left === 1 ? 'item' : 'items'} to tick`] : []),
-    ...(item.before || !item.photosRequired ? [] : ['the before photo']),
-    ...(item.after || !item.photosRequired ? [] : ['the after photo']),
-  ]
+  const ready = left === 0 && !item.photosNeeded
+  const saved = new Set(item.photos.map((each) => each.pair))
+  const pairs: PhotoPair[] = [...item.photos, ...added.filter((pair) => !saved.has(pair)).map((pair) => ({ pair, before: null, after: null }))]
+  if (pairs.length === 0) pairs.push({ pair: 1, before: null, after: null })
 
-  function save(work: () => Promise<DeepClean>, fallback: string, settle: () => void) {
+  function save(work: () => Promise<DeepClean>, fallback: string) {
     setError(null)
     waiting.current += 1
     setSaving(true)
     queue.current = queue.current.then(async () => {
       try {
-        const saved = await work()
-        if (waiting.current === 1) {
-          onChanged(saved)
-          setPending({})
-        }
+        latest.current = await work()
       } catch (caught) {
-        settle()
         setError(message(caught, fallback))
       } finally {
         waiting.current -= 1
-        if (waiting.current === 0) setSaving(false)
+        // Shown once nothing else is on its way: what was saved, and no tick that was not.
+        if (waiting.current === 0) {
+          if (latest.current) onChanged(latest.current)
+          latest.current = null
+          setPending({})
+          setSaving(false)
+        }
       }
     })
   }
 
   function tick(ids: string[], checked: boolean) {
     setPending((current) => ({ ...current, ...Object.fromEntries(ids.map((id) => [id, checked])) }))
-    save(() => tickDeepClean(item.id, ids.map((id) => ({ id, checked }))), 'That tick was not saved. Try again.', () =>
-      setPending((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !ids.includes(id)))))
+    save(() => tickDeepClean(item.id, ids.map((id) => ({ id, checked }))), 'That tick was not saved. Try again.')
   }
 
-  function upload(side: PhotoSide, file: File | undefined) {
+  function upload(pair: number, side: PhotoSide, file: File | undefined) {
     if (!file) return
-    setUploading(side)
+    const place = `${pair}:${side}`
+    setUploading((current) => [...current, place])
+    // Kept in its place until it is saved.
+    setAdded((current) => (current.includes(pair) ? current : [...current, pair]))
     save(async () => {
       try {
-        return await uploadDeepCleanPhoto(item.id, side, file)
+        return await uploadDeepCleanPhoto(item.id, pair, side, file)
       } finally {
-        setUploading(null)
+        setUploading((current) => current.filter((each) => each !== place))
       }
-    }, 'Could not upload the photo. Try again.', () => {})
+    }, 'Could not upload the photo. Try again.')
+  }
+
+  function removePair({ pair, before, after }: PhotoPair) {
+    setAdded((current) => current.filter((each) => each !== pair))
+    if (before || after) save(() => removeDeepCleanPair(item.id, pair), 'Could not remove the photos. Try again.')
   }
 
   return (
@@ -146,7 +160,7 @@ function Details({ item, role, onClose, onChanged, onDeleted }: Props & { item: 
           <div className="rejection deep-clean__redo" role="note">
             <strong>{item.redoBy} asked for a redo</strong>
             <p className="rejection__note">{item.redoNote}</p>
-            <p className="rejection__final">{item.photosRequired ? 'Take a new after photo, then submit again.' : 'Fix it, then submit again.'}</p>
+            <p className="rejection__final">{item.photosRequired ? 'Add a new after photo, then submit again.' : 'Fix it, then submit again.'}</p>
           </div>
         )}
         <section className="drawer-card" aria-labelledby="deep-clean-summary">
@@ -191,14 +205,46 @@ function Details({ item, role, onClose, onChanged, onDeleted }: Props & { item: 
           </ul>
         </section>
 
-        {(fills || item.photosRequired || item.before || item.after) && (
+        {(fills || item.photosRequired || item.photos.length > 0) && (
         <section className="drawer-card" aria-labelledby="deep-clean-photos">
           <h3 id="deep-clean-photos" className="drawer-card__title">Photos{item.photosRequired ? '' : ' (optional)'}</h3>
-          <div className="deep-clean__photos">
-            {(['before', 'after'] as const).map((side) => (
-              <PhotoSlot key={side} side={side} photo={item[side]} uploading={uploading === side} onFile={fills && !uploading ? (file) => upload(side, file) : undefined} />
-            ))}
-          </div>
+          {pairs.map((pair, index) => (
+            <div key={pair.pair} className="deep-clean__pair" role="group" aria-label={`Photos ${index + 1}`}>
+              {(['before', 'after'] as const).map((side) => {
+                const busy = uploading.includes(`${pair.pair}:${side}`)
+                return (
+                  <PhotoSlot
+                    key={side}
+                    side={side}
+                    number={pairs.length > 1 ? index + 1 : null}
+                    photo={pair[side]}
+                    uploading={busy}
+                    onFile={fills && !busy ? (file) => upload(pair.pair, side, file) : undefined}
+                  />
+                )
+              })}
+              {fills && pairs.length > 1 && (
+                <button
+                  type="button"
+                  className="list-editor__add deep-clean__pair-remove"
+                  aria-label={`Remove photos ${index + 1}`}
+                  disabled={uploading.some((each) => each.startsWith(`${pair.pair}:`))}
+                  onClick={() => removePair(pair)}
+                >
+                  <Minus aria-hidden="true" size={16} /> Remove
+                </button>
+              )}
+            </div>
+          ))}
+          {fills && pairs.length < MAX_PAIRS && (
+            <button
+              type="button"
+              className="list-editor__add deep-clean__pair-add"
+              onClick={() => setAdded([...pairs.map((pair) => pair.pair), Math.max(...pairs.map((pair) => pair.pair)) + 1])}
+            >
+              <Plus aria-hidden="true" size={16} /> Add before and after
+            </button>
+          )}
         </section>
         )}
 
@@ -216,7 +262,11 @@ function Details({ item, role, onClose, onChanged, onDeleted }: Props & { item: 
 
         {item.completedAt && <Approval item={item} role={role} onChanged={onChanged} />}
         {role === 'manager' && item.status === 'upcoming' && <p className="event-form__hint">You can fill it in from {formatDay(item.date)}.</p>}
-        {fills && missing.length > 0 && <p className="event-form__hint" role="status">Before you submit: {missing.join(', ')}.</p>}
+        {fills && !ready && (
+          <p className="event-form__hint" role="status">
+            {[left ? `${left} ${left === 1 ? 'item' : 'items'} left to tick.` : null, item.photosNeeded].filter(Boolean).join(' ')}
+          </p>
+        )}
       </div>
 
       {(fills || item.canDelete) && (
@@ -225,7 +275,7 @@ function Details({ item, role, onClose, onChanged, onDeleted }: Props & { item: 
             <Button className="btn drawer-action" data-variant="danger" type="button" onClick={() => setAsking('delete')}>Delete</Button>
           )}
           {fills && (
-            <Button className="btn drawer-action" data-variant="primary" type="button" disabled={missing.length > 0 || saving} onClick={() => setAsking('submit')}>
+            <Button className="btn drawer-action" data-variant="primary" type="button" disabled={!ready || saving} onClick={() => setAsking('submit')}>
               Submit
             </Button>
           )}
@@ -275,19 +325,21 @@ function Tick({ checked, onChange }: { checked: boolean; onChange?: (checked: bo
 }
 
 /** The photo, opening full size; the salon manager takes or replaces it. */
-function PhotoSlot({ side, photo, uploading, onFile }: {
+function PhotoSlot({ side, number, photo, uploading, onFile }: {
   side: PhotoSide
+  /** Which pair, when there are several. */
+  number: number | null
   photo: { url: string; name: string } | null
   uploading: boolean
   onFile?: (file: File | undefined) => void
 }) {
-  const name = side === 'before' ? 'Before' : 'After'
+  const name = `${side === 'before' ? 'Before' : 'After'}${number ? ` ${number}` : ''}`
   return (
     <figure className="deep-clean__photo">
       <figcaption>{name}</figcaption>
       {photo && (
         <a href={photo.url} target="_blank" rel="noreferrer" title={photo.name}>
-          <img src={photo.url} alt={`${name} the deep clean`} />
+          <img src={photo.url} alt={name} />
         </a>
       )}
       {!photo && !onFile && <span className="deep-clean__photo-empty">{uploading ? 'Uploading…' : 'No photo yet'}</span>}
