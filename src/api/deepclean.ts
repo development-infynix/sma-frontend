@@ -1,0 +1,86 @@
+import { requestData } from './session'
+
+/** redo: sent back to the salon manager; submitted: waiting for approval. */
+export type DeepCleanStatus = 'upcoming' | 'due' | 'overdue' | 'redo' | 'submitted' | 'approved'
+
+export type DeepCleanSummary = {
+  id: string
+  salonId: string
+  salonName: string
+  date: string
+  status: DeepCleanStatus
+  /** Whose approval it waits for; null: not waiting. */
+  waitingFor: 'cluster' | 'admin' | null
+  /** What each person earns (once approved: what was given); null: none. */
+  points: number | null
+  done: number
+  total: number
+  createdBy: string
+  completedAt: string | null
+  completedBy: string | null
+  /** Sent for approval after its date. */
+  late: boolean
+  /** False: admin approves alone. */
+  needsCluster: boolean
+  /** False: the cluster manager's approval is final. */
+  needsAdmin: boolean
+  clusterApprovedAt: string | null
+  clusterApprovedBy: string | null
+  adminApprovedAt: string | null
+  adminApprovedBy: string | null
+  redoNote: string | null
+  redoBy: string | null
+  canDelete: boolean
+}
+
+export type DeepClean = DeepCleanSummary & {
+  notes: string
+  items: Array<{ id: string; text: string; checked: boolean }>
+  /** Short-lived links. */
+  before: { url: string; name: string } | null
+  after: { url: string; name: string } | null
+}
+export type PhotoSide = 'before' | 'after'
+
+const json = (method: string, body: unknown = {}) => ({ method, body: JSON.stringify(body) })
+
+/** Open: all not approved yet, soonest first; done: approved, newest first, a page at a time. */
+export function listDeepCleans(view: 'open' | 'done', page = 1): Promise<{ items: DeepCleanSummary[]; hasMore: boolean }> {
+  return requestData(`/deepclean?view=${view}&page=${page}`)
+}
+
+export function getDeepClean(id: string): Promise<DeepClean> {
+  return requestData<DeepClean>(`/deepclean/${id}`)
+}
+
+/** Admin and cluster managers: one for each salon; `points` null uses the default ones. */
+export function createDeepCleans(input: { salonIds: string[]; date: string; points: number | null }): Promise<DeepCleanSummary[]> {
+  return requestData<DeepCleanSummary[]>('/deepclean', json('POST', input))
+}
+
+export function deleteDeepClean(id: string): Promise<{ id: string }> {
+  return requestData(`/deepclean/${id}`, { method: 'DELETE' })
+}
+
+export function tickDeepClean(id: string, items: Array<{ id: string; checked: boolean }>): Promise<DeepClean> {
+  return requestData<DeepClean>(`/deepclean/${id}/items`, json('PATCH', { items }))
+}
+
+/** JPEG, PNG or WebP, at most 10 MB; a new one replaces it. */
+export function uploadDeepCleanPhoto(id: string, side: PhotoSide, file: File): Promise<DeepClean> {
+  const form = new FormData()
+  form.append('file', file)
+  return requestData<DeepClean>(`/deepclean/${id}/photos/${side}`, { method: 'POST', body: form })
+}
+
+export function submitDeepClean(id: string, notes: string): Promise<DeepClean> {
+  return requestData<DeepClean>(`/deepclean/${id}/submit`, json('POST', { notes }))
+}
+
+export function approveDeepClean(id: string): Promise<DeepClean> {
+  return requestData<DeepClean>(`/deepclean/${id}/approve`, json('POST'))
+}
+
+export function redoDeepClean(id: string, note: string): Promise<DeepClean> {
+  return requestData<DeepClean>(`/deepclean/${id}/redo`, json('POST', { note }))
+}

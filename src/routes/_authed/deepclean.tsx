@@ -1,6 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { AuthenticatedScreen } from '@/modules/shell/authenticated-screen'
+import { DeepCleanPage } from '@/modules/deepclean/deepclean-page'
 
 export const Route = createFileRoute('/_authed/deepclean')({
-  component: () => <AuthenticatedScreen title="Deep clean" />,
+  component: function DeepCleanRoute() {
+    const { actor, bootstrap } = Route.useRouteContext()
+    return <DeepCleanPage role={actor.role} salons={bootstrap.salons} />
+  },
 })

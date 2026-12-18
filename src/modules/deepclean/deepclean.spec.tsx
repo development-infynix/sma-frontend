@@ -1,0 +1,181 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DeepClean } from '@/api/deepclean'
+import type { Role, SalonSummary } from '@/api/session'
+import { todayInKolkata } from '@/lib/dates'
+import { DeepCleanPage } from './deepclean-page'
+
+const api = vi.hoisted(() => ({
+  listDeepCleans: vi.fn(),
+  getDeepClean: vi.fn(),
+  createDeepCleans: vi.fn(),
+  deleteDeepClean: vi.fn(),
+  tickDeepClean: vi.fn(),
+  uploadDeepCleanPhoto: vi.fn(),
+  submitDeepClean: vi.fn(),
+  approveDeepClean: vi.fn(),
+  redoDeepClean: vi.fn(),
+  getPointsRules: vi.fn(),
+}))
+vi.mock('@/api/deepclean', async (original) => ({ ...(await original<typeof import('@/api/deepclean')>()), ...api }))
+vi.mock('@/api/points', async (original) => ({ ...(await original<typeof import('@/api/points')>()), getPointsRules: api.getPointsRules }))
+vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+
+const today = todayInKolkata()
+const salons = [{ id: 's1', name: 'Edappally' }, { id: 's2', name: 'Kakkanad' }] as SalonSummary[]
+const photo = (name: string) => ({ url: `/api/v1/files/${name}.png`, name: `${name}.png` })
+const clean: DeepClean = {
+  id: 'd1', salonId: 's1', salonName: 'Edappally', date: today, status: 'due', waitingFor: null, points: 40, done: 0, total: 2,
+  createdBy: 'Rahul Menon', completedAt: null, completedBy: null, late: false, needsCluster: true, needsAdmin: true,
+  clusterApprovedAt: null, clusterApprovedBy: null, adminApprovedAt: null, adminApprovedBy: null, redoNote: null, redoBy: null, canDelete: false,
+  notes: '', items: [{ id: 'i1', text: 'Floor scrubbed', checked: false }, { id: 'i2', text: 'Vents cleaned', checked: false }], before: null, after: null,
+}
+const filled: DeepClean = { ...clean, done: 2, items: clean.items.map((item) => ({ ...item, checked: true })), before: photo('before'), after: photo('after') }
+const submitted: DeepClean = { ...filled, status: 'submitted', waitingFor: 'cluster', completedAt: `${today}T09:00:00.000Z`, completedBy: 'Anjali Nair' }
+
+const points = (deepClean: object) => api.getPointsRules.mockResolvedValue({ applications: { deepClean: { on: true, points: 40, custom: true, ...deepClean } } })
+async function open(role: Role, item: DeepClean) {
+  api.listDeepCleans.mockResolvedValue({ items: [item], hasMore: false })
+  api.getDeepClean.mockResolvedValue(item)
+  const user = userEvent.setup()
+  render(<DeepCleanPage role={role} salons={salons} />)
+  await user.click(await screen.findByRole('button', { name: /Edappally/ }))
+  await screen.findByText('Floor scrubbed')
+  return { user, drawer: within(screen.getByRole('dialog')) }
+}
+async function openCreate() {
+  const user = userEvent.setup()
+  render(<DeepCleanPage role="cluster" salons={salons} />)
+  await user.click(await screen.findByRole('button', { name: 'New deep clean' }))
+  await screen.findByRole('checkbox', { name: 'Edappally' })
+  return { user, create: screen.getByRole('button', { name: 'Create' }) }
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  localStorage.clear()
+  api.listDeepCleans.mockResolvedValue({ items: [], hasMore: false })
+  points({})
+})
+
+describe('Deep clean', () => {
+  it('lets only admin and cluster managers create', async () => {
+    for (const [role, may] of [['admin', true], ['cluster', true], ['manager', false], ['staff', false]] as const) {
+      const view = render(<DeepCleanPage role={role} salons={salons} />)
+      await screen.findByText(/No deep cleans planned/)
+      expect(Boolean(screen.queryByRole('button', { name: 'New deep clean' }))).toBe(may)
+      view.unmount()
+    }
+  })
+
+  it('creates with the default points, or custom ones', async () => {
+    const { user, create } = await openCreate()
+    expect(create.hasAttribute('disabled')).toBe(true)
+    await user.click(screen.getByRole('checkbox', { name: 'All salons' }))
+    expect(screen.getByText('40 pts for each person')).toBeTruthy()
+    expect(create.hasAttribute('disabled')).toBe(false)
+    await user.click(screen.getByRole('radio', { name: /Custom points/ }))
+    expect(create.hasAttribute('disabled')).toBe(true)
+    await user.type(screen.getByRole('textbox', { name: 'Points for each person' }), '75')
+    api.createDeepCleans.mockResolvedValue([{ ...clean, points: 75 }])
+    await user.click(create)
+    expect(api.createDeepCleans).toHaveBeenCalledWith({ salonIds: ['s1', 's2'], date: today, points: 75 })
+    expect(await screen.findByText('+75 pts')).toBeTruthy()
+  })
+
+  it('sends no points of its own with the default', async () => {
+    const { user, create } = await openCreate()
+    await user.click(screen.getByRole('checkbox', { name: 'Kakkanad' }))
+    api.createDeepCleans.mockResolvedValue([clean])
+    await user.click(create)
+    expect(api.createDeepCleans).toHaveBeenCalledWith({ salonIds: ['s2'], date: today, points: null })
+  })
+
+  it('takes only custom points while no default is set', async () => {
+    points({ points: null })
+    await openCreate()
+    expect(screen.getByRole('radio', { name: /Custom points/ }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByText(/Not set yet/)).toBeTruthy()
+  })
+
+  it('offers no choice while custom is off', async () => {
+    points({ custom: false })
+    await openCreate()
+    expect(screen.queryByRole('radio')).toBeNull()
+    expect(screen.getByText(/^40 pts each/)).toBeTruthy()
+  })
+
+  it('the manager ticks, adds both photos and submits', async () => {
+    const { user, drawer } = await open('manager', clean)
+    expect(drawer.getByRole('status').textContent).toBe('Before you submit: 2 items to tick, the before photo, the after photo.')
+    expect(drawer.getByRole('button', { name: 'Submit' }).hasAttribute('disabled')).toBe(true)
+    api.tickDeepClean.mockResolvedValue({ ...filled, before: null, after: null })
+    await user.click(drawer.getByRole('checkbox', { name: 'Tick all' }))
+    expect(api.tickDeepClean).toHaveBeenCalledWith('d1', [{ id: 'i1', checked: true }, { id: 'i2', checked: true }])
+    api.uploadDeepCleanPhoto.mockResolvedValueOnce({ ...filled, after: null }).mockResolvedValueOnce(filled)
+    const file = new File(['x'], 'floor.png', { type: 'image/png' })
+    await user.upload(drawer.getByLabelText('Before photo'), file)
+    await drawer.findByRole('img', { name: 'Before the deep clean' })
+    await user.upload(drawer.getByLabelText('After photo'), file)
+    await drawer.findByRole('img', { name: 'After the deep clean' })
+    await user.type(drawer.getByRole('textbox', { name: 'Note (optional)' }), 'Drain loose')
+    await waitFor(() => expect(drawer.getByRole('button', { name: 'Submit' }).hasAttribute('disabled')).toBe(false))
+    await user.click(drawer.getByRole('button', { name: 'Submit' }))
+    api.submitDeepClean.mockResolvedValue(submitted)
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Submit' }))
+    expect(api.submitDeepClean).toHaveBeenCalledWith('d1', 'Drain loose')
+    expect(await drawer.findByText('Waiting for the cluster manager.')).toBeTruthy()
+  })
+
+  it('puts a tick back when it was not saved', async () => {
+    const { user, drawer } = await open('manager', clean)
+    api.tickDeepClean.mockRejectedValue(new Error('offline'))
+    await user.click(drawer.getByRole('checkbox', { name: 'Floor scrubbed' }))
+    expect((await drawer.findByRole('alert')).textContent).toBe('That tick was not saved. Try again.')
+    expect(drawer.getByRole('checkbox', { name: 'Floor scrubbed' }).getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('staff only look', async () => {
+    const { drawer } = await open('staff', clean)
+    expect(drawer.queryByRole('button', { name: 'Submit' })).toBeNull()
+    expect(drawer.queryByLabelText('Before photo')).toBeNull()
+    expect(drawer.getAllByText('No photo yet')).toHaveLength(2)
+  })
+
+  it('whoever is next approves, and it leaves Open once done', async () => {
+    const waiting: DeepClean = { ...submitted, waitingFor: 'admin', clusterApprovedAt: submitted.completedAt, clusterApprovedBy: 'Rahul Menon' }
+    const { user, drawer } = await open('admin', waiting)
+    await user.click(drawer.getByRole('button', { name: 'Approve' }))
+    api.approveDeepClean.mockResolvedValue({ ...waiting, status: 'approved', waitingFor: null, adminApprovedAt: submitted.completedAt, adminApprovedBy: 'Admin' })
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Approve' }))
+    expect(await drawer.findByText(/^Approved by Admin/)).toBeTruthy()
+    expect(screen.getByText(/No deep cleans planned/)).toBeTruthy()
+  })
+
+  it('a redo needs a note; the manager sees it', async () => {
+    const { user, drawer } = await open('cluster', submitted)
+    await user.click(drawer.getByRole('button', { name: 'Ask for a redo' }))
+    const send = drawer.getByRole('button', { name: 'Send back' })
+    expect(send.hasAttribute('disabled')).toBe(true)
+    await user.type(drawer.getByRole('textbox', { name: 'What needs to be redone?' }), 'Vents are dusty')
+    api.redoDeepClean.mockResolvedValue({ ...filled, status: 'redo', after: null, redoNote: 'Vents are dusty', redoBy: 'Rahul Menon' })
+    await user.click(send)
+    expect(api.redoDeepClean).toHaveBeenCalledWith('d1', 'Vents are dusty')
+    expect(await drawer.findByText('Rahul Menon asked for a redo')).toBeTruthy()
+  })
+
+  it('shows no approve button before someone\'s turn', async () => {
+    const { drawer } = await open('admin', submitted)
+    expect(drawer.queryByRole('button', { name: 'Approve' })).toBeNull()
+  })
+
+  it('deletes one that may be deleted', async () => {
+    const { user, drawer } = await open('cluster', { ...clean, canDelete: true })
+    await user.click(drawer.getByRole('button', { name: 'Delete' }))
+    api.deleteDeepClean.mockResolvedValue({ id: 'd1' })
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
+    expect(api.deleteDeepClean).toHaveBeenCalledWith('d1')
+    expect(await screen.findByText(/No deep cleans planned/)).toBeTruthy()
+  })
+})

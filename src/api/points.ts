@@ -2,7 +2,7 @@ import { requestData } from './session'
 
 export type PointAward = {
   id: string
-  /** What gave it: 'checklist', 'approval', 'rejection' or 'target'; contests next. */
+  /** What gave it: 'checklist', 'approval', 'rejection', 'target' or 'deepclean'; contests next. */
   source: string
   label: string
   points: number

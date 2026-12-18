@@ -9,8 +9,8 @@ export const MENU_KEYS = [
   'checklists',
   'reports',
   'leaves',
-  'dashboard',
   'deepclean',
+  'dashboard',
   'contests',
   'incentives',
 ] as const
@@ -20,7 +20,7 @@ export type MenuKey = (typeof MENU_KEYS)[number]
  * Menus not built yet: greyed out in the sidebar and in Permissions (shown off), and their pages do
  * not open. Each role's saved setting is kept. Remove a key here once its screen is built.
  */
-const DISABLED_MENUS: readonly MenuKey[] = ['dashboard', 'deepclean', 'contests']
+const DISABLED_MENUS: readonly MenuKey[] = ['dashboard', 'contests']
 export const isDisabledMenu = (key: string): boolean => (DISABLED_MENUS as readonly string[]).includes(key)
 /** The menus in use: what Permissions counts. */
 export const ACTIVE_MENU_KEYS: readonly MenuKey[] = MENU_KEYS.filter((key) => !isDisabledMenu(key))
@@ -96,20 +96,20 @@ export function lockedReason(role: MenuRole, key: PermissionKey): string {
 }
 
 const adminScreens: ScreenKey[] = [
-  'sales', 'clients', 'calendar', 'notices', 'checklists', 'reports', 'leaves', 'rewards',
-  'dashboard', 'deepclean', 'contests', 'incentives', 'settings',
+  'sales', 'clients', 'calendar', 'notices', 'checklists', 'deepclean', 'reports', 'leaves', 'rewards',
+  'dashboard', 'contests', 'incentives', 'settings',
 ]
 
 /** The order each role's usual menus appear in; any others they are given follow. */
 const usualOrder: Record<MenuRole, MenuKey[]> = {
-  cluster: ['sales', 'clients', 'calendar', 'notices', 'checklists', 'reports'],
-  manager: ['checklists', 'reports', 'sales', 'clients', 'calendar', 'notices'],
+  cluster: ['sales', 'clients', 'calendar', 'notices', 'checklists', 'deepclean', 'reports'],
+  manager: ['checklists', 'reports', 'sales', 'clients', 'calendar', 'notices', 'deepclean'],
   staff: ['reports', 'calendar', 'notices'],
   hr: ['leaves'],
 }
 
 /** The screens still to come sit after Rewards, just before Settings. */
-const LATER: readonly MenuKey[] = ['dashboard', 'deepclean', 'contests', 'incentives']
+const LATER: readonly MenuKey[] = ['dashboard', 'contests', 'incentives']
 
 /** A menu with tabs shows only when it is on and at least one of its tabs is. */
 function hasMenu(actor: Actor, key: MenuKey): boolean {

@@ -15,12 +15,13 @@ import { useLoad } from '@/lib/use-load'
 import { DayLists } from './day-lists'
 import { DayProgress, DayStatusPill } from './day-status'
 
-type StepState = 'done' | 'current' | 'waiting' | 'skipped' | 'rejected'
+export type StepState = 'done' | 'current' | 'waiting' | 'skipped' | 'rejected'
 
 /** Photos a rejection may carry. */
 const MAX_PHOTOS = 5
 
-function Step({ state, title, children }: { state: StepState; title: string; children: React.ReactNode }) {
+/** One line of an approval's progress (deep cleans use it too). */
+export function Step({ state, title, children }: { state: StepState; title: string; children: React.ReactNode }) {
   return (
     <li className="approval-step" data-state={state}>
       <span className="approval-step__dot" aria-hidden="true">

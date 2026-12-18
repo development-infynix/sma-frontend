@@ -27,7 +27,7 @@ const RULES: Array<{ key: keyof PointsApplications; name: string; why: string; p
   {
     key: 'deepClean',
     name: 'Deep clean',
-    why: 'Credit points for every deep clean event completed. Nothing earns these until the Deep clean menu is ready.',
+    why: "The salon's staff and manager each earn these for a deep clean, once it has its final approval.",
     per: 'for each completed deep clean',
     label: 'Default points for each completed deep clean',
   },
