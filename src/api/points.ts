@@ -27,7 +27,22 @@ export type PointsApplications = {
   /** `custom`: each deep clean event has its own points, set when it is created; `points` is then not used. */
   deepClean: { on: boolean; points: number | null; custom: boolean }
 }
+/** `points` make a star (null: no stars are given); `hike.stars` stars, a hike. */
+export type StarRule = { points: number | null; hike: { on: boolean; stars: number | null } }
+export type StarPerson = {
+  id: string
+  name: string
+  role: string
+  salonName: string | null
+  /** Points towards the next star. */
+  progress: number
+  stars: number
+  /** The latest ten, newest first; `points` is what that star took. */
+  recent: Array<{ number: number; points: number; earnedOn: string }>
+}
+export type StarsView = { rule: StarRule; people: StarPerson[] }
 export type PointsRules = {
+  stars: StarRule
   applications: PointsApplications
   checklists: Array<{ id: string; name: string; points: number | null; items: Array<{ id: string; text: string; points: number | null }> }>
 }
@@ -45,6 +60,16 @@ export function getPointsRules(): Promise<PointsRules> {
 /** Admin. */
 export function savePointsApplications(applications: PointsApplications): Promise<PointsApplications> {
   return requestData<PointsApplications>('/points/applications', { method: 'PUT', body: JSON.stringify(applications) })
+}
+
+/** Admin: everyone; cluster and salon managers: their salons' people; staff: themselves. */
+export function getStars(): Promise<StarsView> {
+  return requestData<StarsView>('/points/stars')
+}
+
+/** Admin. Stars already earned stay; those now due are given at once. */
+export function saveStarRule(rule: StarRule): Promise<StarsView> {
+  return requestData<StarsView>('/points/stars', { method: 'PUT', body: JSON.stringify(rule) })
 }
 
 /** "1 pt", "10 pts" */

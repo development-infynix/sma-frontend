@@ -9862,6 +9862,128 @@ button.image-field__action:hover {
   font-weight: 600;
 }
 
+/* A tab kept while another is open (what is typed in it stays) is still out of sight. */
+.user-drawer__tabs > .day-drawer__panel[hidden] {
+  display: none;
+}
+
+/* Points to stars: each person's way to the next star; those with stars open to show them. */
+.reward-star__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.reward-stars, .reward-stars__recent {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reward-stars__person {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.reward-stars__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+
+button.reward-stars__head {
+  cursor: pointer;
+}
+
+button.reward-stars__head:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.reward-stars__count {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.reward-stars__count[data-any] {
+  color: var(--accent-text);
+}
+
+.reward-stars__chevron {
+  color: var(--muted);
+  transition: transform 160ms;
+}
+
+[aria-expanded='true'] > .reward-stars__count > .reward-stars__chevron {
+  transform: rotate(180deg);
+}
+
+.reward-stars__way {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.reward-stars__line {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.reward-stars__hike {
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.reward-stars__hike[data-done] {
+  color: var(--ok);
+}
+
+.reward-stars__recent {
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.reward-stars__recent > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.reward-stars__recent svg {
+  color: var(--accent-text);
+}
+
+.reward-stars__recent .reward-row__meta:not(li) {
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reward-stars__chevron {
+    transition: none;
+  }
+}
+
 /* Allocation: one card for each way to earn or use points. */
 .reward-alloc {
   display: grid;

@@ -11,19 +11,19 @@ import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
 import { ApplicationsDrawer } from './applications-drawer'
 import { ChecklistEditCard } from './checklist-edit-card'
+import { StarsDrawer } from './stars-drawer'
 
 type Glyph = ComponentType<{ size?: number; 'aria-hidden'?: boolean | 'true' | 'false' }>
 
 /** Placeholders until each is specified. */
 const LATER: Array<{ name: string; icon: Glyph; about: string }> = [
   { name: 'Contests', icon: MdEmojiEvents, about: 'Points for contests' },
-  { name: 'Points to stars', icon: MdAutoAwesome, about: 'How points turn into stars' },
   { name: 'Star of the month', icon: MdWorkspacePremium, about: 'The month’s star' },
 ]
 
-/** Every way to earn and use points, a card each. Checklists and Applications open theirs; the others come later. */
+/** Every way to earn and use points, a card each. Those that are ready open a drawer; the others come later. */
 export function EarnPanel({ isAdmin }: { isAdmin: boolean }) {
-  const [open, setOpen] = useState<'checklists' | 'applications' | null>(null)
+  const [open, setOpen] = useState<'checklists' | 'applications' | 'stars' | null>(null)
   const view = useLoad('rewards-rules', getPointsRules)
   const on = Object.values(view.data?.applications ?? {}).filter((rule) => rule.on).length
   const total = (view.data?.checklists ?? []).reduce((sum, list) => sum + (list.points ?? 0), 0)
@@ -54,6 +54,18 @@ export function EarnPanel({ isAdmin }: { isAdmin: boolean }) {
             </span>
           </button>
         </li>
+        <li>
+          <button type="button" className="reward-card reward-alloc__card" onClick={() => setOpen('stars')}>
+            <CardText name="Points to stars" icon={MdAutoAwesome} about="How points turn into stars" />
+            <span className="reward-alloc__foot">
+              {view.error ? 'Could not load'
+                : !view.data ? 'Loading…'
+                : view.data.stars.points ? <strong>{pointsLabel(view.data.stars.points)} a star</strong>
+                : 'No points set for a star'}
+              <ChevronRight aria-hidden="true" size={16} />
+            </span>
+          </button>
+        </li>
         {LATER.map((card) => (
           <li key={card.name}>
             <div className="reward-card reward-alloc__card">
@@ -71,6 +83,12 @@ export function EarnPanel({ isAdmin }: { isAdmin: boolean }) {
         error={view.error}
         isAdmin={isAdmin}
         onSaved={(applications) => { if (view.data) view.set({ ...view.data, applications }) }}
+      />
+      <StarsDrawer
+        open={open === 'stars'}
+        onOpenChange={(next) => setOpen(next ? 'stars' : null)}
+        isAdmin={isAdmin}
+        onSaved={(stars) => { if (view.data) view.set({ ...view.data, stars }) }}
       />
     </>
   )

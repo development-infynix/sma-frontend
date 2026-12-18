@@ -8,7 +8,7 @@ import { indiaMonth } from '@/modules/sales/labels'
 import { UsersTable } from '@/modules/settings/users-table'
 import { RewardsPage } from './rewards-page'
 
-const api = vi.hoisted(() => ({ getMyPoints: vi.fn(), getPointsHistory: vi.fn(), savePointsApplications: vi.fn(), getPointsRules: vi.fn() }))
+const api = vi.hoisted(() => ({ getMyPoints: vi.fn(), getPointsHistory: vi.fn(), savePointsApplications: vi.fn(), getStars: vi.fn(), saveStarRule: vi.fn(), getPointsRules: vi.fn() }))
 const lists = vi.hoisted(() => ({ saveChecklist: vi.fn(), editChecklists: { deleteList: vi.fn() } }))
 vi.mock('@/api/checklists', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/checklists')>()), ...lists }))
 vi.mock('@/api/points', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/points')>()), ...api }))
@@ -20,11 +20,21 @@ const actor = (role: Role): Actor => ({ id: 'me', name: 'Me', role, salonIds: ['
 const award = (id: string, label: string, points: number, day: string): PointAward => ({ id, source: 'checklist', label, points, earnedOn: `${month}-${day}`, salonName: 'Kakkattil' })
 const awards = [award('1', 'Grooming', 90, '17'), award('2', 'Hygiene', 10, '17'), award('3', 'Grooming', 90, '16')]
 
+const stars = {
+  rule: { points: 500, hike: { on: true, stars: 3 } },
+  people: [
+    { id: 'a', name: 'Akhil Raj', role: 'manager', salonName: 'Kakkattil', progress: 120, stars: 3, recent: [3, 2, 1].map((each) => ({ number: each, points: each === 3 ? 500 : 400, earnedOn: `${month}-0${each}` })) },
+    { id: 's', name: 'Soumya Haridas', role: 'staff', salonName: 'Vatakara', progress: 450, stars: 0, recent: [] },
+  ],
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   api.getMyPoints.mockResolvedValue({ month, total: 190, awards })
+  api.getStars.mockResolvedValue(stars)
   api.getPointsRules.mockResolvedValue({
+    stars: stars.rule,
     applications: { approval: { on: false, points: null, rejection: NO_REJECTION }, target: { on: true, points: 200 }, deepClean: DEEP_OFF },
     checklists: [
       { id: 'l1', name: 'Grooming', points: 90, items: [{ id: 'i1', text: 'Clean uniform', points: 90 }, { id: 'i2', text: 'Name badge', points: null }] },
@@ -67,9 +77,9 @@ describe('Rewards', () => {
     expect(await screen.findByText('90 pts a day')).toBeTruthy()
     const cards = within(screen.getByRole('list', { name: 'Allocation' })).getAllByRole('listitem')
     expect(cards.map((card) => card.querySelector('.reward-alloc__name')?.textContent)).toEqual([
-      'Checklists', 'Applications', 'Contests', 'Points to stars', 'Star of the month',
+      'Checklists', 'Applications', 'Points to stars', 'Contests', 'Star of the month',
     ])
-    expect(screen.getAllByText('Not set up yet')).toHaveLength(3)
+    expect(screen.getAllByText('Not set up yet')).toHaveLength(2)
     await user.click(screen.getByRole('button', { name: /90 pts a day/ }))
     const drawer = within(await screen.findByRole('dialog'))
     expect(drawer.getByText('Clean uniform')).toBeTruthy()
@@ -251,6 +261,72 @@ describe('Allocation: Applications', () => {
     expect(drawer.getByText('200 pts a month')).toBeTruthy()
     expect(drawer.queryByText('Cluster manager checklist approval')).toBeNull()
     expect(drawer.queryByRole('switch')).toBeNull()
+  })
+})
+
+describe('Allocation: Points to stars', () => {
+  async function openStars(role: Role) {
+    const user = userEvent.setup()
+    render(<><RewardsPage actor={actor(role)} /><Toaster /></>)
+    await user.click(screen.getByRole('tab', { name: 'Allocation' }))
+    await user.click(await screen.findByRole('button', { name: /500 pts a star/ }))
+    return { user, drawer: within(await screen.findByRole('dialog')) }
+  }
+
+  it('shows each person their way to the next star, and opens the stars of those who have any', async () => {
+    const { user, drawer } = await openStars('admin')
+    await user.click(drawer.getByRole('tab', { name: 'Progress' }))
+    expect(await drawer.findByText('450 of 500 pts')).toBeTruthy()
+    expect(drawer.getByText('50 to go')).toBeTruthy()
+    expect(drawer.getByText('0 of 3 stars for a hike')).toBeTruthy()
+    expect(drawer.getByText('Hike reached: 3 stars')).toBeTruthy()
+    expect(drawer.queryByRole('button', { name: /Soumya/ })).toBeNull()
+    await user.click(drawer.getByRole('button', { name: /Akhil Raj/ }))
+    const list = within(drawer.getByRole('list', { name: 'Stars of Akhil Raj' })).getAllByRole('listitem')
+    expect(list.map((row) => row.textContent)).toEqual([expect.stringMatching(/^Star 3.*500 pts$/), expect.stringMatching(/^Star 2.*400 pts$/), expect.stringMatching(/^Star 1.*400 pts$/)])
+  })
+
+  it('admin changes the rule; stars that come at once are asked about first', async () => {
+    const { user, drawer } = await openStars('admin')
+    const points = await drawer.findByRole('textbox', { name: 'Points for one star' })
+    await user.clear(points)
+    await user.type(points, '0')
+    expect(drawer.getByRole('alert').textContent).toMatch(/from 1 to 100000/)
+    await user.clear(points)
+    await user.type(points, '200')
+    await user.click(drawer.getByRole('button', { name: 'Save' }))
+    const question = within(await screen.findByRole('alertdialog'))
+    expect(question.getByText('Give 2 stars now?')).toBeTruthy()
+    expect(question.getByText(/1 person already has enough points/)).toBeTruthy()
+    expect(api.saveStarRule).not.toHaveBeenCalled()
+    const rule = { points: 200, hike: { on: true, stars: 3 } }
+    api.saveStarRule.mockResolvedValue({ ...stars, rule })
+    await user.click(question.getByRole('button', { name: 'Save and give' }))
+    expect(api.saveStarRule).toHaveBeenCalledWith(rule)
+    expect(await screen.findByText('200 pts a star')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  })
+
+  it('a dearer star is saved without asking; the hike needs its stars', async () => {
+    const { user, drawer } = await openStars('admin')
+    const points = await drawer.findByRole('textbox', { name: 'Points for one star' })
+    await user.clear(points)
+    await user.type(points, '900')
+    const save = drawer.getByRole('button', { name: 'Save' })
+    await user.clear(drawer.getByRole('textbox', { name: 'Stars for a hike' }))
+    expect(save.hasAttribute('disabled')).toBe(true)
+    await user.click(drawer.getByRole('switch', { name: 'Hike' }))
+    api.saveStarRule.mockResolvedValue(stars)
+    await user.click(save)
+    expect(api.saveStarRule).toHaveBeenCalledWith({ points: 900, hike: { on: false, stars: 3 } })
+  })
+
+  it('shows staff only their progress', async () => {
+    api.getStars.mockResolvedValue({ ...stars, people: stars.people.slice(1) })
+    const { drawer } = await openStars('staff')
+    expect(await drawer.findByText('450 of 500 pts')).toBeTruthy()
+    expect(drawer.queryByRole('tab')).toBeNull()
+    expect(drawer.queryByRole('textbox')).toBeNull()
   })
 })
 
