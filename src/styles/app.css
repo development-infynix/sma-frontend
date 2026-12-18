@@ -9407,9 +9407,13 @@ button.image-field__action:hover {
   list-style: none;
 }
 
-.reward-days {
-  display: grid;
-  gap: var(--space-6);
+/* Awards as a History thread; the day's card holds what it gave. */
+.reward-thread {
+  align-content: start;
+}
+
+.reward-thread .reward-days__list > li {
+  min-height: 0;
 }
 
 .reward-days__head {

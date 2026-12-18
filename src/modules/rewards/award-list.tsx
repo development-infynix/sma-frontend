@@ -1,3 +1,4 @@
+import { Star } from 'lucide-react'
 import { pointsLabel, type PointAward } from '@/api/points'
 import { formatDay, todayInKolkata } from '@/lib/dates'
 
@@ -7,7 +8,7 @@ const SOURCES: Record<string, string> = { checklist: 'Checklist' }
 /** A day, with its year once that is not this one. */
 const dayName = (date: string) => (date.slice(0, 4) === todayInKolkata().slice(0, 4) ? formatDay(date) : `${formatDay(date)} ${date.slice(0, 4)}`)
 
-/** Awards by the day they were earned, newest first, each day with its total. */
+/** Awards as a History thread: a step for each day they were earned, newest first, with its total. */
 export function AwardList({ awards }: { awards: PointAward[] }) {
   const days: Array<{ date: string; total: number; awards: PointAward[] }> = []
   for (const award of awards) {
@@ -20,29 +21,34 @@ export function AwardList({ awards }: { awards: PointAward[] }) {
     }
   }
   return (
-    <div className="reward-days">
-      {days.map((day) => (
-        <section key={day.date} aria-label={dayName(day.date)}>
-          <div className="reward-days__head">
-            <h3>{dayName(day.date)}</h3>
-            <span>{pointsLabel(day.total)}</span>
-          </div>
-          <ul className="reward-days__list">
-            {day.awards.map((award) => (
-              <li key={award.id}>
-                <span className="reward-row__text">
-                  <span className="reward-row__name">{award.label}</span>
-                  <span className="reward-row__meta">
-                    {[SOURCES[award.source] ?? award.source, award.salonName].filter(Boolean).join(' · ')}
+    <ol className="history reward-thread" aria-label="Points by day">
+      {days.map((day, index) => (
+        <li key={day.date} className="history__item" data-tone="accent" data-latest={index === 0 || undefined}>
+          <span className="history__dot" aria-hidden="true">
+            <Star size={14} strokeWidth={2.5} aria-hidden="true" />
+          </span>
+          <div className="history__card">
+            <div className="reward-days__head">
+              <h3>{dayName(day.date)}</h3>
+              <span>{pointsLabel(day.total)}</span>
+            </div>
+            <ul className="reward-days__list">
+              {day.awards.map((award) => (
+                <li key={award.id}>
+                  <span className="reward-row__text">
+                    <span className="reward-row__name">{award.label}</span>
+                    <span className="reward-row__meta">
+                      {[SOURCES[award.source] ?? award.source, award.salonName].filter(Boolean).join(' · ')}
+                    </span>
                   </span>
-                </span>
-                <span className="reward-row__points">+{award.points}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+                  <span className="reward-row__points">+{award.points}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </li>
       ))}
-    </div>
+    </ol>
   )
 }
 

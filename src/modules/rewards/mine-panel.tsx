@@ -34,9 +34,7 @@ export function MinePanel({ month }: { month: string }) {
         </div>
         <ShareTile title="Where they came from" rows={sources} />
       </div>
-      <div className="reward-card">
-        <AwardList awards={awards} />
-      </div>
+      <AwardList awards={awards} />
     </div>
   )
 }
