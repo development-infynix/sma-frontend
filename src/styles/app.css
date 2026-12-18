@@ -9383,3 +9383,202 @@ button.image-field__action:hover {
   color: #fff;
   cursor: pointer;
 }
+
+/* Rewards: totals on the left, the points ledger on the right (the Sales board); the totals stay on phones. */
+@media (max-width: 959px) {
+  .reward-board .sales-tiles {
+    position: static;
+    display: grid;
+  }
+}
+
+.reward-total {
+  color: var(--accent-text);
+  font-size: 32px;
+}
+
+.reward-card {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--toggle-rim);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--clay-card);
+  list-style: none;
+}
+
+.reward-days {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.reward-days__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.reward-days__head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.reward-days__head > span {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.reward-days__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reward-days__list > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) 0;
+}
+
+.reward-days__list > li + li, .reward-people > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.reward-days__list > li:last-child {
+  padding-bottom: 0;
+}
+
+.reward-row__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.reward-row__name {
+  font-weight: 600;
+}
+
+.reward-row__meta {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.reward-row__points {
+  flex: none;
+  color: var(--accent-text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.reward-people {
+  padding-block: var(--space-2);
+}
+
+.reward-person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.reward-person:hover {
+  background: var(--surface-2);
+}
+
+.reward-person:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.reward-person > svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.reward-person__place {
+  flex: none;
+  width: 24px;
+  color: var(--muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.reward-person[data-none] .reward-row__points {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.reward-share__title {
+  margin: 0;
+}
+
+.reward-share {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.reward-share > li {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.reward-share__line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.reward-summary {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.reward-earn {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.reward-earn__intro {
+  max-width: 68ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.reward-earn__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  align-items: start;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

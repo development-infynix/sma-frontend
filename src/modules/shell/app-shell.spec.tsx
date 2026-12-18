@@ -30,15 +30,17 @@ vi.mock('@/api/session', async (importOriginal) => {
 
 const expectedNavigation: Record<Role, string[]> = {
   hr: ['Leaves'],
-  staff: ['Tasks & meetings'],
+  staff: ['Tasks & meetings', 'Rewards'],
   manager: [
     'Sales & targets',
     'Tasks & meetings',
+    'Rewards',
     'Staff',
   ],
   cluster: [
     'Sales & targets',
     'Tasks & meetings',
+    'Rewards',
     'Incentives',
     'Salons & Staffs',
   ],
@@ -50,6 +52,7 @@ const expectedNavigation: Record<Role, string[]> = {
     'Checklists',
     'Reports',
     'Leaves',
+    'Rewards',
     'Incentives',
     'Settings',
   ],
@@ -166,7 +169,7 @@ describe('authenticated routes', () => {
     const router = await openRole('manager', ['salon-1'], ['sales', 'contests'])
     expect(router.state.location.pathname).toBe('/sales')
     const links = Array.from(screen.getByRole('navigation', { name: 'Primary navigation' }).querySelectorAll('a'))
-    expect(links.map((link) => link.textContent)).toEqual(['Sales & targets', 'Staff'])
+    expect(links.map((link) => link.textContent)).toEqual(['Sales & targets', 'Rewards', 'Staff'])
     for (const to of ['/calendar', '/reports', '/contests'] as const) {
       await router.navigate({ to })
       expect(router.state.location.pathname).toBe('/sales')

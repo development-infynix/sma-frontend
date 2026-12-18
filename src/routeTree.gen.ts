@@ -26,6 +26,7 @@ import { Route as AuthedNoticesRouteImport } from './routes/_authed/notices'
 import { Route as AuthedNotificationsRouteImport } from './routes/_authed/notifications'
 import { Route as AuthedRecordsRouteImport } from './routes/_authed/records'
 import { Route as AuthedReportsRouteImport } from './routes/_authed/reports'
+import { Route as AuthedRewardsRouteImport } from './routes/_authed/rewards'
 import { Route as AuthedSalesRouteImport } from './routes/_authed/sales'
 import { Route as AuthedSalonsRouteImport } from './routes/_authed/salons'
 import { Route as AuthedSettingsRouteImport } from './routes/_authed/settings'
@@ -116,6 +117,11 @@ const AuthedReportsRoute = AuthedReportsRouteImport.update({
   path: '/reports',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedRewardsRoute = AuthedRewardsRouteImport.update({
+  id: '/rewards',
+  path: '/rewards',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedSalesRoute = AuthedSalesRouteImport.update({
   id: '/sales',
   path: '/sales',
@@ -159,6 +165,7 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof AuthedNotificationsRoute
   '/records': typeof AuthedRecordsRoute
   '/reports': typeof AuthedReportsRoute
+  '/rewards': typeof AuthedRewardsRoute
   '/sales': typeof AuthedSalesRoute
   '/salons': typeof AuthedSalonsRoute
   '/settings': typeof AuthedSettingsRoute
@@ -182,6 +189,7 @@ export interface FileRoutesByTo {
   '/notifications': typeof AuthedNotificationsRoute
   '/records': typeof AuthedRecordsRoute
   '/reports': typeof AuthedReportsRoute
+  '/rewards': typeof AuthedRewardsRoute
   '/sales': typeof AuthedSalesRoute
   '/salons': typeof AuthedSalonsRoute
   '/settings': typeof AuthedSettingsRoute
@@ -207,6 +215,7 @@ export interface FileRoutesById {
   '/_authed/notifications': typeof AuthedNotificationsRoute
   '/_authed/records': typeof AuthedRecordsRoute
   '/_authed/reports': typeof AuthedReportsRoute
+  '/_authed/rewards': typeof AuthedRewardsRoute
   '/_authed/sales': typeof AuthedSalesRoute
   '/_authed/salons': typeof AuthedSalonsRoute
   '/_authed/settings': typeof AuthedSettingsRoute
@@ -232,6 +241,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/records'
     | '/reports'
+    | '/rewards'
     | '/sales'
     | '/salons'
     | '/settings'
@@ -255,6 +265,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/records'
     | '/reports'
+    | '/rewards'
     | '/sales'
     | '/salons'
     | '/settings'
@@ -279,6 +290,7 @@ export interface FileRouteTypes {
     | '/_authed/notifications'
     | '/_authed/records'
     | '/_authed/reports'
+    | '/_authed/rewards'
     | '/_authed/sales'
     | '/_authed/salons'
     | '/_authed/settings'
@@ -413,6 +425,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedReportsRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/rewards': {
+      id: '/_authed/rewards'
+      path: '/rewards'
+      fullPath: '/rewards'
+      preLoaderRoute: typeof AuthedRewardsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/sales': {
       id: '/_authed/sales'
       path: '/sales'
@@ -466,6 +485,7 @@ interface AuthedRouteChildren {
   AuthedNotificationsRoute: typeof AuthedNotificationsRoute
   AuthedRecordsRoute: typeof AuthedRecordsRoute
   AuthedReportsRoute: typeof AuthedReportsRoute
+  AuthedRewardsRoute: typeof AuthedRewardsRoute
   AuthedSalesRoute: typeof AuthedSalesRoute
   AuthedSalonsRoute: typeof AuthedSalonsRoute
   AuthedSettingsRoute: typeof AuthedSettingsRoute
@@ -488,6 +508,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedNotificationsRoute: AuthedNotificationsRoute,
   AuthedRecordsRoute: AuthedRecordsRoute,
   AuthedReportsRoute: AuthedReportsRoute,
+  AuthedRewardsRoute: AuthedRewardsRoute,
   AuthedSalesRoute: AuthedSalesRoute,
   AuthedSalonsRoute: AuthedSalonsRoute,
   AuthedSettingsRoute: AuthedSettingsRoute,

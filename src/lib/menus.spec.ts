@@ -18,7 +18,7 @@ describe('BR-42 menus', () => {
   })
 
   it('keeps the usual order, with other menus after', () => {
-    expect(screensFor(who('manager', ['leaves', 'calendar', 'checklists']))).toEqual(['checklists', 'calendar', 'leaves', 'settings'])
+    expect(screensFor(who('manager', ['leaves', 'calendar', 'checklists']))).toEqual(['checklists', 'calendar', 'leaves', 'rewards', 'settings'])
   })
 
   it('keeps the menus not built yet in the sidebar, but opens them for no one', () => {
@@ -37,6 +37,14 @@ describe('BR-42 menus', () => {
     const menus: MenuKey[] = ['contests', 'incentives', 'deepclean', 'leaves', 'calendar', 'dashboard']
     for (const role of ['cluster', 'manager'] as const) expect(sidebarFor(who(role, menus)).slice(-5)).toEqual(tail)
     expect(sidebarFor(who('staff', menus)).slice(-4)).toEqual(tail.slice(0, 4))
+  })
+
+  it('gives Rewards to everyone but HR, after the menus they have', () => {
+    expect(screensFor(who('admin'))).toContain('rewards')
+    for (const role of ['cluster', 'manager', 'staff'] as const) expect(mayOpen(who(role, ['calendar']), '/rewards')).toBe(true)
+    expect(screensFor(who('staff', ['calendar', 'incentives']))).toEqual(['calendar', 'rewards', 'incentives'])
+    expect(mayOpen(who('hr', ['leaves']), '/rewards')).toBe(false)
+    expect(sidebarFor(who('staff'))).toEqual([])
   })
 
   it('is one Settings menu, named for each role that has it', () => {

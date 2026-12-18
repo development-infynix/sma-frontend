@@ -10,6 +10,7 @@ import {
   MdRedeem,
   MdSettings,
   MdSpaceDashboard,
+  MdStars,
 } from 'react-icons/md'
 import { SiMoneygram } from 'react-icons/si'
 import type { ScreenKey } from '@/lib/menus'
@@ -40,6 +41,7 @@ const icons: Record<ScreenKey, NavIconSpec> = {
   checklists: { icon: FaListUl, scale: 0.9 },
   reports: { icon: FaClipboardList, scale: 0.9 },
   leaves: { icon: MdEventBusy, scale: 1.02 },
+  rewards: { icon: MdStars, scale: 0.97 },
   settings: { icon: MdSettings, scale: 1.02 },
 }
 
