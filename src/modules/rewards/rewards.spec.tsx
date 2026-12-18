@@ -256,14 +256,21 @@ describe('Allocation: Applications', () => {
     expect(api.savePointsApplications).toHaveBeenCalledWith(saved)
   })
 
-  it('deep clean: points for every event, and custom points per event as a choice', async () => {
+  it('deep clean: points for every event, and or custom points per event, which disables them', async () => {
     const { user, drawer } = await openApplications('admin')
     expect(drawer.queryByRole('switch', { name: 'Custom points per event' })).toBeNull()
     await user.click(drawer.getByRole('switch', { name: 'Deep clean' }))
-    await user.click(drawer.getByRole('switch', { name: 'Custom points per event' }))
     const save = drawer.getByRole('button', { name: 'Save' })
-    expect(save.hasAttribute('disabled')).toBe(true) // the usual points are still needed
-    await user.type(drawer.getByRole('textbox', { name: 'Points for each completed deep clean' }), '30')
+    const points = drawer.getByRole('textbox', { name: 'Points for each completed deep clean' })
+    const custom = drawer.getByRole('switch', { name: 'Custom points per event' })
+    expect(save.hasAttribute('disabled')).toBe(true) // on needs points
+    await user.click(custom) // each event has its own: not needed, and disabled
+    expect(points.hasAttribute('disabled')).toBe(true)
+    expect(save.hasAttribute('disabled')).toBe(false)
+    await user.click(custom)
+    await user.type(points, '30')
+    await user.click(custom)
+    expect((points as HTMLInputElement).value).toBe('30') // kept for when it is switched off
     const saved = { approval: { on: false, points: null, rejection: NO_REJECTION }, target: { on: true, points: 200 }, deepClean: { on: true, points: 30, custom: true } }
     api.savePointsApplications.mockResolvedValue(saved)
     await user.click(save)

@@ -36,7 +36,7 @@ const REJECTION_OPTIONS = [
   { value: 'checklist', label: 'Credit rejected checklist points', hint: 'What that day was worth to each person. A day with no points gives none.' },
   { value: 'custom', label: 'Custom points', hint: 'The same number for every rejected day.' },
 ] as const
-const CUSTOM = 'Whoever creates a deep clean event can give it its own points. Left empty, it gives the points above.'
+const CUSTOM = 'Each deep clean event gets its own points when it is created. The points above are then not used.'
 const MAX_POINTS = 10_000
 
 type Draft = Record<keyof PointsApplications, { on: boolean; points: string }> & { rejection: { on: boolean; use: 'checklist' | 'custom'; points: string }; custom: boolean }
@@ -128,12 +128,19 @@ function ApplicationsForm({ saved, onDirtyChange, onBusyChange, onSaved, onClose
   const [error, setError] = useState<string | null>(null)
   const changed = JSON.stringify(draft) !== JSON.stringify(toDraft(saved))
   // On needs points; off may keep them for later.
-  const missing = (key: keyof PointsApplications) => parsePoints(draft[key].points) === null && (draft[key].on || draft[key].points.trim() !== '')
+  // Each deep clean event has its own: the one number for all is not used.
+  const unused = (key: keyof PointsApplications) => key === 'deepClean' && draft.custom
+  const missing = (key: keyof PointsApplications) => !unused(key) && parsePoints(draft[key].points) === null && (draft[key].on || draft[key].points.trim() !== '')
   const customMissing = draft.approval.on && draft.rejection.on && draft.rejection.use === 'custom' && parsePoints(draft.rejection.points) === null
   const wrong = RULES.some((rule) => missing(rule.key)) || customMissing
 
   function changeRejection(values: Partial<Draft['rejection']>) {
     apply({ ...draft, rejection: { ...draft.rejection, ...values } })
+  }
+  function changeCustom(custom: boolean) {
+    // Points that cannot be saved go back to the saved ones, as their field is then disabled.
+    const deepClean = custom && parsePoints(draft.deepClean.points) === null ? { ...draft.deepClean, points: toDraft(saved).deepClean.points } : draft.deepClean
+    apply({ ...draft, custom, deepClean })
   }
   function change(key: keyof PointsApplications, values: Partial<Draft['approval']>) {
     const next = { ...draft, [key]: { ...draft[key], ...values } }
@@ -184,17 +191,17 @@ function ApplicationsForm({ saved, onDirtyChange, onBusyChange, onSaved, onClose
               </div>
               <p id={`app-${rule.key}-why`} className="reward-earn__intro">{rule.why}</p>
               {on && (
-                <label className="reward-app__points">
+                <label className="reward-app__points" data-disabled={unused(rule.key) || undefined}>
                   <span>Points {rule.per}</span>
                   <Input
                     aria-label={`Points ${rule.per}`}
                     aria-invalid={bad || undefined}
                     autoFocus={!saved[rule.key].on}
-                    placeholder="For example: 50"
+                    placeholder={unused(rule.key) ? 'Set on each event' : 'For example: 50'}
                     inputMode="numeric"
                     maxLength={5}
                     value={points}
-                    disabled={pending}
+                    disabled={pending || unused(rule.key)}
                     onValueChange={(next) => change(rule.key, { points: next })}
                   />
                 </label>
@@ -207,7 +214,7 @@ function ApplicationsForm({ saved, onDirtyChange, onBusyChange, onSaved, onClose
                 <div className="reward-app__sub">
                   <div className="reward-app__head">
                     <h4 id="app-custom">Custom points per event</h4>
-                    <Switch className="switch" aria-labelledby="app-custom" aria-describedby="app-custom-why" checked={draft.custom} disabled={pending} onCheckedChange={(custom) => apply({ ...draft, custom })}>
+                    <Switch className="switch" aria-labelledby="app-custom" aria-describedby="app-custom-why" checked={draft.custom} disabled={pending} onCheckedChange={changeCustom}>
                       <SwitchThumb className="switch__thumb" />
                     </Switch>
                   </div>
@@ -288,7 +295,8 @@ function RejectionFields({ value, wrong, disabled, onChange }: {
 }
 
 function ApplicationsView({ applications }: { applications: PointsApplications }) {
-  const on = RULES.filter((rule) => applications[rule.key].on && applications[rule.key].points)
+  const custom = (key: keyof PointsApplications) => key === 'deepClean' && applications.deepClean.custom
+  const on = RULES.filter((rule) => applications[rule.key].on && (applications[rule.key].points || custom(rule.key)))
   if (!on.length) return <p className="reward-earn__intro">Nothing here gives points yet.</p>
   return (
     <div className="reward-earn">
@@ -296,11 +304,10 @@ function ApplicationsView({ applications }: { applications: PointsApplications }
         <section key={rule.key} className="reward-card reward-app" aria-label={rule.name}>
           <div className="reward-app__head">
             <h3>{rule.name}</h3>
-            <span className="reward-row__points">+{applications[rule.key].points}</span>
+            {!custom(rule.key) && <span className="reward-row__points">+{applications[rule.key].points}</span>}
           </div>
           <p className="reward-earn__intro">{rule.why}</p>
-          <p className="reward-earn__intro">{pointsLabel(applications[rule.key].points!)} {rule.per}</p>
-          {rule.key === 'deepClean' && applications.deepClean.custom && <p className="reward-earn__intro">An event may give its own points instead.</p>}
+          <p className="reward-earn__intro">{custom(rule.key) ? 'Each event has its own points.' : `${pointsLabel(applications[rule.key].points!)} ${rule.per}`}</p>
           {rule.key === 'approval' && applications.approval.rejection.on && (
             <p className="reward-earn__intro">
               For each day they reject: {applications.approval.rejection.use === 'custom' ? pointsLabel(applications.approval.rejection.points ?? 0) : 'the points that day was worth'}
