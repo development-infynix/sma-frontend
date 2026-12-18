@@ -10,7 +10,7 @@ import { MinePanel } from './mine-panel'
 import { PeoplePanel } from './people-panel'
 
 type RewardsTab = 'mine' | 'people' | 'earn'
-const LABELS: Record<RewardsTab, string> = { mine: 'My points', people: 'People', earn: 'How to earn' }
+const LABELS: Record<RewardsTab, string> = { mine: 'My points', people: 'People', earn: 'Allocation' }
 
 /**
  * Rewards (backend docs/points.md): the points ledger on its own screen. Everyone but admin has their

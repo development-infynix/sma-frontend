@@ -7,7 +7,7 @@ import { useLoad } from '@/lib/use-load'
 export function EarnPanel({ isAdmin }: { isAdmin: boolean }) {
   const view = useLoad('rewards-rules', getPointsRules)
   if (view.error) return <p className="user-form__error" role="alert">{view.error}</p>
-  if (!view.data) return <Loader fill label="Loading how to earn…" />
+  if (!view.data) return <Loader fill label="Loading allocation…" />
   const giving = view.data.checklists.filter((list) => list.points)
   const without = view.data.checklists.filter((list) => !list.points)
   if (!giving.length) {

@@ -32,10 +32,10 @@ beforeEach(() => {
 
 describe('Rewards', () => {
   it.each([
-    ['admin', ['People', 'How to earn']],
-    ['cluster', ['My points', 'People', 'How to earn']],
-    ['manager', ['My points', 'People', 'How to earn']],
-    ['staff', ['My points', 'How to earn']],
+    ['admin', ['People', 'Allocation']],
+    ['cluster', ['My points', 'People', 'Allocation']],
+    ['manager', ['My points', 'People', 'Allocation']],
+    ['staff', ['My points', 'Allocation']],
   ] as const)('gives %s their tabs', (role, tabs) => {
     render(<RewardsPage actor={actor(role)} />)
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(tabs)
@@ -68,13 +68,13 @@ describe('Rewards', () => {
   it('lists what gives points; only admin sees which checklists have none', async () => {
     const user = userEvent.setup()
     const view = render(<RewardsPage actor={actor('admin')} />)
-    await user.click(screen.getByRole('tab', { name: 'How to earn' }))
+    await user.click(screen.getByRole('tab', { name: 'Allocation' }))
     expect(await screen.findByText('90 pts a day')).toBeTruthy()
     expect(screen.queryByText('Name badge')).toBeNull()
     expect(screen.getByText(/No points set: Closing checklist/)).toBeTruthy()
     view.unmount()
     render(<RewardsPage actor={actor('staff')} />)
-    await user.click(screen.getByRole('tab', { name: 'How to earn' }))
+    await user.click(screen.getByRole('tab', { name: 'Allocation' }))
     expect(await screen.findByText('Clean uniform')).toBeTruthy()
     expect(screen.queryByText(/No points set/)).toBeNull()
   })
