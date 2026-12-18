@@ -10,35 +10,48 @@ import { Alert } from '@/defaultcomponents/alert'
 import { Loader } from '@/defaultcomponents/loader'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
+import { ApplicationsDrawer } from './applications-drawer'
 import { ChecklistEditCard } from './checklist-edit-card'
 
 type Glyph = ComponentType<{ size?: number; 'aria-hidden'?: boolean | 'true' | 'false' }>
 
 /** Placeholders until each is specified. */
 const LATER: Array<{ name: string; icon: Glyph; about: string }> = [
-  { name: 'Cross verifications', icon: MdFactCheck, about: 'Points for cross verifications' },
   { name: 'Contests', icon: MdEmojiEvents, about: 'Points for contests' },
   { name: 'Deep clean', icon: GiBroom, about: 'Points for deep cleaning' },
   { name: 'Points to stars', icon: MdAutoAwesome, about: 'How points turn into stars' },
   { name: 'Star of the month', icon: MdWorkspacePremium, about: 'The month’s star' },
 ]
 
-/** Every way to earn and use points, a card each. Checklists opens its points as set now; the others come later. */
+/** Every way to earn and use points, a card each. Checklists and Applications open theirs; the others come later. */
 export function EarnPanel({ isAdmin }: { isAdmin: boolean }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState<'checklists' | 'applications' | null>(null)
   const view = useLoad('rewards-rules', getPointsRules)
+  const on = Object.values(view.data?.applications ?? {}).filter((rule) => rule.on).length
   const total = (view.data?.checklists ?? []).reduce((sum, list) => sum + (list.points ?? 0), 0)
   return (
     <>
       <ul className="reward-alloc" aria-label="Allocation">
         <li>
-          <button type="button" className="reward-card reward-alloc__card" onClick={() => setOpen(true)}>
+          <button type="button" className="reward-card reward-alloc__card" onClick={() => setOpen('checklists')}>
             <CardText name="Checklists" icon={MdChecklist} about="Points for an approved checklist day" />
             <span className="reward-alloc__foot">
               {view.error ? 'Could not load'
                 : !view.data ? 'Loading…'
                 : total ? <strong>{pointsLabel(total)} a day</strong>
                 : 'No points set'}
+              <ChevronRight aria-hidden="true" size={16} />
+            </span>
+          </button>
+        </li>
+        <li>
+          <button type="button" className="reward-card reward-alloc__card" onClick={() => setOpen('applications')}>
+            <CardText name="Applications" icon={MdFactCheck} about="Points for approvals and sales targets" />
+            <span className="reward-alloc__foot">
+              {view.error ? 'Could not load'
+                : !view.data ? 'Loading…'
+                : on ? <strong>{on} of {Object.keys(view.data.applications).length} on</strong>
+                : 'All off'}
               <ChevronRight aria-hidden="true" size={16} />
             </span>
           </button>
@@ -52,7 +65,15 @@ export function EarnPanel({ isAdmin }: { isAdmin: boolean }) {
           </li>
         ))}
       </ul>
-      <ChecklistsDrawer open={open} onOpenChange={setOpen} view={view} isAdmin={isAdmin} />
+      <ChecklistsDrawer open={open === 'checklists'} onOpenChange={(next) => setOpen(next ? 'checklists' : null)} view={view} isAdmin={isAdmin} />
+      <ApplicationsDrawer
+        open={open === 'applications'}
+        onOpenChange={(next) => setOpen(next ? 'applications' : null)}
+        applications={view.data?.applications}
+        error={view.error}
+        isAdmin={isAdmin}
+        onSaved={(applications) => { if (view.data) view.set({ ...view.data, applications }) }}
+      />
     </>
   )
 }
@@ -100,7 +121,7 @@ function ChecklistsDrawer({ open, onOpenChange, view, isAdmin }: {
     onBusyChange: setBusy,
     onCancel: stop,
     onSaved: (saved: PointsRules['checklists']) => {
-      view.set({ checklists: saved })
+      if (view.data) view.set({ ...view.data, checklists: saved })
       stop()
       toast.success('Checklists saved', { description: 'Salons get the change from their next new day.' })
     },
@@ -194,7 +215,8 @@ function ChecklistsDrawer({ open, onOpenChange, view, isAdmin }: {
         tone="danger"
         onConfirm={async () => {
           if (!deleting) return
-          view.set({ checklists: await editChecklists.deleteList(deleting.id) })
+          const checklists = await editChecklists.deleteList(deleting.id)
+          if (view.data) view.set({ ...view.data, checklists })
           setConfirming(false)
           toast.success('Checklist deleted', { description: deleting.name })
         }}

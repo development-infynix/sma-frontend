@@ -2,7 +2,7 @@ import { requestData } from './session'
 
 export type PointAward = {
   id: string
-  /** What gave it: 'checklist' for now; contests next. */
+  /** What gave it: 'checklist', 'approval' or 'target'; contests next. */
   source: string
   label: string
   points: number
@@ -35,7 +35,10 @@ export type PointsInsights = {
 }
 /** One person's awards, 100 a page; `total` counts every page. */
 export type PointsHistory = { total: number; awards: PointAward[]; hasMore: boolean }
+/** Ways to earn beside the checklists; points are kept while one is off. */
+export type PointsApplications = Record<'approval' | 'target', { on: boolean; points: number | null }>
 export type PointsRules = {
+  applications: PointsApplications
   checklists: Array<{ id: string; name: string; points: number | null; items: Array<{ id: string; text: string; points: number | null }> }>
 }
 
@@ -52,6 +55,11 @@ export function getPointsHistory(userId: string, page: number, month: string | n
 /** What gives points, as set now. */
 export function getPointsRules(): Promise<PointsRules> {
   return requestData<PointsRules>('/points/rules')
+}
+
+/** Admin. */
+export function savePointsApplications(applications: PointsApplications): Promise<PointsApplications> {
+  return requestData<PointsApplications>('/points/applications', { method: 'PUT', body: JSON.stringify(applications) })
 }
 
 /** "1 pt", "10 pts" */

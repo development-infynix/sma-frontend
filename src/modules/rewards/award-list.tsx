@@ -3,7 +3,7 @@ import { pointsLabel, type PointAward } from '@/api/points'
 import { formatDay, todayInKolkata } from '@/lib/dates'
 
 /** What gave an award, as people read it. */
-const SOURCES: Record<string, string> = { checklist: 'Checklist' }
+const SOURCES: Record<string, string> = { checklist: 'Checklist', approval: 'Approval', target: 'Sales' }
 
 /** A day, with its year once that is not this one. */
 const dayName = (date: string) => (date.slice(0, 4) === todayInKolkata().slice(0, 4) ? formatDay(date) : `${formatDay(date)} ${date.slice(0, 4)}`)

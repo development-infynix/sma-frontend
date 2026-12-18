@@ -9524,92 +9524,6 @@ button.image-field__action:hover {
   font-size: var(--text-sm);
 }
 
-/* Allocation: one card for each way to earn or use points. */
-.reward-alloc {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.reward-alloc > li {
-  display: grid;
-}
-
-.reward-alloc__card {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  align-items: start;
-  justify-items: start;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: 176px;
-  padding: var(--space-4);
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-}
-
-button.reward-alloc__card {
-  cursor: pointer;
-}
-
-button.reward-alloc__card:hover {
-  box-shadow: var(--clay-raised);
-}
-
-button.reward-alloc__card:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.reward-alloc__icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-
-.reward-alloc__name {
-  font-size: var(--text-base);
-  font-weight: 700;
-}
-
-.reward-alloc__about {
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-.reward-alloc__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-.reward-alloc__foot strong {
-  color: var(--accent-text);
-}
-
-/* People: the month's figures, then points by day, then what they split into. */
-.reward-insights {
-  display: grid;
-  align-content: start;
-  gap: var(--space-4);
-}
-
-.reward-kpis {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
 /* Allocation, Checklists: a checklist's container turned into fields, in its place. */
 .reward-edit {
   display: grid;
@@ -9870,3 +9784,133 @@ button.reward-alloc__card:focus-visible {
     min-height: 0;
   }
 }
+/* Allocation, Applications: a container for each, its switch in the head, its points once on. */
+.reward-apps {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.reward-apps > .user-drawer__body {
+  flex: 1;
+}
+
+.reward-app {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.reward-app__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.reward-app__head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.reward-app__points {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.reward-app > .user-form__error {
+  margin: 0;
+}
+
+/* Allocation: one card for each way to earn or use points. */
+.reward-alloc {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reward-alloc > li {
+  display: grid;
+}
+
+.reward-alloc__card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-items: start;
+  justify-items: start;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 176px;
+  padding: var(--space-4);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+
+button.reward-alloc__card {
+  cursor: pointer;
+}
+
+button.reward-alloc__card:hover {
+  box-shadow: var(--clay-raised);
+}
+
+button.reward-alloc__card:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.reward-alloc__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.reward-alloc__name {
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+.reward-alloc__about {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.reward-alloc__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.reward-alloc__foot strong {
+  color: var(--accent-text);
+}
+
+/* People: the month's figures, then points by day, then what they split into. */
+.reward-insights {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.reward-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));

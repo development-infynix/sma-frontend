@@ -8,7 +8,7 @@ import { indiaMonth } from '@/modules/sales/labels'
 import { UsersTable } from '@/modules/settings/users-table'
 import { RewardsPage } from './rewards-page'
 
-const api = vi.hoisted(() => ({ getMyPoints: vi.fn(), getPointsInsights: vi.fn(), getPointsHistory: vi.fn(), getPointsRules: vi.fn() }))
+const api = vi.hoisted(() => ({ getMyPoints: vi.fn(), getPointsInsights: vi.fn(), getPointsHistory: vi.fn(), savePointsApplications: vi.fn(), getPointsRules: vi.fn() }))
 const lists = vi.hoisted(() => ({ saveChecklist: vi.fn(), editChecklists: { deleteList: vi.fn() } }))
 vi.mock('@/api/checklists', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/checklists')>()), ...lists }))
 vi.mock('@/api/points', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/points')>()), ...api }))
@@ -31,6 +31,7 @@ beforeEach(() => {
   api.getMyPoints.mockResolvedValue({ month, total: 190, awards })
   api.getPointsInsights.mockResolvedValue(insights)
   api.getPointsRules.mockResolvedValue({
+    applications: { approval: { on: false, points: null }, target: { on: true, points: 200 } },
     checklists: [
       { id: 'l1', name: 'Grooming', points: 90, items: [{ id: 'i1', text: 'Clean uniform', points: 90 }, { id: 'i2', text: 'Name badge', points: null }] },
       { id: 'l2', name: 'Closing checklist', points: null, items: [{ id: 'i3', text: 'Lights off', points: null }] },
@@ -95,9 +96,9 @@ describe('Rewards', () => {
     expect(await screen.findByText('90 pts a day')).toBeTruthy()
     const cards = within(screen.getByRole('list', { name: 'Allocation' })).getAllByRole('listitem')
     expect(cards.map((card) => card.querySelector('.reward-alloc__name')?.textContent)).toEqual([
-      'Checklists', 'Cross verifications', 'Contests', 'Deep clean', 'Points to stars', 'Star of the month',
+      'Checklists', 'Applications', 'Contests', 'Deep clean', 'Points to stars', 'Star of the month',
     ])
-    expect(screen.getAllByText('Not set up yet')).toHaveLength(5)
+    expect(screen.getAllByText('Not set up yet')).toHaveLength(4)
     await user.click(screen.getByRole('button', { name: /90 pts a day/ }))
     const drawer = within(await screen.findByRole('dialog'))
     expect(drawer.getByText('Clean uniform')).toBeTruthy()
@@ -188,6 +189,57 @@ describe('Allocation: admin edits a checklist in its own container', () => {
     await waitFor(() => expect(drawer.queryByText('Closing checklist')).toBeNull())
     // The only one left cannot be deleted.
     expect(drawer.getByRole('button', { name: 'Delete Grooming' }).hasAttribute('disabled')).toBe(true)
+  })
+})
+
+describe('Allocation: Applications', () => {
+  async function openApplications(role: Role) {
+    const user = userEvent.setup()
+    render(<><RewardsPage actor={actor(role)} /><Toaster /></>)
+    await user.click(screen.getByRole('tab', { name: 'Allocation' }))
+    await user.click(await screen.findByRole('button', { name: /1 of 2 on/ }))
+    return { user, drawer: within(await screen.findByRole('dialog')) }
+  }
+
+  it('admin switches one on, must give it points, and saves both', async () => {
+    const { user, drawer } = await openApplications('admin')
+    const save = drawer.getByRole('button', { name: 'Save' })
+    const approval = drawer.getByRole('switch', { name: 'Cluster manager checklist approval' })
+    expect(drawer.getByRole('switch', { name: 'Target completion' }).getAttribute('aria-checked')).toBe('true')
+    expect(drawer.queryByRole('textbox', { name: 'Points for each approved day' })).toBeNull() // off: no points field
+    await user.click(approval)
+    const points = drawer.getByRole('textbox', { name: 'Points for each approved day' })
+    expect(save.hasAttribute('disabled')).toBe(true)
+    await user.type(points, '0')
+    expect(drawer.getByRole('alert').textContent).toMatch(/from 1 to 10000/)
+    await user.clear(points)
+    await user.type(points, '5')
+    const saved = { approval: { on: true, points: 5 }, target: { on: true, points: 200 } }
+    api.savePointsApplications.mockResolvedValue(saved)
+    await user.click(save)
+    expect(api.savePointsApplications).toHaveBeenCalledWith(saved)
+    expect(await screen.findByText('2 of 2 on')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('switching one off keeps its points, and closing with changes asks first', async () => {
+    const { user, drawer } = await openApplications('admin')
+    await user.click(drawer.getByRole('switch', { name: 'Target completion' }))
+    await user.click(drawer.getByRole('button', { name: 'Close applications' }))
+    expect(within(await screen.findByRole('alertdialog')).getByText('Discard your changes?')).toBeTruthy()
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    api.savePointsApplications.mockRejectedValueOnce(new ApiError('No luck.', 500))
+    await user.click(drawer.getByRole('button', { name: 'Save' }))
+    expect(api.savePointsApplications).toHaveBeenCalledWith({ approval: { on: false, points: null }, target: { on: false, points: 200 } })
+    expect((await drawer.findByRole('alert')).textContent).toBe('No luck.')
+  })
+
+  it('shows everyone else only what is on', async () => {
+    const { drawer } = await openApplications('staff')
+    expect(drawer.getByText('200 pts a month')).toBeTruthy()
+    expect(drawer.queryByText('Cluster manager checklist approval')).toBeNull()
+    expect(drawer.queryByRole('switch')).toBeNull()
   })
 })
 
