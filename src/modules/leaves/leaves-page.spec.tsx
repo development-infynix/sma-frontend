@@ -79,7 +79,11 @@ describe('Settings: a user drawer has Details and Off days', () => {
     const drawer = within(await screen.findByRole('dialog'))
     expect(drawer.getByRole('tab', { name: 'Details', selected: true })).toBeTruthy()
     await user.click(drawer.getByRole('tab', { name: 'Off days' }))
-    expect(await drawer.findByText('1 off day')).toBeTruthy()
+    // The count is behind the info icon, not in the bar.
+    await user.click(await drawer.findByRole('button', { name: 'About Nisha' }))
+    expect((await screen.findByText('Off days, all months')).parentElement!.textContent).toBe('Off days, all months1')
+    expect(drawer.queryByText('1 off day')).toBeNull()
+    await user.keyboard('{Escape}')
     expect(api.personLeaves).toHaveBeenCalledWith('st1', 1, null)
     // A month, from the server.
     await user.click(drawer.getByRole('combobox', { name: 'Month: All months' }))

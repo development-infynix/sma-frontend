@@ -64,8 +64,12 @@ export function PersonOffDays({ personId, actor, onBusyChange }: { personId: str
           setExpanded(null)
         }}
       />
-      {head && <p className="person-off-days__count">{head.total === 1 ? '1 off day' : `${head.total} off days`}</p>}
-      {head && <PersonInfo person={head.person} summary={head.person.summary} />}
+      {head ? <PersonInfo person={head.person} summary={head.person.summary} month={month} total={head.total} /> : (
+        // Holds the info icon's place, so the month does not move once loaded.
+        <button type="button" className="btn settings-tabs__action settings-tabs__action--icon" data-variant="primary" aria-label="About this person" disabled>
+          <Info aria-hidden="true" size={18} />
+        </button>
+      )}
     </div>
   )
 
@@ -184,8 +188,8 @@ function RecordPage({
   )
 }
 
-/** The person's role, salon and state, and this month's off days by status, behind an info icon. */
-function PersonInfo({ person, summary }: { person: LeavePerson; summary: LeaveSummary | null }) {
+/** The person's role, salon and state, their off days in the chosen month (or all), and this month's by status, behind an info icon. */
+function PersonInfo({ person, summary, month, total }: { person: LeavePerson; summary: LeaveSummary | null; month: string; total: number }) {
   return (
     <Popover>
       <PopoverTrigger className="btn settings-tabs__action settings-tabs__action--icon" data-variant="primary" aria-label={`About ${person.name}`} title="Info">
@@ -198,6 +202,7 @@ function PersonInfo({ person, summary }: { person: LeavePerson; summary: LeaveSu
             ['Role', ROLE_LABEL[person.role] ?? person.role],
             ['Salon', person.salon?.name ?? '—'],
             ['Account', person.active ? 'Active' : 'Inactive'],
+            [month ? `Off days in ${monthLabel(month)}` : 'Off days, all months', total],
           ].map(([label, value]) => (
             <div key={label} className="staffs-info__row">
               <dt>{label}</dt>
