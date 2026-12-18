@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { Input } from '@ui-sdk/react/input'
+import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio'
 import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
 import { X } from 'lucide-react'
 import { pointsLabel, savePointsApplications, type PointsApplications } from '@/api/points'
@@ -24,12 +25,18 @@ const RULES: Array<{ key: keyof PointsApplications; name: string; why: string; p
     per: 'a month',
   },
 ]
+const REJECTION = 'The cluster manager also earns points for each salon day they reject.'
+const REJECTION_OPTIONS = [
+  { value: 'checklist', label: 'Credit rejected checklist points', hint: 'What that day was worth to each person. A day with no points gives none.' },
+  { value: 'custom', label: 'Custom points', hint: 'The same number for every rejected day.' },
+] as const
 const MAX_POINTS = 10_000
 
-type Draft = Record<keyof PointsApplications, { on: boolean; points: string }>
+type Draft = Record<keyof PointsApplications, { on: boolean; points: string }> & { rejection: { on: boolean; use: 'checklist' | 'custom'; points: string } }
 const toDraft = (saved: PointsApplications): Draft => ({
   approval: { on: saved.approval.on, points: saved.approval.points ? String(saved.approval.points) : '' },
   target: { on: saved.target.on, points: saved.target.points ? String(saved.target.points) : '' },
+  rejection: { ...saved.approval.rejection, points: saved.approval.rejection.points ? String(saved.approval.rejection.points) : '' },
 })
 
 /** A whole number 1 to 10000, else null. */
@@ -108,12 +115,19 @@ function ApplicationsForm({ saved, onDirtyChange, onBusyChange, onSaved, onClose
   const changed = JSON.stringify(draft) !== JSON.stringify(toDraft(saved))
   // On needs points; off may keep them for later.
   const missing = (key: keyof PointsApplications) => parsePoints(draft[key].points) === null && (draft[key].on || draft[key].points.trim() !== '')
-  const wrong = RULES.some((rule) => missing(rule.key))
+  const customMissing = draft.approval.on && draft.rejection.on && draft.rejection.use === 'custom' && parsePoints(draft.rejection.points) === null
+  const wrong = RULES.some((rule) => missing(rule.key)) || customMissing
 
+  function changeRejection(values: Partial<Draft['rejection']>) {
+    apply({ ...draft, rejection: { ...draft.rejection, ...values } })
+  }
   function change(key: keyof PointsApplications, values: Partial<Draft['approval']>) {
     const next = { ...draft, [key]: { ...draft[key], ...values } }
     // Switched off with points that cannot be saved: back to the saved ones.
     if (values.on === false && parsePoints(next[key].points) === null) next[key].points = toDraft(saved)[key].points
+    apply(next)
+  }
+  function apply(next: Draft) {
     setDraft(next)
     setError(null)
     onDirtyChange(JSON.stringify(next) !== JSON.stringify(toDraft(saved)))
@@ -127,7 +141,7 @@ function ApplicationsForm({ saved, onDirtyChange, onBusyChange, onSaved, onClose
     setError(null)
     try {
       const rule = (key: keyof PointsApplications) => ({ on: draft[key].on, points: parsePoints(draft[key].points) })
-      onSaved(await savePointsApplications({ approval: rule('approval'), target: rule('target') }))
+      onSaved(await savePointsApplications({ approval: { ...rule('approval'), rejection: { ...draft.rejection, points: parsePoints(draft.rejection.points) } }, target: rule('target') }))
       toast.success('Applications saved')
       onBusyChange(false)
       onClose()
@@ -172,6 +186,9 @@ function ApplicationsForm({ saved, onDirtyChange, onBusyChange, onSaved, onClose
                 </label>
               )}
               {bad && <p className="user-form__error" role="alert">Points are a whole number from 1 to 10000.</p>}
+              {rule.key === 'approval' && on && (
+                <RejectionFields value={draft.rejection} wrong={customMissing && draft.rejection.points.trim() !== ''} disabled={pending} onChange={changeRejection} />
+              )}
             </section>
           )
         })}
@@ -188,6 +205,63 @@ function ApplicationsForm({ saved, onDirtyChange, onBusyChange, onSaved, onClose
   )
 }
 
+/** Inside the approval, once it is on: points for a rejected day too, its own or custom ones. */
+function RejectionFields({ value, wrong, disabled, onChange }: {
+  value: Draft['rejection']
+  wrong: boolean
+  disabled: boolean
+  onChange: (values: Partial<Draft['rejection']>) => void
+}) {
+  return (
+    <div className="reward-app__sub">
+      <div className="reward-app__head">
+        <h4 id="app-rejection">Rejection points</h4>
+        <Switch className="switch" aria-labelledby="app-rejection" aria-describedby="app-rejection-why" checked={value.on} disabled={disabled} onCheckedChange={(on) => onChange({ on })}>
+          <SwitchThumb className="switch__thumb" />
+        </Switch>
+      </div>
+      <p id="app-rejection-why" className="reward-earn__intro">{REJECTION}</p>
+      {value.on && (
+        <RadioGroup
+          className="report-settings__chain-options"
+          aria-labelledby="app-rejection"
+          value={value.use}
+          disabled={disabled}
+          onValueChange={(use) => { if (use === 'checklist' || use === 'custom') onChange({ use }) }}
+        >
+          {REJECTION_OPTIONS.map((option) => (
+            <label className="report-settings__chain-option" key={option.value} data-selected={value.use === option.value || undefined}>
+              <Radio value={option.value}>
+                <RadioIndicator />
+              </Radio>
+              <span>
+                <strong>{option.label}</strong>
+                <span className="menu-switch__why">{option.hint}</span>
+              </span>
+            </label>
+          ))}
+        </RadioGroup>
+      )}
+      {value.on && value.use === 'custom' && (
+        <label className="reward-app__field">
+          <span>Points for each rejected day</span>
+          <Input
+            aria-label="Points for each rejected day"
+            aria-invalid={wrong || undefined}
+            placeholder="For example: 50"
+            inputMode="numeric"
+            maxLength={5}
+            value={value.points}
+            disabled={disabled}
+            onValueChange={(points) => onChange({ points })}
+          />
+        </label>
+      )}
+      {wrong && <p className="user-form__error" role="alert">Points are a whole number from 1 to 10000.</p>}
+    </div>
+  )
+}
+
 function ApplicationsView({ applications }: { applications: PointsApplications }) {
   const on = RULES.filter((rule) => applications[rule.key].on && applications[rule.key].points)
   if (!on.length) return <p className="reward-earn__intro">Nothing here gives points yet.</p>
@@ -201,6 +275,11 @@ function ApplicationsView({ applications }: { applications: PointsApplications }
           </div>
           <p className="reward-earn__intro">{rule.why}</p>
           <p className="reward-earn__intro">{pointsLabel(applications[rule.key].points!)} {rule.per}</p>
+          {rule.key === 'approval' && applications.approval.rejection.on && (
+            <p className="reward-earn__intro">
+              For each day they reject: {applications.approval.rejection.use === 'custom' ? pointsLabel(applications.approval.rejection.points ?? 0) : 'the points that day was worth'}
+            </p>
+          )}
         </section>
       ))}
     </div>

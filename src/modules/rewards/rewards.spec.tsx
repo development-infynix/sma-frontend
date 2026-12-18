@@ -14,6 +14,7 @@ vi.mock('@/api/checklists', async (importOriginal) => ({ ...(await importOrigina
 vi.mock('@/api/points', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/points')>()), ...api }))
 
 const month = indiaMonth()
+const NO_REJECTION = { on: false, use: 'checklist' as const, points: null }
 const actor = (role: Role): Actor => ({ id: 'me', name: 'Me', role, salonIds: ['s1', 's2'], clusterSalonIds: [], menus: [] })
 const award = (id: string, label: string, points: number, day: string): PointAward => ({ id, source: 'checklist', label, points, earnedOn: `${month}-${day}`, salonName: 'Kakkattil' })
 const awards = [award('1', 'Grooming', 90, '17'), award('2', 'Hygiene', 10, '17'), award('3', 'Grooming', 90, '16')]
@@ -31,7 +32,7 @@ beforeEach(() => {
   api.getMyPoints.mockResolvedValue({ month, total: 190, awards })
   api.getPointsInsights.mockResolvedValue(insights)
   api.getPointsRules.mockResolvedValue({
-    applications: { approval: { on: false, points: null }, target: { on: true, points: 200 } },
+    applications: { approval: { on: false, points: null, rejection: NO_REJECTION }, target: { on: true, points: 200 } },
     checklists: [
       { id: 'l1', name: 'Grooming', points: 90, items: [{ id: 'i1', text: 'Clean uniform', points: 90 }, { id: 'i2', text: 'Name badge', points: null }] },
       { id: 'l2', name: 'Closing checklist', points: null, items: [{ id: 'i3', text: 'Lights off', points: null }] },
@@ -214,7 +215,7 @@ describe('Allocation: Applications', () => {
     expect(drawer.getByRole('alert').textContent).toMatch(/from 1 to 10000/)
     await user.clear(points)
     await user.type(points, '5')
-    const saved = { approval: { on: true, points: 5 }, target: { on: true, points: 200 } }
+    const saved = { approval: { on: true, points: 5, rejection: NO_REJECTION }, target: { on: true, points: 200 } }
     api.savePointsApplications.mockResolvedValue(saved)
     await user.click(save)
     expect(api.savePointsApplications).toHaveBeenCalledWith(saved)
@@ -231,8 +232,27 @@ describe('Allocation: Applications', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     api.savePointsApplications.mockRejectedValueOnce(new ApiError('No luck.', 500))
     await user.click(drawer.getByRole('button', { name: 'Save' }))
-    expect(api.savePointsApplications).toHaveBeenCalledWith({ approval: { on: false, points: null }, target: { on: false, points: 200 } })
+    expect(api.savePointsApplications).toHaveBeenCalledWith({ approval: { on: false, points: null, rejection: NO_REJECTION }, target: { on: false, points: 200 } })
     expect((await drawer.findByRole('alert')).textContent).toBe('No luck.')
+  })
+
+  it('inside the approval, rejection points are the rejected checklist\'s or custom ones', async () => {
+    const { user, drawer } = await openApplications('admin')
+    expect(drawer.queryByRole('switch', { name: 'Rejection points' })).toBeNull() // only once the approval is on
+    await user.click(drawer.getByRole('switch', { name: 'Cluster manager checklist approval' }))
+    await user.type(drawer.getByRole('textbox', { name: 'Points for each approved day' }), '5')
+    expect(drawer.queryByRole('radio')).toBeNull()
+    await user.click(drawer.getByRole('switch', { name: 'Rejection points' }))
+    expect(drawer.getByRole('radio', { name: /Credit rejected checklist points/ }).getAttribute('aria-checked')).toBe('true')
+    const save = drawer.getByRole('button', { name: 'Save' })
+    expect(save.hasAttribute('disabled')).toBe(false)
+    await user.click(drawer.getByRole('radio', { name: /Custom points/ }))
+    expect(save.hasAttribute('disabled')).toBe(true)
+    await user.type(drawer.getByRole('textbox', { name: 'Points for each rejected day' }), '12')
+    const saved = { approval: { on: true, points: 5, rejection: { on: true, use: 'custom', points: 12 } }, target: { on: true, points: 200 } }
+    api.savePointsApplications.mockResolvedValue(saved)
+    await user.click(save)
+    expect(api.savePointsApplications).toHaveBeenCalledWith(saved)
   })
 
   it('shows everyone else only what is on', async () => {

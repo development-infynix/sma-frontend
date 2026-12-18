@@ -2,7 +2,7 @@ import { requestData } from './session'
 
 export type PointAward = {
   id: string
-  /** What gave it: 'checklist', 'approval' or 'target'; contests next. */
+  /** What gave it: 'checklist', 'approval', 'rejection' or 'target'; contests next. */
   source: string
   label: string
   points: number
@@ -36,7 +36,11 @@ export type PointsInsights = {
 /** One person's awards, 100 a page; `total` counts every page. */
 export type PointsHistory = { total: number; awards: PointAward[]; hasMore: boolean }
 /** Ways to earn beside the checklists; points are kept while one is off. */
-export type PointsApplications = Record<'approval' | 'target', { on: boolean; points: number | null }>
+export type PointsApplications = {
+  /** `rejection`: for a day the cluster manager rejects, its own points or custom ones. */
+  approval: { on: boolean; points: number | null; rejection: { on: boolean; use: 'checklist' | 'custom'; points: number | null } }
+  target: { on: boolean; points: number | null }
+}
 export type PointsRules = {
   applications: PointsApplications
   checklists: Array<{ id: string; name: string; points: number | null; items: Array<{ id: string; text: string; points: number | null }> }>
