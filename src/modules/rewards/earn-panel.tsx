@@ -2,7 +2,6 @@ import { useState, type ComponentType } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { GiBroom } from 'react-icons/gi'
 import { MdAutoAwesome, MdChecklist, MdEmojiEvents, MdFactCheck, MdWorkspacePremium } from 'react-icons/md'
 import { editChecklists } from '@/api/checklists'
 import { getPointsRules, pointsLabel, type PointsRules } from '@/api/points'
@@ -18,7 +17,6 @@ type Glyph = ComponentType<{ size?: number; 'aria-hidden'?: boolean | 'true' | '
 /** Placeholders until each is specified. */
 const LATER: Array<{ name: string; icon: Glyph; about: string }> = [
   { name: 'Contests', icon: MdEmojiEvents, about: 'Points for contests' },
-  { name: 'Deep clean', icon: GiBroom, about: 'Points for deep cleaning' },
   { name: 'Points to stars', icon: MdAutoAwesome, about: 'How points turn into stars' },
   { name: 'Star of the month', icon: MdWorkspacePremium, about: 'The month’s star' },
 ]
@@ -46,7 +44,7 @@ export function EarnPanel({ isAdmin }: { isAdmin: boolean }) {
         </li>
         <li>
           <button type="button" className="reward-card reward-alloc__card" onClick={() => setOpen('applications')}>
-            <CardText name="Applications" icon={MdFactCheck} about="Points for approvals and sales targets" />
+            <CardText name="Applications" icon={MdFactCheck} about="Points for approvals, sales targets and deep cleans" />
             <span className="reward-alloc__foot">
               {view.error ? 'Could not load'
                 : !view.data ? 'Loading…'
@@ -129,7 +127,12 @@ function ChecklistsDrawer({ open, onOpenChange, view, isAdmin }: {
 
   return (
     <>
-      <Drawer side="right" open={open} onOpenChange={(next) => { if (!next && !busy) { if (dirty) setAsking(true); else close() } }}>
+      <Drawer side="right" open={open} onOpenChange={(next, details) => {
+        if (next) return
+        // Stays open while saving, and until the question is answered.
+        if (busy || dirty) details.cancel()
+        if (!busy) { if (dirty) setAsking(true); else close() }
+      }}>
         <DrawerBackdrop className="shell-drawer__backdrop" />
         <DrawerContent className="user-drawer">
           <div className="user-drawer__head user-drawer__head--compact">

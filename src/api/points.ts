@@ -40,6 +40,8 @@ export type PointsApplications = {
   /** `rejection`: for a day the cluster manager rejects, its own points or custom ones. */
   approval: { on: boolean; points: number | null; rejection: { on: boolean; use: 'checklist' | 'custom'; points: number | null } }
   target: { on: boolean; points: number | null }
+  /** `custom`: a deep clean event may be given its own points when it is created; else it gives `points`. */
+  deepClean: { on: boolean; points: number | null; custom: boolean }
 }
 export type PointsRules = {
   applications: PointsApplications
