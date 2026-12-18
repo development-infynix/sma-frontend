@@ -1,11 +1,16 @@
 import { useState, type ComponentType } from 'react'
+import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
-import { ChevronRight, X } from 'lucide-react'
+import { ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { GiBroom } from 'react-icons/gi'
 import { MdAutoAwesome, MdChecklist, MdEmojiEvents, MdFactCheck, MdWorkspacePremium } from 'react-icons/md'
+import { editChecklists } from '@/api/checklists'
 import { getPointsRules, pointsLabel, type PointsRules } from '@/api/points'
+import { Alert } from '@/defaultcomponents/alert'
 import { Loader } from '@/defaultcomponents/loader'
+import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
+import { ChecklistEditCard } from './checklist-edit-card'
 
 type Glyph = ComponentType<{ size?: number; 'aria-hidden'?: boolean | 'true' | 'false' }>
 
@@ -47,22 +52,7 @@ export function EarnPanel({ isAdmin }: { isAdmin: boolean }) {
           </li>
         ))}
       </ul>
-      <Drawer side="right" open={open} onOpenChange={setOpen}>
-        <DrawerBackdrop className="shell-drawer__backdrop" />
-        <DrawerContent className="user-drawer">
-          <div className="user-drawer__head user-drawer__head--compact">
-            <DrawerTitle className="user-drawer__title">Checklists</DrawerTitle>
-            <DrawerClose className="shell-icon-button" aria-label="Close checklists" title="Close">
-              <X aria-hidden="true" size={20} />
-            </DrawerClose>
-          </div>
-          <div className="user-drawer__body">
-            {view.error ? <p className="user-form__error" role="alert">{view.error}</p>
-              : !view.data ? <Loader label="Loading points…" />
-              : <ChecklistPoints rules={view.data} isAdmin={isAdmin} />}
-          </div>
-        </DrawerContent>
-      </Drawer>
+      <ChecklistsDrawer open={open} onOpenChange={setOpen} view={view} isAdmin={isAdmin} />
     </>
   )
 }
@@ -79,35 +69,133 @@ function CardText({ name, icon: Icon, about }: { name: string; icon: Glyph; abou
   )
 }
 
-/** What each checklist gives, read only (admin changes it in Checklists). */
-function ChecklistPoints({ rules, isAdmin }: { rules: PointsRules; isAdmin: boolean }) {
-  const giving = rules.checklists.filter((list) => list.points)
-  const without = rules.checklists.filter((list) => !list.points)
+/** What each checklist gives. Admin sees them all: Edit turns one into fields in its place, Delete asks first, and the last button adds one. */
+function ChecklistsDrawer({ open, onOpenChange, view, isAdmin }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  view: { data?: PointsRules; error?: string; set: (rules: PointsRules) => void }
+  isAdmin: boolean
+}) {
+  // The checklist being edited, by id; 'new' adds one. One at a time.
+  const [editing, setEditing] = useState<string | null>(null)
+  const [dirty, setDirty] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [asking, setAsking] = useState(false)
+  // Kept while its question closes, so the wording does not change.
+  const [deleting, setDeleting] = useState<PointsRules['checklists'][number] | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const checklists = view.data?.checklists ?? []
+  const shown = isAdmin ? checklists : checklists.filter((list) => list.points)
+
+  function stop() {
+    setEditing(null)
+    setDirty(false)
+  }
+  function close() {
+    stop()
+    onOpenChange(false)
+  }
+  const edit = {
+    onDirtyChange: setDirty,
+    onBusyChange: setBusy,
+    onCancel: stop,
+    onSaved: (saved: PointsRules['checklists']) => {
+      view.set({ checklists: saved })
+      stop()
+      toast.success('Checklists saved', { description: 'Salons get the change from their next new day.' })
+    },
+  }
+
   return (
-    <div className="reward-earn">
-      <p className="reward-earn__intro">
-        When a salon’s day gets its final approval, each checklist gives its points to every staff member and the manager of that salon.
-      </p>
-      {giving.map((list) => (
-        <section key={list.id} className="reward-card" aria-label={list.name}>
-          <div className="reward-days__head">
-            <h3>{list.name}</h3>
-            <span>{pointsLabel(list.points!)} a day</span>
+    <>
+      <Drawer side="right" open={open} onOpenChange={(next) => { if (!next && !busy) { if (dirty) setAsking(true); else close() } }}>
+        <DrawerBackdrop className="shell-drawer__backdrop" />
+        <DrawerContent className="user-drawer">
+          <div className="user-drawer__head user-drawer__head--compact">
+            <DrawerTitle className="user-drawer__title">Checklists</DrawerTitle>
+            <DrawerClose className="shell-icon-button" aria-label="Close checklists" title="Close" disabled={busy}>
+              <X aria-hidden="true" size={20} />
+            </DrawerClose>
           </div>
-          <ul className="reward-days__list">
-            {list.items.filter((item) => item.points).map((item) => (
-              <li key={item.id}>
-                <span className="reward-row__text">{item.text}</span>
-                <span className="reward-row__points">+{item.points}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-      {isAdmin && without.length > 0 && (
-        <p className="reward-earn__intro">No points set: {without.map((list) => list.name).join(', ')}. Set them in Checklists, under Edit checklists.</p>
-      )}
-      {!isAdmin && !giving.length && <p className="reward-earn__intro">No checklist gives points yet.</p>}
-    </div>
+          <div className="user-drawer__body">
+            {view.error ? <p className="user-form__error" role="alert">{view.error}</p>
+              : !view.data ? <Loader label="Loading points…" />
+              : (
+                <div className="reward-earn">
+                  <p className="reward-earn__intro">
+                    When a salon’s day gets its final approval, each checklist gives its points to every staff member and the manager of that salon.
+                  </p>
+                  {shown.map((list) => (editing === list.id ? (
+                    <ChecklistEditCard key={list.id} list={list} {...edit} />
+                  ) : (
+                    <section key={list.id} className="reward-card" aria-label={list.name}>
+                      <div className="reward-list__head">
+                        <div className="reward-row__text">
+                          <h3>{list.name}</h3>
+                          <span className="reward-row__meta">
+                            {isAdmin && `${list.items.length} item${list.items.length === 1 ? '' : 's'} · `}{list.points ? <strong>{pointsLabel(list.points)} a day</strong> : 'no points'}
+                          </span>
+                        </div>
+                        {isAdmin && (
+                          <div className="reward-list__tools">
+                            <button type="button" aria-label={`Edit ${list.name}`} title="Edit" disabled={editing !== null} onClick={() => setEditing(list.id)}>
+                              <Pencil aria-hidden="true" size={16} />
+                            </button>
+                            <button type="button" data-danger="" aria-label={`Delete ${list.name}`} title={checklists.length > 1 ? 'Delete' : 'Keep at least one checklist'} disabled={editing !== null || checklists.length === 1} onClick={() => { setDeleting(list); setConfirming(true) }}>
+                              <Trash2 aria-hidden="true" size={16} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      <ul className="reward-days__list">
+                        {(isAdmin ? list.items : list.items.filter((item) => item.points)).map((item) => (
+                          <li key={item.id}>
+                            <span className="reward-row__text">{item.text}</span>
+                            {item.points && <span className="reward-row__points">+{item.points}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )))}
+                  {!isAdmin && !shown.length && <p className="reward-earn__intro">No checklist gives points yet.</p>}
+                  {isAdmin && (editing === 'new' ? <ChecklistEditCard {...edit} /> : (
+                    <Button className="btn" data-variant="secondary" type="button" disabled={editing !== null} onClick={() => setEditing('new')}>
+                      <Plus aria-hidden="true" size={16} /> Add checklist
+                    </Button>
+                  ))}
+                </div>
+              )}
+          </div>
+        </DrawerContent>
+      </Drawer>
+      <Alert
+        open={asking}
+        onOpenChange={setAsking}
+        title="Discard your changes?"
+        description="The checklist stays as it was."
+        confirmLabel="Discard"
+        pendingLabel="Discarding…"
+        tone="danger"
+        onConfirm={async () => {
+          setAsking(false)
+          close()
+        }}
+      />
+      <Alert
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={`Delete ${deleting?.name}?`}
+        description="Salons stop seeing it from their next new day. Days already started keep it."
+        confirmLabel="Delete"
+        pendingLabel="Deleting…"
+        tone="danger"
+        onConfirm={async () => {
+          if (!deleting) return
+          view.set({ checklists: await editChecklists.deleteList(deleting.id) })
+          setConfirming(false)
+          toast.success('Checklist deleted', { description: deleting.name })
+        }}
+      />
+    </>
   )
 }

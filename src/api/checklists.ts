@@ -136,6 +136,19 @@ export function listChecklists(): Promise<Checklist[]> {
   return requestData<Checklist[]>('/checklists')
 }
 
+/**
+ * Admin: one checklist as it should be (no id: a new one), all or nothing; returns every list.
+ * `removed` holds the ids of the items taken out; 409 when someone else changed its items meanwhile.
+ */
+export function saveChecklist(list: {
+  id?: string
+  name: string
+  items: Array<{ id?: string; text: string; points: number | null }>
+  removed: string[]
+}): Promise<Checklist[]> {
+  return requestData<Checklist[]>('/checklists', json('PUT', list))
+}
+
 /** Admin list edits; each returns every list as saved. */
 export const editChecklists = {
   createList: (name: string, items: string[]) => requestData<Checklist[]>('/checklists', json('POST', { name, items })),

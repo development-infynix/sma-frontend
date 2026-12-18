@@ -9610,6 +9610,182 @@ button.reward-alloc__card:focus-visible {
 .reward-kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+/* Allocation, Checklists: a checklist's container turned into fields, in its place. */
+.reward-edit {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Its container when not edited: the name over its count and points, Edit and Delete as a pair. */
+.reward-list__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.reward-list__head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.reward-list__head strong {
+  color: var(--accent-text);
+}
+
+.reward-list__tools {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+.reward-list__tools > button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--toggle-rim);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.reward-list__tools > button:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.reward-list__tools > button[data-danger] {
+  color: var(--bad);
+}
+
+.reward-list__tools > button[data-danger]:hover:not(:disabled) {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.reward-list__tools > button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.reward-list__tools > button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@media (pointer: coarse) {
+  .reward-list__tools > button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.reward-edit__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.reward-edit__row input, .reward-edit__items input {
+  width: 100%;
+  min-width: 0;
+}
+
+.reward-edit__name, .reward-edit__name input {
+  font-weight: 700;
+}
+
+.reward-edit__items {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reward-edit__items > li {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.reward-edit__items input[aria-invalid='true'] {
+  border-color: var(--danger-face);
+}
+
+.reward-edit__remove, .reward-edit__add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reward-edit__add {
+  padding: 0 var(--space-2);
+  margin-left: calc(-1 * var(--space-2));
+  color: var(--accent-text);
+}
+
+.reward-edit__remove:hover:not(:disabled) {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.reward-edit__add:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.reward-edit__remove:focus-visible, .reward-edit__add:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.reward-edit__remove:disabled, .reward-edit__add:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.reward-edit__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.reward-edit > .user-form__error {
+  margin: 0;
+}
+
+.reward-edit__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
   gap: var(--space-4);
   margin: 0;
 }
