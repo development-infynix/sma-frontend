@@ -205,6 +205,7 @@ describe('Contests', () => {
     const user = userEvent.setup()
     render(<ContestsPage actor={actor('manager')} salons={salons.slice(0, 1)} />)
     await user.click(await screen.findByRole('button', { name: 'New contest' }))
+    expect(screen.queryByText('Points this month')).toBeNull() // only staff see their month
     expect((await screen.findByRole('checkbox', { name: 'Edappally' }) as HTMLInputElement).checked).toBe(true)
     expect(screen.queryByRole('checkbox', { name: /All/ })).toBeNull()
   })

@@ -41,7 +41,7 @@ export function ContestsPage({ actor, salons }: { actor: Actor; salons: SalonSum
   // Admin always may, whatever the list says.
   const canCreate = actor.role === 'admin' || allowed
   const [changes, setChanges] = useState(0)
-  const month = useLoad(organises || !salons.length ? null : `mine:${changes}`, getMyContests)
+  const month = useLoad(actor.role !== 'staff' || !salons.length ? null : `mine:${changes}`, getMyContests)
   if (actor.role !== 'admin' && salons.length === 0) return <NoSalons />
 
   function changed(saved: ContestSummary) {
@@ -70,7 +70,7 @@ export function ContestsPage({ actor, salons }: { actor: Actor; salons: SalonSum
         </div>
       </div>
       <div className="day-cards-view contests-view">
-        {!organises && (
+        {actor.role === 'staff' && (
           <dl className="contest-month" aria-label="My month">
             <div><dt>Points this month</dt><dd>{month.data?.points ?? '–'}</dd></div>
             <div><dt>Targets reached</dt><dd>{month.data?.hits ?? '–'}</dd></div>

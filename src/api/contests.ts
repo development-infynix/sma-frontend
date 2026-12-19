@@ -96,7 +96,7 @@ export function getContest(id: string): Promise<Contest> {
   return requestData<Contest>(`/contests/${id}`)
 }
 
-/** Salon managers and staff. */
+/** Shown to staff. */
 export function getMyContests(): Promise<MyContests> {
   return requestData<MyContests>('/contests/mine')
 }
