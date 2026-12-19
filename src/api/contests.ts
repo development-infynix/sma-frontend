@@ -36,8 +36,12 @@ export type ContestSummary = {
   tasks: ContestTask[]
   startDate: string
   endDate: string
-  /** The last day to participate. */
+  /** HH:MM, India time. */
+  startTime: string
+  endTime: string
+  /** Until when people can join. */
   joinBy: string
+  joinTime: string
   description: string
   status: ContestStatus
   /** What completing every task gives now; null: nothing. */
@@ -96,7 +100,10 @@ export type ContestInput = {
   tasks: Array<{ id?: string; title: string; targetQty: number }>
   startDate: string
   endDate: string
+  startTime: string
+  endTime: string
   joinBy: string
+  joinTime: string
   points: number | null
   description: string
   salonIds: string[]
@@ -106,13 +113,13 @@ export type ContestInput = {
 export type ContestSettings = { clusterHost: boolean; managersHost: boolean; proofRequired: boolean }
 /** The reader's own month. */
 export type MyContests = { month: string; points: number; hits: number; waiting: number }
-export type ContestView = 'live' | 'all'
+export type ContestView = 'live' | 'all' | 'ended'
 
 const json = (method: string, body: unknown = {}) => ({ method, body: JSON.stringify(body) })
 
 export type ContestList = { items: ContestSummary[]; hasMore: boolean; canCreate: boolean }
 
-/** live: running or still to come, soonest first; all: newest first, a page at a time. */
+/** live: running or still to come, soonest first; all, and ended (over, or ended early): newest first, a page at a time. */
 export function listContests(view: ContestView, page = 1): Promise<ContestList> {
   return requestData(`/contests?view=${view}&page=${page}`)
 }

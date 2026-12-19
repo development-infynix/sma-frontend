@@ -23,7 +23,7 @@ import { pointsLabel } from '@/api/points'
 import { ApiError, type Actor } from '@/api/session'
 import { Alert } from '@/defaultcomponents/alert'
 import { Loader } from '@/defaultcomponents/loader'
-import { formatDay, todayInKolkata } from '@/lib/dates'
+import { clockLabel, formatDay, nowInKolkata, todayInKolkata } from '@/lib/dates'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
 import { FileTile, SubmitForm } from './submit-form'
@@ -185,8 +185,9 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
               <dt>Points</dt>
               <dd>{contest.points ? `${pointsLabel(contest.points)} for completing every task` : 'None'}</dd>
             </div>
-            <div className="drawer-row"><dt>Dates</dt><dd>{formatDay(contest.startDate)} – {formatDay(contest.endDate)}</dd></div>
-            <div className="drawer-row"><dt>Participate by</dt><dd>{formatDay(contest.joinBy)}</dd></div>
+            <div className="drawer-row"><dt>Starts</dt><dd>{formatDay(contest.startDate)}, {clockLabel(contest.startTime)}</dd></div>
+            <div className="drawer-row"><dt>Ends</dt><dd>{formatDay(contest.endDate)}, {clockLabel(contest.endTime)}</dd></div>
+            <div className="drawer-row"><dt>Participate by</dt><dd>{closing(contest)}</dd></div>
             <div className="drawer-row"><dt>Who can participate</dt><dd>{contest.kind === 'product' ? 'Salon managers and staff' : 'Staff'}</dd></div>
             <div className="drawer-row"><dt>Salons</dt><dd>{contest.salonIds.length ? contest.salonNames.join(', ') : 'All salons'}</dd></div>
             <div className="drawer-row"><dt>Created by</dt><dd>{contest.createdBy}</dd></div>
@@ -309,18 +310,20 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
 
 const about = (person: ContestPerson) => [person.role === 'manager' ? 'Salon manager' : null, person.salonName].filter(Boolean).join(' · ')
 
+const closing = ({ joinBy, joinTime }: Contest) => `${formatDay(joinBy)}, ${clockLabel(joinTime)}`
+
 /** Why someone it is for cannot join; null: nothing to say. */
 function joinNote(contest: Contest, role: Actor['role']) {
   if (contest.me === 'removed') return 'The host removed you from this contest. Only they can add you back.'
   const for_ = role === 'staff' || (role === 'manager' && contest.kind === 'product')
-  return for_ && !contest.me && !contest.canJoin ? `Participation closed on ${formatDay(contest.joinBy)}.` : null
+  return for_ && !contest.me && !contest.canJoin ? `Participation closed on ${closing(contest)}.` : null
 }
 
 function question(asking: Asking, contest: Contest) {
   if (asking.what === 'leave') {
     return {
       title: `Leave ${contest.title}?`,
-      description: contest.joinBy < todayInKolkata() ? 'Participation has closed, so you cannot join again.' : `You can join again until ${formatDay(contest.joinBy)}.`,
+      description: `${contest.joinBy} ${contest.joinTime}` < `${todayInKolkata()} ${nowInKolkata()}` ? 'Participation has closed, so you cannot join again.' : `You can join again until ${closing(contest)}.`,
       confirmLabel: 'Leave', pendingLabel: 'Leaving…', tone: 'danger' as const,
     }
   }

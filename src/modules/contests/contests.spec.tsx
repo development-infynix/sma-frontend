@@ -46,7 +46,7 @@ const SHAMPOO = { url: '/api/v1/files/p.png', name: 'p.png' }
 const contest: Contest = {
   id: 'k1', title: 'Keratin month', kind: 'service',
   tasks: [task('t1', 'Keratin treatment', 10), task('t2', 'Hair spa', 20), task('t3', 'Facial', 5)],
-  startDate: addDays(today, -5), endDate: addDays(today, 20), joinBy: addDays(today, 3), description: '', status: 'live', points: 50, ownPoints: 50, salonIds: [], salonNames: [],
+  startDate: addDays(today, -5), endDate: addDays(today, 20), startTime: '10:00', endTime: '18:30', joinBy: addDays(today, 3), joinTime: '12:00', description: '', status: 'live', points: 50, ownPoints: 50, salonIds: [], salonNames: [],
   createdBy: 'Rahul Menon', canManage: true, waiting: 2, mine: null, joined: 2, me: null, canJoin: false, canLeave: false, removed: [],
   participants: [nisha, arun], entries: [entry('e1'), entry('e2', { taskId: 't2', taskTitle: 'Hair spa', files: [{ url: '/api/v1/files/bill.pdf', name: 'bill.pdf', image: false }] }), entry('e3', { userId: 'st2', userName: 'Arun Das', status: 'verified', verifiedBy: 'Rahul Menon' })],
   submit: { open: false, proofRequired: true },
@@ -102,12 +102,17 @@ describe('Contests', () => {
     expect(screen.getByRole('button', { name: 'New contest' })).toBeTruthy()
   })
 
-  it('the filter switches from live to all', async () => {
+  it('the filter shows live, all or ended ones', async () => {
     const user = userEvent.setup()
     render(<ContestsPage actor={actor('admin')} salons={salons} />)
     await user.click(await screen.findByRole('button', { name: 'View all' }))
     expect(api.listContests).toHaveBeenLastCalledWith('all')
     expect(await screen.findByText('No contests yet.')).toBeTruthy()
+    await user.click(screen.getByRole('combobox', { name: 'Show: All' }))
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['Live', 'All', 'Ended'])
+    await user.click(screen.getByRole('option', { name: 'Ended' }))
+    expect(api.listContests).toHaveBeenLastCalledWith('ended')
+    expect(await screen.findByText('No contests have ended yet.')).toBeTruthy()
   })
 
   it('admin creates one for every salon, or some, with the default or its own points', async () => {
@@ -118,7 +123,7 @@ describe('Contests', () => {
     await user.click(screen.getByRole('button', { name: 'New contest' }))
     await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'Shampoo week')
     const create = screen.getByRole('button', { name: 'Create' })
-    const joinBy = screen.getByLabelText('Last day to participate')
+    const joinBy = screen.getByLabelText('Participation closes')
     await user.click(screen.getByRole('radio', { name: /Product/ }))
     await user.type(screen.getByRole('textbox', { name: 'Product of task 1' }), 'Argan shampoo')
     const count = screen.getByRole('textbox', { name: 'Count of task 1' })
@@ -127,12 +132,20 @@ describe('Contests', () => {
     await user.clear(count)
     await user.type(count, '70')
     expect(create.hasAttribute('disabled')).toBe(true) // the host must choose it
-    fireEvent.input(joinBy, { target: { value: addDays(today, 31) } })
-    expect(screen.getByText('It must be on or before the day the contest ends.')).toBeTruthy()
+    fireEvent.input(joinBy, { target: { value: `${addDays(today, 31)}T10:00` } })
+    expect(screen.getByText('It must be no later than the contest ends.')).toBeTruthy()
     expect(create.hasAttribute('disabled')).toBe(true)
-    fireEvent.input(joinBy, { target: { value: addDays(today, 7) } })
+    fireEvent.input(joinBy, { target: { value: `${addDays(today, 7)}T18:00` } })
     expect(create.hasAttribute('disabled')).toBe(false)
-    // A second one, with its own image; a third is taken out again.
+    // The end comes after the start, to the minute.
+    const ends = screen.getByLabelText('Ends')
+    fireEvent.input(screen.getByLabelText('Starts'), { target: { value: `${today}T09:00` } })
+    fireEvent.input(ends, { target: { value: '' } })
+    expect(create.hasAttribute('disabled')).toBe(true)
+    fireEvent.input(ends, { target: { value: `${today}T09:00` } })
+    expect(screen.getByText('It must end after it starts.')).toBeTruthy()
+    fireEvent.input(ends, { target: { value: `${addDays(today, 30)}T20:00` } })
+    expect(create.hasAttribute('disabled')).toBe(false)
     await user.click(screen.getByRole('button', { name: 'Add task' }))
     expect(create.hasAttribute('disabled')).toBe(true)
     await user.type(screen.getByRole('textbox', { name: 'Product of task 2' }), 'Hair serum')
@@ -153,7 +166,7 @@ describe('Contests', () => {
     expect(api.saveContest).toHaveBeenCalledWith({
       title: 'Shampoo week', kind: 'product',
       tasks: [{ id: undefined, title: 'Argan shampoo', targetQty: 70 }, { id: undefined, title: 'Hair serum', targetQty: 80 }],
-      startDate: today, endDate: addDays(today, 30), joinBy: addDays(today, 7), points: 75, description: '', salonIds: ['s2'],
+      startDate: today, endDate: addDays(today, 30), startTime: '09:00', endTime: '20:00', joinBy: addDays(today, 7), joinTime: '18:00', points: 75, description: '', salonIds: ['s2'],
     }, undefined)
     await waitFor(() => expect(api.saveTaskImage).toHaveBeenCalledWith('k1', 'n2', image))
     expect(api.saveTaskImage).toHaveBeenCalledTimes(1)
@@ -221,6 +234,7 @@ describe('Contests', () => {
 
   it('shows everyone taking part and who has reached the target', async () => {
     const { drawer } = await open('admin', contest)
+    expect(drawer.getByText(/, 6:30 pm$/)).toBeTruthy() // when it ends
     const people = within(drawer.getByRole('region', { name: /Participants/ })).getAllByRole('listitem')
     expect(people.map((row) => row.textContent)).toEqual([
       'Nisha BabuEdappally3 of 32 waiting to be checked',
@@ -257,7 +271,7 @@ describe('Contests', () => {
   it('says why someone cannot join', async () => {
     const shut: Contest = { ...mine, me: null, mine: null, participants: [nisha], entries: [], submit: { ...mine.submit, open: false } }
     const { drawer } = await open('staff', shut)
-    expect(drawer.getByText(/^Participation closed on/)).toBeTruthy()
+    expect(drawer.getByText(/^Participation closed on .*, 12:00 pm\.$/)).toBeTruthy()
     cleanup()
     const { drawer: removed } = await open('staff', { ...shut, me: 'removed' })
     expect(removed.getByText(/The host removed you/)).toBeTruthy()

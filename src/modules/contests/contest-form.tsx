@@ -9,7 +9,7 @@ import { removeTaskImage, saveContest, saveTaskImage, type Contest, type Contest
 import { getPointsRules, pointsLabel, type PointsApplications } from '@/api/points'
 import { ApiError, type SalonSummary } from '@/api/session'
 import { Loader } from '@/defaultcomponents/loader'
-import { addDays, todayInKolkata } from '@/lib/dates'
+import { addDays, nowInKolkata, todayInKolkata } from '@/lib/dates'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
 import { TaskRows } from './task-rows'
@@ -69,9 +69,13 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
   const [title, setTitle] = useState(contest?.title ?? '')
   const [kind, setKind] = useState<ContestKind>(contest?.kind ?? 'service')
   const [rows, setRows] = useState(() => contest?.tasks.map(taskRow) ?? [newTask()])
-  const [start, setStart] = useState(contest?.startDate ?? today)
-  const [end, setEnd] = useState(contest?.endDate ?? addDays(today, 30))
-  const [joinBy, setJoinBy] = useState(contest?.joinBy ?? '')
+  // YYYY-MM-DDTHH:MM, India time, as the date and time fields give it.
+  const [from, setFrom] = useState(() => (contest ? `${contest.startDate}T${contest.startTime}` : `${today}T${nowInKolkata()}`))
+  const [until, setUntil] = useState(contest ? `${contest.endDate}T${contest.endTime}` : `${addDays(today, 30)}T23:59`)
+  const [start = '', startTime = ''] = from.split('T')
+  const [end = '', endTime = ''] = until.split('T')
+  const [closes, setCloses] = useState(contest ? `${contest.joinBy}T${contest.joinTime}` : '')
+  const [joinBy = '', joinTime = ''] = closes.split('T')
   const [description, setDescription] = useState(contest?.description ?? '')
   // Admin only: every salon, ones added later too.
   const [everywhere, setEverywhere] = useState(isAdmin && (!contest || contest.salonIds.length === 0))
@@ -85,10 +89,11 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const custom = whole(points, 0, 10_000)
-  const datesWrong = end < start || (!contest && end < today)
-  const joinWrong = joinBy !== '' && (joinBy > end || (!contest && joinBy < today))
+  const complete = from !== '' && until !== ''
+  const datesWrong = complete && (until <= from || (!contest && until < `${today}T${nowInKolkata()}`))
+  const joinWrong = closes !== '' && (closes > until || (!contest && closes < `${today}T${nowInKolkata()}`))
   const ready =
-    title.trim() !== '' && rows.every(taskReady) && start !== '' && end !== '' && !datesWrong && joinBy !== '' && !joinWrong &&
+    title.trim() !== '' && rows.every(taskReady) && complete && !datesWrong && closes !== '' && !joinWrong &&
     (everywhere || chosen.length > 0) && (use === 'default' || custom !== null)
   // Kept once someone joined; the server says so too.
   const fixed = contest !== undefined && (contest.joined > 0 || contest.entries.length > 0)
@@ -101,7 +106,7 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
     setError(null)
     try {
       let saved = await saveContest({
-        title: title.trim(), kind, startDate: start, endDate: end, joinBy,
+        title: title.trim(), kind, startDate: start, endDate: end, startTime, endTime, joinBy, joinTime,
         tasks: rows.map((row) => ({ id: row.id, title: row.title.trim(), targetQty: countOf(row)! })),
         points: use === 'custom' ? custom : null, description: description.trim(), salonIds: everywhere ? [] : chosen,
       }, contest?.id)
@@ -138,27 +143,25 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
         <Choices id="contest-kind" title="What is sold" options={KINDS} value={kind} disabled={pending || fixed} onChange={setKind} />
         {fixed && <p className="event-form__hint">People have joined, so this stays as it is.</p>}
         <TaskRows kind={kind} rows={rows} disabled={pending} onChange={setRows} />
-        <div className="sales-form__pair">
-          <Field name="start">
-            <FieldLabel>Starts</FieldLabel>
-            <Input type="date" value={start} disabled={pending} onValueChange={(value) => setStart(String(value))} />
-          </Field>
-          <Field name="end">
-            <FieldLabel>Ends</FieldLabel>
-            <Input type="date" min={start} value={end} disabled={pending} onValueChange={(value) => setEnd(String(value))} />
-          </Field>
-        </div>
-        {start && end && datesWrong && (
-          <p className="user-form__error" role="alert">{end < start ? 'It must end on or after the day it starts.' : 'A new contest cannot already be over.'}</p>
+        <Field name="start">
+          <FieldLabel>Starts</FieldLabel>
+          <Input type="datetime-local" value={from} disabled={pending} onValueChange={(value) => setFrom(String(value))} />
+        </Field>
+        <Field name="end">
+          <FieldLabel>Ends</FieldLabel>
+          <Input type="datetime-local" min={from || undefined} value={until} disabled={pending} onValueChange={(value) => setUntil(String(value))} />
+        </Field>
+        {datesWrong && (
+          <p className="user-form__error" role="alert">{until <= from ? 'It must end after it starts.' : 'A new contest cannot already be over.'}</p>
         )}
         <Field name="joinBy">
-          <FieldLabel>Last day to participate</FieldLabel>
-          <Input type="date" min={contest ? undefined : today} max={end || undefined} aria-invalid={joinWrong || undefined} value={joinBy} disabled={pending} onValueChange={(value) => setJoinBy(String(value))} />
+          <FieldLabel>Participation closes</FieldLabel>
+          <Input type="datetime-local" min={contest ? undefined : `${today}T00:00`} max={until || undefined} aria-invalid={joinWrong || undefined} value={closes} disabled={pending} onValueChange={(value) => setCloses(String(value))} />
         </Field>
         {joinWrong ? (
-          <p className="user-form__error" role="alert">{joinBy > end ? 'It must be on or before the day the contest ends.' : 'It cannot be in the past.'}</p>
+          <p className="user-form__error" role="alert">{closes > until ? 'It must be no later than the contest ends.' : 'It cannot be in the past.'}</p>
         ) : (
-          <p className="event-form__hint">Nobody can join after this day.</p>
+          <p className="event-form__hint">Nobody can join after this.</p>
         )}
         <fieldset className="deep-clean-form__salons" disabled={pending}>
           <legend>Salons</legend>

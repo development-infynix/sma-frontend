@@ -8,7 +8,7 @@ import { pointsLabel } from '@/api/points'
 import { ApiError, type Actor, type SalonSummary } from '@/api/session'
 import { EmptyState } from '@/defaultcomponents/empty-state'
 import { Loader } from '@/defaultcomponents/loader'
-import { formatDay } from '@/lib/dates'
+import { clockLabel, formatDay } from '@/lib/dates'
 import { useStoredTab } from '@/lib/stored-tab'
 import { useLoad } from '@/lib/use-load'
 import { NoSalons } from '@/modules/settings/no-salons'
@@ -17,8 +17,8 @@ import { ContestFormDrawer } from './contest-form'
 import { SettingsDrawer } from './settings-drawer'
 import { Bar, ContestPill } from './text'
 
-const VIEWS: readonly ContestView[] = ['live', 'all']
-const VIEW_LABELS: Record<ContestView, string> = { live: 'Live', all: 'All' }
+const VIEWS: readonly ContestView[] = ['live', 'all', 'ended']
+const VIEW_LABELS: Record<ContestView, string> = { live: 'Live', all: 'All', ended: 'Ended' }
 
 /**
  * Contests (backend docs/contests.md): admin hosts them, and cluster and salon managers where admin
@@ -118,7 +118,7 @@ export function ContestsPage({ actor, salons }: { actor: Actor; salons: SalonSum
   )
 }
 
-/** Live or All; on phones only its icon shows, as the buttons beside it. */
+/** Live, All or Ended; on phones only its icon shows, as the buttons beside it. */
 function ViewFilter({ value, onChange }: { value: ContestView; onChange: (view: ContestView) => void }) {
   return (
     <Select
@@ -147,6 +147,13 @@ function what({ kind, tasks }: ContestSummary) {
   return `${kind === 'product' ? 'Product' : 'Service'} · ${tasks[0]?.title ?? ''}${more > 0 ? ` and ${more} more` : ''}`
 }
 
+/** What comes next: its start or its end; once over, the days it ran. */
+function when({ status, startDate, startTime, endDate, endTime }: ContestSummary) {
+  if (status === 'upcoming') return `Starts ${formatDay(startDate)}, ${clockLabel(startTime)}`
+  if (status === 'live') return `Ends ${formatDay(endDate)}, ${clockLabel(endTime)}`
+  return `${formatDay(startDate)} – ${formatDay(endDate)}`
+}
+
 function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen }: {
   view: ContestView
   organises: boolean
@@ -163,8 +170,8 @@ function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen }: {
     return (
       <div className="deep-clean__empty">
         <div>
-          <EmptyState message={view === 'all' ? 'No contests yet.' : canCreate ? 'No contests running. Create one to get started.' : 'No contests running.'} />
-          {view === 'live' && <Button className="btn" data-variant="secondary" onClick={onShowAll}>View all</Button>}
+          <EmptyState message={view === 'all' ? 'No contests yet.' : view === 'ended' ? 'No contests have ended yet.' : canCreate ? 'No contests running. Create one to get started.' : 'No contests running.'} />
+          {view !== 'all' && <Button className="btn" data-variant="secondary" onClick={onShowAll}>View all</Button>}
         </div>
       </div>
     )
@@ -196,7 +203,7 @@ function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen }: {
                 {picture(item) && <img src={picture(item)} alt="" />}
                 <span>
                   <span className="role-card__meta">{what(item)}</span>
-                  <span className="role-card__meta">{formatDay(item.startDate)} – {formatDay(item.endDate)}</span>
+                  <span className="role-card__meta">{when(item)}</span>
                 </span>
               </span>
               {item.mine && <Bar count={item.mine.count} target={item.mine.total} done={item.mine.reached} />}
@@ -207,7 +214,7 @@ function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen }: {
                 {item.points && <span className="role-card__meta">+{pointsLabel(item.points)}</span>}
               </span>
               <span className="role-card__meta">
-                {item.joined} participating{item.canJoin ? ` · join by ${formatDay(item.joinBy)}` : ''}
+                {item.joined} participating{item.canJoin ? ` · join by ${formatDay(item.joinBy)}, ${clockLabel(item.joinTime)}` : ''}
               </span>
               {item.me === 'removed' && <span className="role-card__meta">The host removed you</span>}
               {item.waiting > 0 && <span className="day-card__approval">{item.waiting} waiting {organises ? 'for you to check' : 'to be checked'}</span>}
