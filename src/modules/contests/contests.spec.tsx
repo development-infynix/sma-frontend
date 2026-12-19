@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Contest, ContestEntry, ContestParticipant } from '@/api/contests'
+import type { Contest, ContestEntry, ContestParticipant, ContestTask } from '@/api/contests'
 import type { Actor, Role, SalonSummary } from '@/api/session'
 import { addDays, todayInKolkata } from '@/lib/dates'
 import { ContestsPage } from './contests-page'
@@ -13,15 +13,15 @@ const api = vi.hoisted(() => ({
   getContestSettings: vi.fn(),
   saveContestSettings: vi.fn(),
   saveContest: vi.fn(),
-  saveContestImage: vi.fn(),
-  removeContestImage: vi.fn(),
+  saveTaskImage: vi.fn(),
+  removeTaskImage: vi.fn(),
   joinContest: vi.fn(),
   leaveContest: vi.fn(),
   removeParticipant: vi.fn(),
   addParticipantBack: vi.fn(),
   endContest: vi.fn(),
   deleteContest: vi.fn(),
-  submitWork: vi.fn(),
+  submitTask: vi.fn(),
   deleteEntry: vi.fn(),
   decideEntry: vi.fn(),
   verifyAllEntries: vi.fn(),
@@ -34,24 +34,28 @@ vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 const today = todayInKolkata()
 const salons = [{ id: 's1', name: 'Edappally' }, { id: 's2', name: 'Kakkanad' }] as SalonSummary[]
 const actor = (role: Role): Actor => ({ id: 'me', name: 'Me', role, salonIds: ['s1', 's2'], clusterSalonIds: [], menus: ['contests'] })
-const progress = (count: number, verified: number) => ({ count, verified, pending: count - verified, reached: verified >= 3 })
+const progress = (count: number, verified: number) => ({ total: 3, count, verified, pending: count - verified, reached: verified >= 3 })
 const nisha: ContestParticipant = { userId: 'st1', name: 'Nisha Babu', role: 'staff', salonId: 's1', salonName: 'Edappally', progress: progress(3, 1), earned: null }
 const arun: ContestParticipant = { userId: 'st2', name: 'Arun Das', role: 'staff', salonId: 's2', salonName: 'Kakkanad', progress: progress(3, 3), earned: 50 }
 const entry = (id: string, changes: Partial<ContestEntry> = {}): ContestEntry => ({
-  id, userId: 'st1', userName: 'Nisha Babu', salonName: 'Edappally', date: today, qty: 1, note: 'B-104', status: 'pending',
-  verifiedBy: null, verifiedAt: null, photos: [{ url: `/api/v1/files/${id}.png`, name: `${id}.png` }], canDelete: false, ...changes,
+  id, userId: 'st1', userName: 'Nisha Babu', salonName: 'Edappally', taskId: 't1', taskTitle: 'Keratin treatment', date: today, note: 'B-104', status: 'pending',
+  verifiedBy: null, verifiedAt: null, files: [{ url: `/api/v1/files/${id}.png`, name: `${id}.png`, image: true }], canDelete: false, ...changes,
 })
+const task = (id: string, title: string, targetQty: number, changes: Partial<ContestTask> = {}): ContestTask => ({ id, title, targetQty, image: null, mine: null, ...changes })
+const SHAMPOO = { url: '/api/v1/files/p.png', name: 'p.png' }
 const contest: Contest = {
-  id: 'k1', title: 'Keratin month', kind: 'service', item: 'Keratin treatment', targetQty: 3,
-  startDate: addDays(today, -5), endDate: addDays(today, 20), joinBy: addDays(today, 3), description: '', image: null, status: 'live', points: 50, ownPoints: 50, salonIds: [], salonNames: [],
+  id: 'k1', title: 'Keratin month', kind: 'service',
+  tasks: [task('t1', 'Keratin treatment', 10), task('t2', 'Hair spa', 20), task('t3', 'Facial', 5)],
+  startDate: addDays(today, -5), endDate: addDays(today, 20), joinBy: addDays(today, 3), description: '', status: 'live', points: 50, ownPoints: 50, salonIds: [], salonNames: [],
   createdBy: 'Rahul Menon', canManage: true, waiting: 2, mine: null, joined: 2, me: null, canJoin: false, canLeave: false, removed: [],
-  participants: [nisha, arun], entries: [entry('e1'), entry('e2', { qty: 2 }), entry('e3', { userId: 'st2', userName: 'Arun Das', status: 'verified', verifiedBy: 'Rahul Menon' })],
-  submit: { open: false, days: [today], photoRequired: true, billRequired: true },
+  participants: [nisha, arun], entries: [entry('e1'), entry('e2', { taskId: 't2', taskTitle: 'Hair spa', files: [{ url: '/api/v1/files/bill.pdf', name: 'bill.pdf', image: false }] }), entry('e3', { userId: 'st2', userName: 'Arun Das', status: 'verified', verifiedBy: 'Rahul Menon' })],
+  submit: { open: false, proofRequired: true },
 }
 const me: ContestParticipant = { userId: 'me', name: 'Me', role: 'staff', salonId: 's1', salonName: 'Edappally', progress: progress(1, 0), earned: null }
 const mine: Contest = {
   ...contest, canManage: false, waiting: 1, mine: progress(1, 0), me: 'joined', joined: 2, participants: [nisha, me],
-  entries: [entry('e9', { userId: 'me', userName: 'Me', canDelete: true })], submit: { ...contest.submit, open: true, days: [today, addDays(today, -1)] },
+  entries: [entry('e9', { userId: 'me', userName: 'Me', canDelete: true })], submit: { ...contest.submit, open: true },
+  tasks: [{ ...contest.tasks[0]!, mine: 'pending' }, contest.tasks[1]!, { ...contest.tasks[2]!, mine: 'rejected' }],
 }
 
 async function open(role: Role, item: Contest) {
@@ -72,7 +76,7 @@ beforeEach(() => {
   api.listContests.mockResolvedValue({ items: [], hasMore: false, canCreate: true })
   api.getMyContests.mockResolvedValue({ month: today.slice(0, 7), points: 120, hits: 2, waiting: 1 })
   api.getPointsRules.mockResolvedValue({ applications: { contests: { on: true, points: 40 } } })
-  api.getContestSettings.mockResolvedValue({ clusterHost: false, managersHost: false, photoRequired: true, billRequired: true })
+  api.getContestSettings.mockResolvedValue({ clusterHost: false, managersHost: false, proofRequired: true })
   URL.createObjectURL = vi.fn(() => 'blob:shot')
   URL.revokeObjectURL = vi.fn()
 })
@@ -108,70 +112,75 @@ describe('Contests', () => {
 
   it('admin creates one for every salon, or some, with the default or its own points', async () => {
     const user = userEvent.setup()
-    api.saveContest.mockResolvedValue(contest)
+    api.saveContest.mockResolvedValue({ ...contest, tasks: [task('n1', 'Argan shampoo', 70), task('n2', 'Hair serum', 80)] })
+    api.saveTaskImage.mockResolvedValue(contest)
     render(<ContestsPage actor={actor('admin')} salons={salons} />)
     await user.click(screen.getByRole('button', { name: 'New contest' }))
     await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'Shampoo week')
     const create = screen.getByRole('button', { name: 'Create' })
     const joinBy = screen.getByLabelText('Last day to participate')
     await user.click(screen.getByRole('radio', { name: /Product/ }))
-    await user.type(screen.getByRole('textbox', { name: 'Product' }), 'Argan shampoo')
-    await user.type(screen.getByRole('textbox', { name: 'Target for each person' }), '0')
+    await user.type(screen.getByRole('textbox', { name: 'Product of task 1' }), 'Argan shampoo')
+    const count = screen.getByRole('textbox', { name: 'Count of task 1' })
+    await user.type(count, '0')
     expect(screen.getByRole('alert').textContent).toMatch(/from 1 to 9999/)
-    await user.clear(screen.getByRole('textbox', { name: 'Target for each person' }))
-    await user.type(screen.getByRole('textbox', { name: 'Target for each person' }), '10')
+    await user.clear(count)
+    await user.type(count, '70')
     expect(create.hasAttribute('disabled')).toBe(true) // the host must choose it
     fireEvent.input(joinBy, { target: { value: addDays(today, 31) } })
     expect(screen.getByText('It must be on or before the day the contest ends.')).toBeTruthy()
     expect(create.hasAttribute('disabled')).toBe(true)
     fireEvent.input(joinBy, { target: { value: addDays(today, 7) } })
     expect(create.hasAttribute('disabled')).toBe(false)
+    // A second one, with its own image; a third is taken out again.
+    await user.click(screen.getByRole('button', { name: 'Add task' }))
+    expect(create.hasAttribute('disabled')).toBe(true)
+    await user.type(screen.getByRole('textbox', { name: 'Product of task 2' }), 'Hair serum')
+    await user.type(screen.getByRole('textbox', { name: 'Count of task 2' }), '80')
+    const image = new File(['x'], 'serum.png', { type: 'image/png' })
+    await user.upload(screen.getByLabelText('Image of task 2 (optional)'), image)
+    await user.click(screen.getByRole('button', { name: 'Add task' }))
+    await user.click(screen.getByRole('button', { name: 'Remove task 3' }))
+    expect(create.hasAttribute('disabled')).toBe(false)
     await user.click(screen.getByRole('checkbox', { name: 'All salons, new ones too' }))
     expect(create.hasAttribute('disabled')).toBe(true)
     await user.click(screen.getByRole('checkbox', { name: 'Kakkanad' }))
-    expect(screen.getByText('40 pts for reaching the target')).toBeTruthy()
+    expect(screen.getByText('40 pts for completing every task')).toBeTruthy()
     await user.click(screen.getByRole('radio', { name: /Custom points/ }))
     expect(create.hasAttribute('disabled')).toBe(true)
-    await user.type(screen.getByRole('textbox', { name: 'Points for reaching the target' }), '75')
+    await user.type(screen.getByRole('textbox', { name: 'Points for completing every task' }), '75')
     await user.click(create)
     expect(api.saveContest).toHaveBeenCalledWith({
-      title: 'Shampoo week', kind: 'product', item: 'Argan shampoo', targetQty: 10,
+      title: 'Shampoo week', kind: 'product',
+      tasks: [{ id: undefined, title: 'Argan shampoo', targetQty: 70 }, { id: undefined, title: 'Hair serum', targetQty: 80 }],
       startDate: today, endDate: addDays(today, 30), joinBy: addDays(today, 7), points: 75, description: '', salonIds: ['s2'],
     }, undefined)
+    await waitFor(() => expect(api.saveTaskImage).toHaveBeenCalledWith('k1', 'n2', image))
+    expect(api.saveTaskImage).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(api.listContests).toHaveBeenCalledTimes(2))
   })
 
   it('a product may have an image: added, removed, and never asked for a service', async () => {
-    const product: Contest = { ...contest, kind: 'product', item: 'Argan shampoo', image: { url: '/api/v1/files/p.png', name: 'p.png' }, entries: [], participants: [], joined: 0 }
+    const tasks = [task('t1', 'Argan shampoo', 70, { image: SHAMPOO }), task('t2', 'Hair serum', 80, { image: SHAMPOO }), task('t3', 'Comb', 5, { image: SHAMPOO })]
+    const product: Contest = { ...contest, kind: 'product', tasks, entries: [], participants: [], joined: 0 }
     const { user, drawer } = await open('admin', product)
     expect(drawer.getByRole('img', { name: 'Argan shampoo' })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Edit' }))
-    await user.click(await screen.findByRole('button', { name: 'Remove product image' }))
-    const input = screen.getByLabelText('Add product image')
+    await user.click(await screen.findByRole('button', { name: 'Remove image of task 1' }))
     await user.click(screen.getByRole('radio', { name: /Service/ }))
-    expect(screen.queryByText('Product image (optional)')).toBeNull()
+    expect(screen.queryByLabelText(/^Image of task/)).toBeNull()
     await user.click(screen.getByRole('radio', { name: /^Product/ }))
-    expect(input).toBeTruthy()
-    api.saveContest.mockResolvedValue(product)
-    api.saveContestImage.mockRejectedValue(new Error('no'))
+    await user.click(screen.getByRole('button', { name: 'Remove image of task 2' }))
     const file = new File(['x'], 'new.png', { type: 'image/png' })
-    await user.upload(screen.getByLabelText('Add product image'), file)
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(api.saveContestImage).toHaveBeenCalledWith('k1', file)
-    // The contest is saved all the same, so the form closes.
-    await waitFor(() => expect(api.listContests).toHaveBeenCalledTimes(2))
-    expect(api.removeContestImage).not.toHaveBeenCalled()
-  })
-
-  it('taking the image off removes it when saved', async () => {
-    const product: Contest = { ...contest, kind: 'product', image: { url: '/api/v1/files/p.png', name: 'p.png' }, entries: [] }
-    const { user } = await open('admin', product)
-    await user.click(screen.getByRole('button', { name: 'Edit' }))
-    await user.click(await screen.findByRole('button', { name: 'Remove product image' }))
+    await user.upload(screen.getByLabelText('Image of task 2 (optional)'), file)
     api.saveContest.mockResolvedValue(product)
-    api.removeContestImage.mockResolvedValue({ ...product, image: null })
+    api.removeTaskImage.mockResolvedValue(product)
+    api.saveTaskImage.mockRejectedValue(new Error('no'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(api.removeContestImage).toHaveBeenCalledWith('k1'))
+    // Only what changed is sent, and the contest is saved all the same, so the form closes.
+    await waitFor(() => expect(api.listContests).toHaveBeenCalledTimes(2))
+    expect(api.removeTaskImage.mock.calls).toEqual([['k1', 't1']])
+    expect(api.saveTaskImage.mock.calls).toEqual([['k1', 't2', file]])
   })
 
   it('edits one with work in it, its kind fixed', async () => {
@@ -188,14 +197,15 @@ describe('Contests', () => {
   it('checks the work one by one or all at once, after asking', async () => {
     const { user, drawer } = await open('cluster', contest)
     const check = within(drawer.getByRole('region', { name: /To check/ }))
-    expect(check.getAllByRole('img')).toHaveLength(2)
+    expect(check.getAllByRole('link')).toHaveLength(2)
+    expect(check.getByText('bill.pdf')).toBeTruthy() // not a picture, so by its name
     const rest = { ...contest, waiting: 1, entries: contest.entries.slice(1) }
     api.decideEntry.mockResolvedValue(rest)
     await user.click(check.getAllByRole('button', { name: /^Reject Nisha/ })[0]!)
     expect(api.decideEntry).not.toHaveBeenCalled()
     await confirm(user, 'Reject')
     expect(api.decideEntry).toHaveBeenCalledWith('e1', 'rejected')
-    await waitFor(() => expect(check.getAllByRole('img')).toHaveLength(1))
+    await waitFor(() => expect(check.getAllByRole('link')).toHaveLength(1))
     expect(check.queryByRole('button', { name: /Verify all/ })).toBeNull() // only one left
   })
 
@@ -214,7 +224,7 @@ describe('Contests', () => {
     const people = within(drawer.getByRole('region', { name: /Participants/ })).getAllByRole('listitem')
     expect(people.map((row) => row.textContent)).toEqual([
       'Nisha BabuEdappally3 of 32 waiting to be checked',
-      'Arun DasKakkanad3 of 3Target reached · +50 pts',
+      'Arun DasKakkanad3 of 3Every task completed · +50 pts',
     ])
   })
 
@@ -240,7 +250,7 @@ describe('Contests', () => {
     await confirm(user, 'Leave')
     await user.click(await drawer.findByRole('button', { name: 'Participate' }))
     expect(api.joinContest).toHaveBeenCalledTimes(2)
-    expect(await drawer.findByRole('button', { name: 'Submit work' })).toBeTruthy()
+    expect(await drawer.findByRole('button', { name: 'Submit Hair spa' })).toBeTruthy()
   })
 
   it('says why someone cannot join', async () => {
@@ -266,25 +276,26 @@ describe('Contests', () => {
     await waitFor(() => expect(drawer.queryByText('Removed')).toBeNull())
   })
 
-  it('staff submit their own work once it has its proof', async () => {
+  it('staff submit each task once it has its proof', async () => {
     const { user, drawer } = await open('staff', mine)
     expect(drawer.getByRole('region', { name: 'My progress' }).textContent).toContain('1 of 3')
     expect(drawer.queryByRole('button', { name: 'Edit' })).toBeNull()
-    await user.click(drawer.getByRole('button', { name: 'Submit work' }))
-    expect(drawer.queryByText('Whose work')).toBeNull()
+    const tasks = within(drawer.getByRole('region', { name: /Services to do/ }))
+    expect(tasks.queryByRole('button', { name: 'Submit Keratin treatment' })).toBeNull() // it waits already
+    expect(tasks.getByRole('button', { name: 'Submit Facial' }).textContent).toBe('Submit again') // rejected
+    await user.click(tasks.getByRole('button', { name: 'Submit Hair spa' }))
     const send = drawer.getByRole('button', { name: 'Submit' })
-    await user.type(drawer.getByRole('textbox', { name: 'Bill number or note' }), 'B-200')
-    expect(send.hasAttribute('disabled')).toBe(true) // a photo is needed
-    const photo = new File(['x'], 'bill.png', { type: 'image/png' })
-    await user.upload(drawer.getByLabelText('Add photo'), photo)
-    expect(drawer.getByRole('img', { name: 'Photo 1' })).toBeTruthy()
-    const qty = drawer.getByRole('textbox', { name: 'Quantity' })
-    await user.clear(qty)
-    await user.type(qty, '2')
-    api.submitWork.mockResolvedValue({ ...mine, participants: [{ ...me, progress: progress(3, 0) }] })
+    expect(send.hasAttribute('disabled')).toBe(true) // proof is needed
+    const bill = new File(['x'], 'bill.pdf', { type: 'application/pdf' })
+    const photo = new File(['x'], 'shelf.png', { type: 'image/png' })
+    await user.upload(drawer.getByLabelText('Add file'), [bill, photo])
+    expect(drawer.getByText('bill.pdf')).toBeTruthy()
+    expect(drawer.getByRole('img', { name: 'shelf.png' })).toBeTruthy()
+    expect(send.hasAttribute('disabled')).toBe(false) // the note is optional
+    api.submitTask.mockResolvedValue({ ...mine, participants: [{ ...me, progress: progress(2, 0) }] })
     await user.click(send)
-    expect(api.submitWork).toHaveBeenCalledWith('k1', { date: today, qty: 2, note: 'B-200', photos: [photo] })
-    expect((await drawer.findByRole('region', { name: 'My progress' })).textContent).toContain('3 of 3')
+    expect(api.submitTask).toHaveBeenCalledWith('k1', 't2', { note: '', files: [bill, photo] })
+    expect((await drawer.findByRole('region', { name: 'My progress' })).textContent).toContain('2 of 3')
     expect(api.getMyContests).toHaveBeenCalledTimes(2)
   })
 
@@ -306,7 +317,7 @@ describe('Contests', () => {
   it('takes back work that still waits', async () => {
     const { user, drawer } = await open('staff', mine)
     api.deleteEntry.mockResolvedValue({ ...mine, entries: [] })
-    await user.click(drawer.getByRole('button', { name: /^Remove/ }))
+    await user.click(drawer.getByRole('button', { name: 'Remove Keratin treatment, Me' }))
     await confirm(user, 'Remove')
     expect(api.deleteEntry).toHaveBeenCalledWith('e9')
     await waitFor(() => expect(drawer.queryByText('Submitted work')).toBeNull())
@@ -332,9 +343,9 @@ describe('Contests', () => {
     render(<ContestsPage actor={actor('admin')} salons={salons} />)
     await user.click(screen.getByRole('button', { name: 'Contest settings' }))
     await user.click(await screen.findByRole('switch', { name: 'Salon managers' }))
-    await user.click(screen.getByRole('switch', { name: 'Photo required' }))
+    await user.click(screen.getByRole('switch', { name: 'Proof required' }))
     api.saveContestSettings.mockResolvedValue({})
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(api.saveContestSettings).toHaveBeenCalledWith({ clusterHost: false, managersHost: true, photoRequired: false, billRequired: true })
+    expect(api.saveContestSettings).toHaveBeenCalledWith({ clusterHost: false, managersHost: true, proofRequired: false })
   })
 })

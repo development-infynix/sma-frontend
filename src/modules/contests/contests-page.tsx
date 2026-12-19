@@ -74,7 +74,7 @@ export function ContestsPage({ actor, salons }: { actor: Actor; salons: SalonSum
         {actor.role === 'staff' && (
           <dl className="contest-month" aria-label="My month">
             <div><dt>Points this month</dt><dd>{month.data?.points ?? '–'}</dd></div>
-            <div><dt>Targets reached</dt><dd>{month.data?.hits ?? '–'}</dd></div>
+            <div><dt>Tasks completed</dt><dd>{month.data?.hits ?? '–'}</dd></div>
             <div><dt>Waiting to be checked</dt><dd>{month.data?.waiting ?? '–'}</dd></div>
           </dl>
         )}
@@ -140,6 +140,15 @@ function ViewFilter({ value, onChange }: { value: ContestView; onChange: (view: 
   )
 }
 
+/** The first of its products that has a picture. */
+const picture = (item: ContestSummary) => item.tasks.find((task) => task.image)?.image?.url
+
+/** Its first task, and how many more. */
+function what({ kind, tasks }: ContestSummary) {
+  const more = tasks.length - 1
+  return `${kind === 'product' ? 'Product' : 'Service'} · ${tasks[0]?.title ?? ''}${more > 0 ? ` and ${more} more` : ''}`
+}
+
 function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen, onJoined }: {
   view: ContestView
   organises: boolean
@@ -200,16 +209,16 @@ function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen, onJoined
                 <ContestPill status={item.status} />
               </span>
               <span className="contest-what">
-                {item.image && <img src={item.image.url} alt="" />}
+                {picture(item) && <img src={picture(item)} alt="" />}
                 <span>
-                  <span className="role-card__meta">{item.kind === 'product' ? 'Product' : 'Service'} · {item.item}</span>
+                  <span className="role-card__meta">{what(item)}</span>
                   <span className="role-card__meta">{formatDay(item.startDate)} – {formatDay(item.endDate)}</span>
                 </span>
               </span>
-              {item.mine && <Bar count={item.mine.count} target={item.targetQty} done={item.mine.reached} />}
+              {item.mine && <Bar count={item.mine.count} target={item.mine.total} done={item.mine.reached} />}
               <span className="day-card__bottom">
                 <span className="role-card__count">
-                  {item.mine ? `${item.mine.count} of ${item.targetQty}` : `${item.targetQty} per person`}
+                  {item.mine ? `${item.mine.count} of ${item.mine.total} ` : `${item.tasks.length} `}{item.tasks.length === 1 ? 'task' : 'tasks'}
                 </span>
                 {item.points && <span className="role-card__meta">+{pointsLabel(item.points)}</span>}
               </span>

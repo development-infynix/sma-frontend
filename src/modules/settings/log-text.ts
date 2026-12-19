@@ -25,6 +25,8 @@ const fieldNames: Record<string, string> = {
   menusOff: 'Turned off',
   clusterHost: 'Cluster managers can host contests',
   managersHost: 'Salon managers can host contests',
+  proofRequired: 'Proof required',
+  // Contest settings from before 2026-12-19.
   photoRequired: 'Photo required',
   billRequired: 'Bill number or note required',
 }

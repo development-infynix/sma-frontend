@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { Field, FieldLabel } from '@ui-sdk/react/field'
 import { Input } from '@ui-sdk/react/input'
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio'
-import { Camera, X } from 'lucide-react'
-import { removeContestImage, saveContest, saveContestImage, type Contest, type ContestKind } from '@/api/contests'
+import { X } from 'lucide-react'
+import { removeTaskImage, saveContest, saveTaskImage, type Contest, type ContestKind } from '@/api/contests'
 import { getPointsRules, pointsLabel, type PointsApplications } from '@/api/points'
 import { ApiError, type SalonSummary } from '@/api/session'
 import { Loader } from '@/defaultcomponents/loader'
 import { addDays, todayInKolkata } from '@/lib/dates'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
+import { TaskRows } from './task-rows'
+import { countOf, newTask, taskReady, taskRow } from './tasks'
 
 type Props = { isAdmin: boolean; salons: SalonSummary[]; onClose: () => void; onSaved: (saved: Contest) => void }
 
@@ -55,7 +57,6 @@ const KINDS = [
   { value: 'service', label: 'Service', hint: 'Staff take part.' },
   { value: 'product', label: 'Product', hint: 'Salon managers and staff take part.' },
 ] as const
-const MAX_BYTES = 10 * 1024 * 1024
 const whole = (text: string, min: number, max: number) =>
   /^\d{1,5}$/.test(text.trim()) && Number(text) >= min && Number(text) <= max ? Number(text) : null
 
@@ -67,8 +68,7 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
   const today = todayInKolkata()
   const [title, setTitle] = useState(contest?.title ?? '')
   const [kind, setKind] = useState<ContestKind>(contest?.kind ?? 'service')
-  const [item, setItem] = useState(contest?.item ?? '')
-  const [target, setTarget] = useState(contest ? String(contest.targetQty) : '')
+  const [rows, setRows] = useState(() => contest?.tasks.map(taskRow) ?? [newTask()])
   const [start, setStart] = useState(contest?.startDate ?? today)
   const [end, setEnd] = useState(contest?.endDate ?? addDays(today, 30))
   const [joinBy, setJoinBy] = useState(contest?.joinBy ?? '')
@@ -84,29 +84,11 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
   const [points, setPoints] = useState(own === null ? '' : String(own))
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // The saved image, or a newly chosen one with its file.
-  const [image, setImage] = useState<{ url: string; file?: File } | null>(contest?.image ?? null)
-  const [imageError, setImageError] = useState<string | null>(null)
-  // The previews are freed when the form closes.
-  const urls = useRef<string[]>([])
-  useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), [])
-
-  function choose(file: File | undefined) {
-    if (!file) return
-    const fits = file.size <= MAX_BYTES
-    setImageError(fits ? null : 'The image can be at most 10 MB.')
-    if (!fits) return
-    const url = URL.createObjectURL(file)
-    urls.current.push(url)
-    setImage({ url, file })
-  }
-
-  const targetQty = whole(target, 1, 9999)
   const custom = whole(points, 0, 10_000)
   const datesWrong = end < start || (!contest && end < today)
   const joinWrong = joinBy !== '' && (joinBy > end || (!contest && joinBy < today))
   const ready =
-    title.trim() !== '' && item.trim() !== '' && targetQty !== null && start !== '' && end !== '' && !datesWrong && joinBy !== '' && !joinWrong &&
+    title.trim() !== '' && rows.every(taskReady) && start !== '' && end !== '' && !datesWrong && joinBy !== '' && !joinWrong &&
     (everywhere || chosen.length > 0) && (use === 'default' || custom !== null)
   // Kept once someone joined; the server says so too.
   const fixed = contest !== undefined && (contest.joined > 0 || contest.entries.length > 0)
@@ -119,15 +101,21 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
     setError(null)
     try {
       let saved = await saveContest({
-        title: title.trim(), kind, item: item.trim(), targetQty, startDate: start, endDate: end, joinBy,
+        title: title.trim(), kind, startDate: start, endDate: end, joinBy,
+        tasks: rows.map((row) => ({ id: row.id, title: row.title.trim(), targetQty: countOf(row)! })),
         points: use === 'custom' ? custom : null, description: description.trim(), salonIds: everywhere ? [] : chosen,
       }, contest?.id)
       try {
-        if (kind === 'product' && image?.file) saved = await saveContestImage(saved.id, image.file)
-        else if (kind === 'product' && contest?.image && !image) saved = await removeContestImage(saved.id)
+        // Saved in the order sent.
+        const ids = saved.tasks.map((task) => task.id)
+        for (const [index, row] of kind === 'product' ? rows.entries() : []) {
+          const had = contest?.tasks.find((task) => task.id === row.id)?.image
+          if (row.image?.file) saved = await saveTaskImage(saved.id, ids[index]!, row.image.file)
+          else if (had && !row.image) saved = await removeTaskImage(saved.id, ids[index]!)
+        }
       } catch (caught) {
         // The contest itself is saved: trying again here would make another one.
-        toast.error('The product image was not saved', { description: `${caught instanceof ApiError ? caught.message : 'Something went wrong.'} Edit the contest to try again.` })
+        toast.error('Not every image was saved', { description: `${caught instanceof ApiError ? caught.message : 'Something went wrong.'} Edit the contest to try again.` })
       }
       toast.success(contest ? 'Contest saved' : 'Contest created', { description: saved.title })
       onBusyChange(false)
@@ -149,47 +137,7 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
         </Field>
         <Choices id="contest-kind" title="What is sold" options={KINDS} value={kind} disabled={pending || fixed} onChange={setKind} />
         {fixed && <p className="event-form__hint">People have joined, so this stays as it is.</p>}
-        <Field name="item">
-          <FieldLabel>{kind === 'product' ? 'Product' : 'Service'}</FieldLabel>
-          <Input maxLength={100} placeholder={kind === 'product' ? 'For example: Argan shampoo' : 'For example: Keratin treatment'} value={item} disabled={pending} onValueChange={(value) => setItem(String(value))} />
-        </Field>
-        {kind === 'product' && (
-          <section className="deep-clean-form__part" aria-labelledby="contest-image">
-            <h3 id="contest-image">Product image (optional)</h3>
-            <p className="event-form__hint">Shows everyone exactly which product it is.</p>
-            {imageError && <p className="user-form__error" role="alert">{imageError}</p>}
-            <div className="contest-photos">
-              {image ? (
-                <span className="contest-photos__one">
-                  <img src={image.url} alt="The product" />
-                  <button type="button" aria-label="Remove product image" title="Remove" disabled={pending} onClick={() => setImage(null)}>
-                    <X aria-hidden="true" size={14} />
-                  </button>
-                </span>
-              ) : (
-                <label className="deep-clean__photo-add contest-photos__add">
-                  <Camera aria-hidden="true" size={22} />
-                  <span>Add image</span>
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    aria-label="Add product image"
-                    disabled={pending}
-                    onChange={(event) => {
-                      choose(event.target.files?.[0])
-                      event.target.value = ''
-                    }}
-                  />
-                </label>
-              )}
-            </div>
-          </section>
-        )}
-        <Field name="target">
-          <FieldLabel>Target for each person</FieldLabel>
-          <Input inputMode="numeric" maxLength={4} placeholder="For example: 10" aria-invalid={(target.trim() !== '' && targetQty === null) || undefined} value={target} disabled={pending} onValueChange={(value) => setTarget(String(value))} />
-        </Field>
-        {target.trim() !== '' && targetQty === null && <p className="user-form__error" role="alert">The target is a whole number from 1 to 9999.</p>}
+        <TaskRows kind={kind} rows={rows} disabled={pending} onChange={setRows} />
         <div className="sales-form__pair">
           <Field name="start">
             <FieldLabel>Starts</FieldLabel>
@@ -240,7 +188,7 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
           id="contest-points"
           title="Points"
           options={[
-            { value: 'default', label: 'Use default points', hint: usable ? `${pointsLabel(rule.points!)} for reaching the target` : 'None for now: contest points are off in Rewards, Applications.' },
+            { value: 'default', label: 'Use default points', hint: usable ? `${pointsLabel(rule.points!)} for completing every task` : 'None for now: contest points are off in Rewards, Applications.' },
             { value: 'custom', label: 'Custom points', hint: 'Its own number. 0 gives none.' },
           ]}
           value={use}
@@ -249,7 +197,7 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
         />
         {use === 'custom' && (
           <Field name="points">
-            <FieldLabel>Points for reaching the target</FieldLabel>
+            <FieldLabel>Points for completing every task</FieldLabel>
             <Input inputMode="numeric" maxLength={5} placeholder="For example: 50" aria-invalid={(points.trim() !== '' && custom === null) || undefined} value={points} disabled={pending} onValueChange={(value) => setPoints(String(value))} />
           </Field>
         )}

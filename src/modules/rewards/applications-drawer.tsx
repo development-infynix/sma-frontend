@@ -34,9 +34,9 @@ const RULES: Array<{ key: keyof PointsApplications; name: string; why: string; p
   {
     key: 'contests',
     name: 'Contests',
-    why: 'Each person who reaches a contest’s target earns these, once their work is verified. A contest may have its own points instead.',
-    per: 'for each contest target reached',
-    label: 'Default points for each contest target reached',
+    why: 'Each person who completes every task in a contest earns these, once verified. A contest may have its own points instead.',
+    per: 'for each contest completed',
+    label: 'Default points for each contest completed',
   },
 ]
 const REJECTION = 'The cluster manager also earns points for each salon day they reject.'

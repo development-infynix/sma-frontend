@@ -10458,6 +10458,79 @@ button.reward-alloc__card:focus-visible {
   font-size: var(--text-sm);
 }
 
+/* One task in the form: its picture, its name, its count. */
+.contest-task-row {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.contest-task-row > legend {
+  padding: 0 var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.contest-task-row > .contest-task-row__remove {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 4px;
+  margin: 0;
+}
+
+.contest-task-row__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.contest-task-row__fields[data-image] {
+  grid-template-columns: auto minmax(0, 1fr) 76px;
+}
+
+.contest-task-row .contest-photos img, .contest-task-row .contest-photos .contest-photos__add {
+  width: 68px;
+  height: 68px;
+}
+
+.contest-task__state {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Proof that is not a picture. */
+.contest-file {
+  display: grid;
+  width: 88px;
+  height: 88px;
+  padding: var(--space-2);
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-xs);
+}
+
+.contest-file > span {
+  overflow: hidden;
+  max-width: 70px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* The product's picture beside what the contest is for. */
 .contest-what {
   display: flex;
@@ -10480,10 +10553,6 @@ button.reward-alloc__card:focus-visible {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   object-fit: cover;
-}
-
-.contest-product {
-  margin-top: var(--space-2);
 }
 
 /* Few cards keep their own height instead of filling the page. */

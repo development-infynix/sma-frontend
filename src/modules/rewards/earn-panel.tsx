@@ -68,11 +68,11 @@ export function EarnPanel({ isAdmin }: { isAdmin: boolean }) {
         </li>
         <li>
           <button type="button" className="reward-card reward-alloc__card" onClick={() => setOpen('applications')}>
-            <CardText name="Contests" icon={MdEmojiEvents} about="Points for reaching a contest’s target" />
+            <CardText name="Contests" icon={MdEmojiEvents} about="Points for completing a contest’s tasks" />
             <span className="reward-alloc__foot">
               {view.error ? 'Could not load'
                 : !view.data ? 'Loading…'
-                : contests?.on && contests.points ? <strong>{pointsLabel(contests.points)} a target</strong>
+                : contests?.on && contests.points ? <strong>{pointsLabel(contests.points)} a contest</strong>
                 : 'No default points'}
               <ChevronRight aria-hidden="true" size={16} />
             </span>

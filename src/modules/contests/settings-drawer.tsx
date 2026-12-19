@@ -31,8 +31,7 @@ const GROUPS: Array<{ title: string; rules: Rule[] }> = [
   {
     title: 'Proof',
     rules: [
-      { key: 'photoRequired', name: 'Photo required', on: 'Every submission needs at least one photo.', off: 'Photos are optional.' },
-      { key: 'billRequired', name: 'Bill number or note required', on: 'Every submission needs a bill number or a note.', off: 'The bill number or note is optional.' },
+      { key: 'proofRequired', name: 'Proof required', on: 'Every task needs at least one file: an image, PDF, Excel or Word.', off: 'Files are optional.' },
     ],
   },
 ]

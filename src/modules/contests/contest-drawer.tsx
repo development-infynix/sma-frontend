@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
-import { Check, CheckCheck, Plus, X } from 'lucide-react'
+import { Check, CheckCheck, X } from 'lucide-react'
 import {
   addParticipantBack,
   decideEntry,
@@ -17,6 +17,7 @@ import {
   type ContestEntry,
   type ContestParticipant,
   type ContestPerson,
+  type ContestTask,
 } from '@/api/contests'
 import { pointsLabel } from '@/api/points'
 import { ApiError, type Actor } from '@/api/session'
@@ -25,7 +26,7 @@ import { Loader } from '@/defaultcomponents/loader'
 import { formatDay, todayInKolkata } from '@/lib/dates'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
-import { SubmitForm } from './submit-form'
+import { FileTile, SubmitForm } from './submit-form'
 import { Bar, ContestPill } from './text'
 
 type Props = {
@@ -36,7 +37,7 @@ type Props = {
   onDeleted: () => void
 }
 
-/** One contest: its rules, the reader's progress, the work to check, and everyone taking part. */
+/** One contest: its rules and tasks, the reader's progress, the work to check, and everyone taking part. */
 export function ContestDrawer({ id, ...props }: Props & { id: string | null }) {
   // Keep showing the last one while the drawer animates closed.
   const [shown, setShown] = useState(id)
@@ -44,13 +45,14 @@ export function ContestDrawer({ id, ...props }: Props & { id: string | null }) {
   // Loaded again at each opening, as others change it.
   const [opening, setOpening] = useState(0)
   const [was, setWas] = useState(id)
-  const [submitting, setSubmitting] = useState(false)
+  // The task being submitted.
+  const [submitting, setSubmitting] = useState<ContestTask | null>(null)
   const [busy, setBusy] = useState(false)
   if (id !== was) {
     setWas(id)
     if (id) {
       setOpening(opening + 1)
-      setSubmitting(false)
+      setSubmitting(null)
     }
   }
   const loaded = useLoad(shown ? `${shown}:${opening}` : null, () => getContest(shown!))
@@ -68,7 +70,7 @@ export function ContestDrawer({ id, ...props }: Props & { id: string | null }) {
       <DrawerBackdrop className="shell-drawer__backdrop" />
       <DrawerContent className="user-drawer">
         <div className="user-drawer__head user-drawer__head--compact">
-          <DrawerTitle className="user-drawer__title">{submitting ? 'Submit work' : 'Contest'}</DrawerTitle>
+          <DrawerTitle className="user-drawer__title">{submitting ? 'Submit task' : 'Contest'}</DrawerTitle>
           <DrawerClose className="shell-icon-button" aria-label="Close contest" title="Close" disabled={busy}>
             <X aria-hidden="true" size={20} />
           </DrawerClose>
@@ -80,15 +82,16 @@ export function ContestDrawer({ id, ...props }: Props & { id: string | null }) {
         ) : submitting ? (
           <SubmitForm
             contest={loaded.data}
+            task={submitting}
             onBusyChange={setBusy}
-            onCancel={() => setSubmitting(false)}
+            onCancel={() => setSubmitting(null)}
             onSaved={(saved) => {
-              setSubmitting(false)
+              setSubmitting(null)
               changed(saved)
             }}
           />
         ) : (
-          <Details {...props} contest={loaded.data} onChanged={changed} onSubmit={() => setSubmitting(true)} />
+          <Details {...props} contest={loaded.data} onChanged={changed} onSubmit={setSubmitting} />
         )}
       </DrawerContent>
     </Drawer>
@@ -103,7 +106,7 @@ type Asking =
   | { what: 'person'; person: ContestPerson }
   | { what: 'verify' | 'reject' | 'remove'; entry: ContestEntry }
 
-function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubmit }: Props & { contest: Contest; onSubmit: () => void }) {
+function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubmit }: Props & { contest: Contest; onSubmit: (task: ContestTask) => void }) {
   const [open, setOpen] = useState(false)
   // Kept while its question closes, so the wording does not change.
   const [asking, setAsking] = useState<Asking>({ what: 'end' })
@@ -116,7 +119,6 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
   const toCheck = organises ? contest.entries.filter((entry) => entry.status === 'pending') : []
   const sent = organises ? contest.entries.filter((entry) => entry.status !== 'pending') : contest.entries
   const running = contest.status === 'live' || contest.status === 'upcoming'
-  const maySubmit = contest.submit.open
   const [pending, setPending] = useState(false)
 
   /** Joining and adding back need no question: both can be undone. */
@@ -180,22 +182,8 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
           <dl className="drawer-card__rows">
             <div className="drawer-row"><dt>Status</dt><dd><ContestPill status={contest.status} /></dd></div>
             <div className="drawer-row">
-              <dt>{contest.kind === 'product' ? 'Product' : 'Service'}</dt>
-              <dd>
-                {contest.item}
-                {contest.image && (
-                  <span className="contest-photos contest-product">
-                    <a href={contest.image.url} target="_blank" rel="noreferrer" title={contest.image.name}>
-                      <img src={contest.image.url} alt={contest.item} />
-                    </a>
-                  </span>
-                )}
-              </dd>
-            </div>
-            <div className="drawer-row"><dt>Target</dt><dd>{contest.targetQty} per person</dd></div>
-            <div className="drawer-row">
               <dt>Points</dt>
-              <dd>{contest.points ? `${pointsLabel(contest.points)} for reaching it` : 'None'}</dd>
+              <dd>{contest.points ? `${pointsLabel(contest.points)} for completing every task` : 'None'}</dd>
             </div>
             <div className="drawer-row"><dt>Dates</dt><dd>{formatDay(contest.startDate)} – {formatDay(contest.endDate)}</dd></div>
             <div className="drawer-row"><dt>Participate by</dt><dd>{formatDay(contest.joinBy)}</dd></div>
@@ -206,13 +194,45 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
           </dl>
         </section>
 
+        <section className="drawer-card" aria-labelledby="contest-tasks">
+          <h3 id="contest-tasks" className="drawer-card__title day-lists__title">
+            <span>{contest.kind === 'product' ? 'Products to sell' : 'Services to do'}</span>
+            <span className="data-table__num">{contest.tasks.length}</span>
+          </h3>
+          <ul className="contest-rows">
+            {contest.tasks.map((task) => (
+              <li key={task.id} className="contest-person">
+                <span className="contest-what">
+                  {task.image && (
+                    <a href={task.image.url} target="_blank" rel="noreferrer" title={task.image.name}>
+                      <img src={task.image.url} alt={task.title} />
+                    </a>
+                  )}
+                  <span>
+                    <strong>{task.title}</strong>
+                    <span className="role-card__meta">Count {task.targetQty} per person</span>
+                  </span>
+                </span>
+                <span className="contest-task__state">
+                  {task.mine && <ContestPill status={task.mine} />}
+                  {contest.submit.open && (!task.mine || task.mine === 'rejected') && (
+                    <Button className="btn drawer-action" data-variant="primary" type="button" aria-label={`Submit ${task.title}`} onClick={() => onSubmit(task)}>
+                      {task.mine ? 'Submit again' : 'Submit'}
+                    </Button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         {running && joinNote(contest, actor.role) && <p className="contest-note">{joinNote(contest, actor.role)}</p>}
 
         {me && (
           <section className="drawer-card" aria-labelledby="contest-mine">
             <h3 id="contest-mine" className="drawer-card__title">My progress</h3>
             <ul className="contest-rows">
-              <li><ProgressRow label="My work" person={me} target={contest.targetQty} /></li>
+              <li><ProgressRow label="Tasks completed" person={me} /></li>
             </ul>
           </section>
         )}
@@ -226,10 +246,10 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
             <ul className="contest-rows">
               {toCheck.map((entry) => (
                 <Entry key={entry.id} entry={entry} named onRemove={entry.canDelete ? () => ask({ what: 'remove', entry }) : undefined}>
-                  <Button className="btn drawer-action" data-variant="primary" type="button" aria-label={`Verify ${entry.userName}, ${formatDay(entry.date)}`} onClick={() => ask({ what: 'verify', entry })}>
+                  <Button className="btn drawer-action" data-variant="primary" type="button" aria-label={`Verify ${entry.userName}, ${entry.taskTitle}`} onClick={() => ask({ what: 'verify', entry })}>
                     <Check aria-hidden="true" size={16} /> Verify
                   </Button>
-                  <Button className="btn drawer-action" data-variant="danger" type="button" aria-label={`Reject ${entry.userName}, ${formatDay(entry.date)}`} onClick={() => ask({ what: 'reject', entry })}>
+                  <Button className="btn drawer-action" data-variant="danger" type="button" aria-label={`Reject ${entry.userName}, ${entry.taskTitle}`} onClick={() => ask({ what: 'reject', entry })}>
                     <X aria-hidden="true" size={16} /> Reject
                   </Button>
                 </Entry>
@@ -284,13 +304,13 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
         )}
       </div>
 
-      {(contest.canManage || maySubmit || contest.canJoin || contest.canLeave) && (
+      {(contest.canManage || contest.canJoin || contest.canLeave) && (
         <div className="user-drawer__foot">
           {contest.canManage && (
             <>
               <Button className="btn drawer-action" data-variant="danger" type="button" onClick={() => ask({ what: 'delete' })}>Delete</Button>
               {running && <Button className="btn drawer-action" data-variant="neutral" type="button" onClick={() => ask({ what: 'end' })}>End now</Button>}
-              {contest.status !== 'ended' && <Button className="btn drawer-action" data-variant={maySubmit || contest.canJoin ? 'neutral' : 'primary'} type="button" onClick={() => onEdit(contest)}>Edit</Button>}
+              {contest.status !== 'ended' && <Button className="btn drawer-action" data-variant={contest.canJoin ? 'neutral' : 'primary'} type="button" onClick={() => onEdit(contest)}>Edit</Button>}
             </>
           )}
           {contest.canLeave && <Button className="btn drawer-action" data-variant="neutral" type="button" onClick={() => ask({ what: 'leave' })}>Leave</Button>}
@@ -298,11 +318,6 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
             <Button className="btn drawer-action" data-variant="primary" type="button" disabled={pending}
               onClick={() => void act(() => joinContest(contest.id), 'You are participating', 'Could not join')}>
               {pending ? 'Joining…' : 'Participate'}
-            </Button>
-          )}
-          {maySubmit && (
-            <Button className="btn drawer-action" data-variant="primary" type="button" onClick={onSubmit}>
-              <Plus aria-hidden="true" size={16} /> Submit work
             </Button>
           )}
         </div>
@@ -353,18 +368,18 @@ function question(asking: Asking, contest: Contest) {
   if (asking.what === 'all') {
     return {
       title: `Verify all ${contest.waiting}?`,
-      description: 'Everyone who reaches the target gets their points. This cannot be undone.',
+      description: 'Everyone who has then completed every task gets their points. This cannot be undone.',
       confirmLabel: 'Verify all', pendingLabel: 'Verifying…', tone: 'primary' as const,
     }
   }
   const { entry } = asking
-  const what = `${entry.userName}: ${entry.qty} on ${formatDay(entry.date)}.`
+  const what = `${entry.userName}: ${entry.taskTitle}.`
   if (asking.what === 'verify') return { title: 'Verify this work?', description: `${what} This cannot be undone.`, confirmLabel: 'Verify', pendingLabel: 'Verifying…', tone: 'primary' as const }
   if (asking.what === 'reject') return { title: 'Reject this work?', description: `${what} It will not count, and this cannot be undone.`, confirmLabel: 'Reject', pendingLabel: 'Rejecting…', tone: 'danger' as const }
   return { title: 'Remove this work?', description: `${what} It can be submitted again.`, confirmLabel: 'Remove', pendingLabel: 'Removing…', tone: 'danger' as const }
 }
 
-function ProgressRow({ label, meta, person: { progress, earned }, target, children }: { label: string; meta?: string; person: ContestParticipant; target: number; children?: ReactNode }) {
+function ProgressRow({ label, meta, person: { progress, earned }, children }: { label: string; meta?: string; person: ContestParticipant; children?: ReactNode }) {
   return (
     <div className="contest-progress">
       <span className="contest-progress__top">
@@ -372,14 +387,14 @@ function ProgressRow({ label, meta, person: { progress, earned }, target, childr
           <strong>{label}</strong>
           {meta && <span className="role-card__meta">{meta}</span>}
         </span>
-        <span className="contest-progress__count">{progress.count} of {target}</span>
+        <span className="contest-progress__count">{progress.count} of {progress.total}</span>
         {children}
       </span>
-      <Bar count={progress.count} target={target} done={progress.reached} />
+      <Bar count={progress.count} target={progress.total} done={progress.reached} />
       <span className="role-card__meta">
-        {progress.reached ? `Target reached${earned ? ` · +${pointsLabel(earned)}` : ''}`
+        {progress.reached ? `Every task completed${earned ? ` · +${pointsLabel(earned)}` : ''}`
           : progress.pending ? `${progress.pending} waiting to be checked`
-          : progress.count ? `${target - progress.count} to go`
+          : progress.count ? `${progress.total - progress.count} to go`
           : 'Nothing submitted yet'}
       </span>
     </div>
@@ -398,7 +413,7 @@ function People({ me, contest, onRemove }: { me: string; contest: Contest; onRem
       <ul className="contest-rows">
         {people.map((person) => (
           <li key={person.userId}>
-            <ProgressRow label={person.userId === me ? `${person.name} (you)` : person.name} meta={about(person)} person={person} target={contest.targetQty}>
+            <ProgressRow label={person.userId === me ? `${person.name} (you)` : person.name} meta={about(person)} person={person}>
               {onRemove && (
                 <button type="button" className="contest-remove" aria-label={`Remove ${person.name} from the contest`} title="Remove" onClick={() => onRemove(person)}>
                   <X aria-hidden="true" size={16} />
@@ -421,18 +436,18 @@ function Entry({ entry, named, onRemove, children }: { entry: ContestEntry; name
     <li className="contest-entry">
       <span className="contest-progress__top">
         <span className="reward-row__text">
-          <strong>{named ? entry.userName : formatDay(entry.date)}</strong>
-          <span className="role-card__meta">{named ? `${formatDay(entry.date)} · ` : ''}Quantity {entry.qty}</span>
+          <strong>{named ? entry.userName : entry.taskTitle}</strong>
+          <span className="role-card__meta">{named ? `${entry.taskTitle} · ` : ''}{formatDay(entry.date)}</span>
         </span>
         <ContestPill status={entry.status} />
       </span>
       {entry.note && <span className="contest-entry__note">{entry.note}</span>}
       {meta.length > 0 && <span className="role-card__meta">{meta.join(' · ')}</span>}
-      {entry.photos.length > 0 && (
+      {entry.files.length > 0 && (
         <span className="contest-photos">
-          {entry.photos.map((photo, index) => (
-            <a key={photo.url} href={photo.url} target="_blank" rel="noreferrer" title={photo.name}>
-              <img src={photo.url} alt={`Proof ${index + 1} from ${entry.userName}`} />
+          {entry.files.map((file, index) => (
+            <a key={file.url} href={file.url} target="_blank" rel="noreferrer" title={file.name}>
+              {file.image ? <img src={file.url} alt={`Proof ${index + 1} from ${entry.userName}`} /> : <FileTile name={file.name} />}
             </a>
           ))}
         </span>
@@ -440,7 +455,7 @@ function Entry({ entry, named, onRemove, children }: { entry: ContestEntry; name
       {(children || onRemove) && (
         <div className="approval-step__actions">
           {children}
-          {onRemove && <Button className="btn drawer-action" data-variant="neutral" type="button" aria-label={`Remove ${formatDay(entry.date)}, ${entry.userName}`} onClick={onRemove}>Remove</Button>}
+          {onRemove && <Button className="btn drawer-action" data-variant="neutral" type="button" aria-label={`Remove ${entry.taskTitle}, ${entry.userName}`} onClick={onRemove}>Remove</Button>}
         </div>
       )}
     </li>
