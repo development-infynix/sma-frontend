@@ -3,6 +3,7 @@ import type { ContestStatus, EntryStatus } from '@/api/contests'
 const pills: Record<ContestStatus | EntryStatus, [string, string]> = {
   upcoming: ['Upcoming', 'pill--none'],
   live: ['Live', 'pill--ok'],
+  on_hold: ['On hold', 'pill--warn'],
   finished: ['Finished', 'pill--none'],
   ended: ['Ended', 'pill--bad'],
   pending: ['Waiting', 'pill--warn'],

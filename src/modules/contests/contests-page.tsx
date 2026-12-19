@@ -45,7 +45,7 @@ export function ContestsPage({ actor, salons }: { actor: Actor; salons: SalonSum
   function changed(saved: ContestSummary) {
     if (!list.data) return
     const items = list.data.items.map((item) => (item.id === saved.id ? saved : item))
-    list.set({ ...list.data, items: view === 'live' ? items.filter((item) => item.status === 'live' || item.status === 'upcoming') : items })
+    list.set({ ...list.data, items: view === 'live' ? items.filter((item) => item.status !== 'ended' && item.status !== 'finished') : items })
   }
 
   return (
@@ -140,7 +140,7 @@ function what({ kind, tasks }: ContestSummary) {
 /** What comes next: its start or its end; once over, the days it ran. */
 function when({ status, startDate, startTime, endDate, endTime }: ContestSummary) {
   if (status === 'upcoming') return `Starts ${formatDay(startDate)}, ${clockLabel(startTime)}`
-  if (status === 'live') return `Ends ${formatDay(endDate)}, ${clockLabel(endTime)}`
+  if (status === 'live' || status === 'on_hold') return `Ends ${formatDay(endDate)}, ${clockLabel(endTime)}`
   return `${formatDay(startDate)} – ${formatDay(endDate)}`
 }
 

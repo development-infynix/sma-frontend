@@ -9,7 +9,7 @@ import { removeTaskImage, saveContest, saveTaskImage, type Contest, type Contest
 import { getPointsRules, pointsLabel, type PointsApplications } from '@/api/points'
 import { ApiError, type SalonSummary } from '@/api/session'
 import { Loader } from '@/defaultcomponents/loader'
-import { addDays, nowInKolkata, todayInKolkata } from '@/lib/dates'
+import { addDays, clockLabel, formatDay, nowInKolkata, todayInKolkata } from '@/lib/dates'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
 import { TaskRows } from './task-rows'
@@ -60,6 +60,25 @@ const KINDS = [
 const whole = (text: string, min: number, max: number) =>
   /^\d{1,5}$/.test(text.trim()) && Number(text) >= min && Number(text) <= max ? Number(text) : null
 
+/** What the host does with a contest that exists, in place of its times. */
+type Change = 'keep' | 'extend' | 'open' | 'hold'
+const said = (time: string) => `${formatDay(time.slice(0, 10))}, ${clockLabel(time.slice(11))}`
+
+/** `ends`, `closed`: the saved times. */
+function changes({ status }: Contest, ends: string, closed: string, now: string): Array<{ value: Change; label: string; hint: string }> {
+  const over = status === 'finished'
+  return [
+    status === 'on_hold' ? { value: 'keep', label: 'Resume', hint: 'Participants can go on.' }
+      : { value: 'keep', label: over ? 'Finished' : status === 'live' ? 'Live' : 'Upcoming', hint: over ? 'It stays finished.' : 'It goes on as it is.' },
+    { value: 'extend', label: 'Extend', hint: `${over ? 'Ended' : 'Ends'} ${said(ends)}. Choose a later end.` },
+    // Nobody can join one that is over: it is extended first.
+    ...(over ? [] : [
+      { value: 'open' as const, label: 'Open participation', hint: `${closed < now ? 'Closed' : 'Closes'} ${said(closed)}. Choose a new deadline.` },
+      { value: 'hold' as const, label: 'On hold', hint: 'Participants cannot join, submit or change anything until you resume it.' },
+    ]),
+  ]
+}
+
 function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyChange }: Props & {
   contest?: Contest
   rule: PointsApplications['contests']
@@ -89,11 +108,23 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const custom = whole(points, 0, 10_000)
+  const now = `${today}T${nowInKolkata()}`
+  const ends = contest && `${contest.endDate}T${contest.endTime}`
+  const closed = contest && `${contest.joinBy}T${contest.joinTime}`
+  const [change, setChange] = useState<Change>(contest?.status === 'on_hold' ? 'hold' : 'keep')
   const complete = from !== '' && until !== ''
-  const datesWrong = complete && (until <= from || (!contest && until < `${today}T${nowInKolkata()}`))
-  const joinWrong = closes !== '' && (closes > until || (!contest && closes < `${today}T${nowInKolkata()}`))
+  const datesWrong = complete && (until <= from || (!contest && until < now))
+  const notLater = change === 'extend' && until !== '' && (until <= ends! || until < now)
+  const joinWrong = closes !== '' && (closes > until || ((!contest || change === 'open') && closes < now))
+
+  /** Each choice starts from the saved times, so only its own is changed. */
+  function choose(next: Change) {
+    setChange(next)
+    if (ends) setUntil(ends)
+    if (closed) setCloses(closed)
+  }
   const ready =
-    title.trim() !== '' && rows.every(taskReady) && complete && !datesWrong && closes !== '' && !joinWrong &&
+    title.trim() !== '' && rows.every(taskReady) && complete && !datesWrong && !notLater && closes !== '' && !joinWrong &&
     (everywhere || chosen.length > 0) && (use === 'default' || custom !== null)
   // Kept once someone joined; the server says so too.
   const fixed = contest !== undefined && (contest.joined > 0 || contest.entries.length > 0)
@@ -106,7 +137,7 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
     setError(null)
     try {
       let saved = await saveContest({
-        title: title.trim(), kind, startDate: start, endDate: end, startTime, endTime, joinBy, joinTime,
+        title: title.trim(), kind, startDate: start, endDate: end, startTime, endTime, joinBy, joinTime, onHold: contest && change === 'hold',
         tasks: rows.map((row) => ({ id: row.id, title: row.title.trim(), targetQty: countOf(row)! })),
         points: use === 'custom' ? custom : null, description: description.trim(), salonIds: everywhere ? [] : chosen,
       }, contest?.id)
@@ -143,25 +174,36 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
         <Choices id="contest-kind" title="What is sold" options={KINDS} value={kind} disabled={pending || fixed} onChange={setKind} />
         {fixed && <p className="event-form__hint">People have joined, so this stays as it is.</p>}
         <TaskRows kind={kind} rows={rows} disabled={pending} onChange={setRows} />
-        <Field name="start">
-          <FieldLabel>Starts</FieldLabel>
-          <Input type="datetime-local" value={from} disabled={pending} onValueChange={(value) => setFrom(String(value))} />
-        </Field>
-        <Field name="end">
-          <FieldLabel>Ends</FieldLabel>
-          <Input type="datetime-local" min={from || undefined} value={until} disabled={pending} onValueChange={(value) => setUntil(String(value))} />
-        </Field>
-        {datesWrong && (
+        {contest ? (
+          <Choices id="contest-change" title="Status" options={changes(contest, ends!, closed!, now)} value={change} disabled={pending} onChange={choose} />
+        ) : (
+          <Field name="start">
+            <FieldLabel>Starts</FieldLabel>
+            <Input type="datetime-local" value={from} disabled={pending} onValueChange={(value) => setFrom(String(value))} />
+          </Field>
+        )}
+        {(!contest || change === 'extend') && (
+          <Field name="end">
+            <FieldLabel>{contest ? 'New end' : 'Ends'}</FieldLabel>
+            <Input type="datetime-local" min={ends ?? (from || undefined)} value={until} disabled={pending} onValueChange={(value) => setUntil(String(value))} />
+          </Field>
+        )}
+        {notLater && until !== ends && <p className="user-form__error" role="alert">{until <= ends! ? 'Choose a later end than now set.' : 'It cannot be in the past.'}</p>}
+        {!contest && datesWrong && (
           <p className="user-form__error" role="alert">{until <= from ? 'It must end after it starts.' : 'A new contest cannot already be over.'}</p>
         )}
-        <Field name="joinBy">
-          <FieldLabel>Participation closes</FieldLabel>
-          <Input type="datetime-local" min={contest ? undefined : `${today}T00:00`} max={until || undefined} aria-invalid={joinWrong || undefined} value={closes} disabled={pending} onValueChange={(value) => setCloses(String(value))} />
-        </Field>
-        {joinWrong ? (
-          <p className="user-form__error" role="alert">{closes > until ? 'It must be no later than the contest ends.' : 'It cannot be in the past.'}</p>
-        ) : (
-          <p className="event-form__hint">Nobody can join after this.</p>
+        {(!contest || change === 'open') && (
+          <>
+            <Field name="joinBy">
+              <FieldLabel>Participation closes</FieldLabel>
+              <Input type="datetime-local" min={now} max={until || undefined} aria-invalid={joinWrong || undefined} value={closes} disabled={pending} onValueChange={(value) => setCloses(String(value))} />
+            </Field>
+            {joinWrong ? (
+              <p className="user-form__error" role="alert">{closes > until ? 'It must be no later than the contest ends.' : 'It cannot be in the past.'}</p>
+            ) : (
+              <p className="event-form__hint">Nobody can join after this.</p>
+            )}
+          </>
         )}
         <fieldset className="deep-clean-form__salons" disabled={pending}>
           <legend>Salons</legend>

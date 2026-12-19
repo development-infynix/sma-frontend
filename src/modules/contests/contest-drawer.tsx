@@ -118,7 +118,7 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
   const me = contest.participants.find((person) => person.userId === actor.id)
   const toCheck = organises ? contest.entries.filter((entry) => entry.status === 'pending') : []
   const sent = organises ? contest.entries.filter((entry) => entry.status !== 'pending') : contest.entries
-  const running = contest.status === 'live' || contest.status === 'upcoming'
+  const running = contest.status !== 'ended' && contest.status !== 'finished'
   const [pending, setPending] = useState(false)
 
   /** Joining and adding back need no question: both can be undone. */
@@ -312,8 +312,9 @@ const about = (person: ContestPerson) => [person.role === 'manager' ? 'Salon man
 
 const closing = ({ joinBy, joinTime }: Contest) => `${formatDay(joinBy)}, ${clockLabel(joinTime)}`
 
-/** Why someone it is for cannot join; null: nothing to say. */
+/** Why the reader cannot join or go on; null: nothing to say. */
 function joinNote(contest: Contest, role: Actor['role']) {
+  if (contest.status === 'on_hold') return 'On hold: nobody can join or submit until the host resumes it.'
   if (contest.me === 'removed') return 'The host removed you from this contest. Only they can add you back.'
   const for_ = role === 'staff' || (role === 'manager' && contest.kind === 'product')
   return for_ && !contest.me && !contest.canJoin ? `Participation closed on ${closing(contest)}.` : null

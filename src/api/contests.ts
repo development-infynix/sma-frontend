@@ -2,7 +2,7 @@ import { requestData, type Role } from './session'
 
 /** product: salon managers and staff take part; service: staff only. */
 export type ContestKind = 'product' | 'service'
-export type ContestStatus = 'upcoming' | 'live' | 'finished' | 'ended'
+export type ContestStatus = 'upcoming' | 'live' | 'on_hold' | 'finished' | 'ended'
 export type EntryStatus = 'pending' | 'verified' | 'rejected'
 
 /** How many of the tasks one person has completed. */
@@ -104,6 +104,8 @@ export type ContestInput = {
   endTime: string
   joinBy: string
   joinTime: string
+  /** Paused: participants can do nothing until it is resumed. */
+  onHold?: boolean
   points: number | null
   description: string
   salonIds: string[]

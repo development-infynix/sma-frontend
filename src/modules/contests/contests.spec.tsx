@@ -214,6 +214,53 @@ describe('Contests', () => {
     expect(api.saveContest).toHaveBeenCalledWith(expect.objectContaining({ title: 'Keratin month 2', points: 50, salonIds: [] }), 'k1')
   })
 
+  it('an edited one is extended, opened for participation or put on hold, with no other times to set', async () => {
+    const { user, drawer } = await open('admin', contest)
+    await user.click(drawer.getByRole('button', { name: 'Edit' }))
+    expect(await screen.findByRole('radiogroup', { name: 'Status' })).toBeTruthy()
+    for (const label of ['Starts', 'Ends', 'New end', 'Participation closes']) expect(screen.queryByLabelText(label)).toBeNull()
+    const save = screen.getByRole('button', { name: 'Save' })
+    const later = addDays(today, 40)
+
+    await user.click(screen.getByRole('radio', { name: /^Extend/ }))
+    expect(save.hasAttribute('disabled')).toBe(true) // the same end is no extension
+    fireEvent.input(screen.getByLabelText('New end'), { target: { value: `${addDays(today, 10)}T10:00` } })
+    expect(screen.getByText('Choose a later end than now set.')).toBeTruthy()
+    fireEvent.input(screen.getByLabelText('New end'), { target: { value: `${later}T21:00` } })
+    expect(save.hasAttribute('disabled')).toBe(false)
+
+    // Another choice drops the new end.
+    await user.click(screen.getByRole('radio', { name: /^Open participation/ }))
+    expect(screen.queryByLabelText('New end')).toBeNull()
+    fireEvent.input(screen.getByLabelText('Participation closes'), { target: { value: `${later}T10:00` } })
+    expect(screen.getByText('It must be no later than the contest ends.')).toBeTruthy()
+    fireEvent.input(screen.getByLabelText('Participation closes'), { target: { value: `${addDays(today, 12)}T10:00` } })
+    api.saveContest.mockRejectedValueOnce(new Error('no'))
+    await user.click(save)
+    const times = { startDate: contest.startDate, startTime: '10:00', endDate: contest.endDate, endTime: '18:30' }
+    expect(api.saveContest).toHaveBeenLastCalledWith(expect.objectContaining({ ...times, joinBy: addDays(today, 12), joinTime: '10:00', onHold: false }), 'k1')
+
+    await user.click(screen.getByRole('radio', { name: /^On hold/ }))
+    api.saveContest.mockResolvedValue({ ...contest, status: 'on_hold' })
+    await user.click(save)
+    expect(api.saveContest).toHaveBeenLastCalledWith(expect.objectContaining({ ...times, joinBy: contest.joinBy, joinTime: '12:00', onHold: true }), 'k1')
+  })
+
+  it('on hold, a participant is told and can do nothing; editing offers to resume', async () => {
+    const held: Contest = { ...mine, status: 'on_hold', submit: { ...mine.submit, open: false } }
+    const { drawer } = await open('staff', held)
+    expect(drawer.getByText(/^On hold: nobody can join or submit/)).toBeTruthy()
+    expect(drawer.queryByRole('button', { name: /^Submit/ })).toBeNull()
+    cleanup()
+    const { user, drawer: host } = await open('admin', { ...contest, status: 'on_hold' })
+    await user.click(host.getByRole('button', { name: 'Edit' }))
+    expect((await screen.findByRole('radio', { name: /^On hold/ })).getAttribute('aria-checked')).toBe('true')
+    await user.click(screen.getByRole('radio', { name: /^Resume/ }))
+    api.saveContest.mockResolvedValue(contest)
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(api.saveContest).toHaveBeenCalledWith(expect.objectContaining({ onHold: false }), 'k1')
+  })
+
   it('checks the work one by one or all at once, after asking', async () => {
     const { user, drawer } = await open('cluster', contest)
     const check = within(drawer.getByRole('region', { name: /To check/ }))
