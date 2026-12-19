@@ -111,8 +111,6 @@ export type ContestInput = {
 
 /** `clusterHost`, `managersHost`: they may create contests for their salons. */
 export type ContestSettings = { clusterHost: boolean; managersHost: boolean; proofRequired: boolean }
-/** The reader's own month. */
-export type MyContests = { month: string; points: number; hits: number; waiting: number }
 export type ContestView = 'live' | 'all' | 'ended'
 
 const json = (method: string, body: unknown = {}) => ({ method, body: JSON.stringify(body) })
@@ -126,11 +124,6 @@ export function listContests(view: ContestView, page = 1): Promise<ContestList> 
 
 export function getContest(id: string): Promise<Contest> {
   return requestData<Contest>(`/contests/${id}`)
-}
-
-/** Shown to staff. */
-export function getMyContests(): Promise<MyContests> {
-  return requestData<MyContests>('/contests/mine')
 }
 
 /** Admin. */

@@ -9,7 +9,6 @@ import { ContestsPage } from './contests-page'
 const api = vi.hoisted(() => ({
   listContests: vi.fn(),
   getContest: vi.fn(),
-  getMyContests: vi.fn(),
   getContestSettings: vi.fn(),
   saveContestSettings: vi.fn(),
   saveContest: vi.fn(),
@@ -74,7 +73,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   api.listContests.mockResolvedValue({ items: [], hasMore: false, canCreate: true })
-  api.getMyContests.mockResolvedValue({ month: today.slice(0, 7), points: 120, hits: 2, waiting: 1 })
   api.getPointsRules.mockResolvedValue({ applications: { contests: { on: true, points: 40 } } })
   api.getContestSettings.mockResolvedValue({ clusterHost: false, managersHost: false, proofRequired: true })
   URL.createObjectURL = vi.fn(() => 'blob:shot')
@@ -82,16 +80,15 @@ beforeEach(() => {
 })
 
 describe('Contests', () => {
-  it('whoever may host creates, and admin alone has settings; those taking part see their month', async () => {
+  it('whoever may host creates, and admin alone has settings', async () => {
     const view = render(<ContestsPage actor={actor('cluster')} salons={salons} />)
     expect(await screen.findByText('No contests running. Create one to get started.')).toBeTruthy()
     expect(await screen.findByRole('button', { name: 'New contest' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Contest settings' })).toBeNull()
-    expect(api.getMyContests).not.toHaveBeenCalled()
     view.unmount()
     api.listContests.mockResolvedValue({ items: [], hasMore: false, canCreate: false })
     render(<ContestsPage actor={actor('staff')} salons={salons} />)
-    expect(await screen.findByText('120')).toBeTruthy()
+    expect(await screen.findByText('No contests running.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'New contest' })).toBeNull()
   })
 
@@ -311,7 +308,6 @@ describe('Contests', () => {
     await user.click(send)
     expect(api.submitTask).toHaveBeenCalledWith('k1', 't2', { note: '', files: [bill, photo] })
     expect((await drawer.findByRole('region', { name: 'My progress' })).textContent).toContain('2 of 3')
-    expect(api.getMyContests).toHaveBeenCalledTimes(2)
   })
 
   it('a cluster manager admin has not allowed only checks; a salon manager who may host creates', async () => {
@@ -324,7 +320,6 @@ describe('Contests', () => {
     const user = userEvent.setup()
     render(<ContestsPage actor={actor('manager')} salons={salons.slice(0, 1)} />)
     await user.click(await screen.findByRole('button', { name: 'New contest' }))
-    expect(screen.queryByText('Points this month')).toBeNull() // only staff see their month
     expect((await screen.findByRole('checkbox', { name: 'Edappally' }) as HTMLInputElement).checked).toBe(true)
     expect(screen.queryByRole('checkbox', { name: /All/ })).toBeNull()
   })

@@ -3,7 +3,7 @@ import { Button } from '@ui-sdk/react/button'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@ui-sdk/react/select'
 import { ChevronDown, ListFilter, Plus } from 'lucide-react'
 import { MdSettings } from 'react-icons/md'
-import { getMyContests, listContests, type Contest, type ContestList, type ContestSummary, type ContestView } from '@/api/contests'
+import { listContests, type Contest, type ContestList, type ContestSummary, type ContestView } from '@/api/contests'
 import { pointsLabel } from '@/api/points'
 import { ApiError, type Actor, type SalonSummary } from '@/api/session'
 import { EmptyState } from '@/defaultcomponents/empty-state'
@@ -40,12 +40,9 @@ export function ContestsPage({ actor, salons }: { actor: Actor; salons: SalonSum
   if (list.data && Boolean(list.data.canCreate) !== allowed) setAllowed(Boolean(list.data.canCreate))
   // Admin always may, whatever the list says.
   const canCreate = actor.role === 'admin' || allowed
-  const [changes, setChanges] = useState(0)
-  const month = useLoad(actor.role !== 'staff' || !salons.length ? null : `mine:${changes}`, getMyContests)
   if (actor.role !== 'admin' && salons.length === 0) return <NoSalons />
 
   function changed(saved: ContestSummary) {
-    setChanges((count) => count + 1)
     if (!list.data) return
     const items = list.data.items.map((item) => (item.id === saved.id ? saved : item))
     list.set({ ...list.data, items: view === 'live' ? items.filter((item) => item.status === 'live' || item.status === 'upcoming') : items })
@@ -70,13 +67,6 @@ export function ContestsPage({ actor, salons }: { actor: Actor; salons: SalonSum
         </div>
       </div>
       <div className="day-cards-view contests-view">
-        {actor.role === 'staff' && (
-          <dl className="contest-month" aria-label="My month">
-            <div><dt>Points this month</dt><dd>{month.data?.points ?? '–'}</dd></div>
-            <div><dt>Tasks completed</dt><dd>{month.data?.hits ?? '–'}</dd></div>
-            <div><dt>Waiting to be checked</dt><dd>{month.data?.waiting ?? '–'}</dd></div>
-          </dl>
-        )}
         <Cards
           key={view}
           view={view}
