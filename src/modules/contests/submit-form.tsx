@@ -13,7 +13,7 @@ const ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf,.xls,.xlsx,.csv,.doc,.docx'
 /** `url`: a preview, for an image. */
 type Proof = { key: number; file: File; url: string | null }
 
-/** One completed task, with its proof. */
+/** One task done, with its proof. */
 export function SubmitForm({ contest, task, onBusyChange, onCancel, onSaved }: {
   contest: Contest
   task: ContestTask
@@ -53,11 +53,11 @@ export function SubmitForm({ contest, task, onBusyChange, onCancel, onSaved }: {
     setError(null)
     try {
       const saved = await submitTask(contest.id, task.id, { note: note.trim(), files: proofs.map((proof) => proof.file) })
-      toast.success('Task submitted', { description: 'It counts for points once it is verified.' })
+      toast.success('Task updated', { description: 'Submit the contest once every task is done.' })
       onBusyChange(false)
       onSaved(saved)
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Could not submit it. Try again.')
+      setError(caught instanceof ApiError ? caught.message : 'Could not update it. Try again.')
       setPending(false)
       onBusyChange(false)
     }
@@ -113,7 +113,7 @@ export function SubmitForm({ contest, task, onBusyChange, onCancel, onSaved }: {
       <div className="user-drawer__foot">
         <Button className="btn drawer-action" data-variant="neutral" type="button" disabled={pending} onClick={onCancel}>Back</Button>
         <Button className="btn drawer-action" data-variant="primary" type="submit" disabled={pending || !ready}>
-          {pending ? 'Submitting…' : 'Submit'}
+          {pending ? 'Updating…' : 'Update'}
         </Button>
       </div>
     </form>

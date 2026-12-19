@@ -207,7 +207,7 @@ function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen }: {
                   <span className="role-card__meta">{when(item)}</span>
                 </span>
               </span>
-              {item.mine && <Bar count={item.mine.count} target={item.mine.total} done={item.mine.reached} />}
+              {item.mine && <Bar count={item.mine.count} target={item.mine.total} done={item.mine.state === 'verified'} />}
               <span className="day-card__bottom">
                 <span className="role-card__count">
                   {item.mine ? `${item.mine.count} of ${item.mine.total} ` : `${item.tasks.length} `}{item.tasks.length === 1 ? 'task' : 'tasks'}
@@ -219,7 +219,9 @@ function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen }: {
               </span>
               {item.status === 'upcoming' && <Deadline item={item} />}
               {item.me === 'removed' && <span className="role-card__meta">The host removed you</span>}
-              {item.waiting > 0 && <span className="day-card__approval">{item.waiting} waiting {organises ? 'for you to check' : 'to be checked'}</span>}
+              {organises && item.waiting > 0 && <span className="day-card__approval">{item.waiting} waiting for you to check</span>}
+              {item.mine?.state === 'sent' && <span className="day-card__approval">Submitted, waiting to be checked</span>}
+              {item.mine?.state === 'rejected' && <span className="day-card__approval">Rejected: fix it and submit again</span>}
             </button>
           </li>
         ))}

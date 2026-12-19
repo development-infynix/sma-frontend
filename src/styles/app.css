@@ -10335,6 +10335,49 @@ button.reward-alloc__card:focus-visible {
   border-top: 1px solid var(--line);
 }
 
+/* A place in the leaderboard; the first three stand out. */
+.contest-place {
+  display: grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.contest-place[data-top] {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.contest-place[data-top='1'] {
+  background: var(--warn);
+  color: var(--surface);
+}
+
+.contest-rows > .contest-board__me {
+  background: var(--accent-soft);
+}
+
+.contest-rows--in {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.contest-entry > .user-form__warning, .contest-reason {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.contest-reason {
+  margin: 0 var(--space-4) var(--space-3);
+}
+
 .contest-progress, .contest-entry {
   display: grid;
   gap: var(--space-2);

@@ -1,17 +1,21 @@
 import type { ContestStatus, EntryStatus } from '@/api/contests'
 
-const pills: Record<ContestStatus | EntryStatus, [string, string]> = {
+type Status = ContestStatus | EntryStatus | 'sent'
+
+const pills: Record<Status, [string, string]> = {
   upcoming: ['Upcoming', 'pill--none'],
   live: ['Live', 'pill--ok'],
   on_hold: ['On hold', 'pill--warn'],
   finished: ['Finished', 'pill--none'],
   ended: ['Ended', 'pill--bad'],
-  pending: ['Waiting', 'pill--warn'],
+  // A task: checked only with the whole contest.
+  pending: ['Done', 'pill--ok'],
+  sent: ['To be checked', 'pill--warn'],
   verified: ['Verified', 'pill--ok'],
   rejected: ['Rejected', 'pill--bad'],
 }
 
-export function ContestPill({ status }: { status: ContestStatus | EntryStatus }) {
+export function ContestPill({ status }: { status: Status }) {
   const [label, tone] = pills[status]
   return <span className={`pill ${tone}`}>{label}</span>
 }

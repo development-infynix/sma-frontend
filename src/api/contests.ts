@@ -5,16 +5,14 @@ export type ContestKind = 'product' | 'service'
 export type ContestStatus = 'upcoming' | 'live' | 'on_hold' | 'finished' | 'ended'
 export type EntryStatus = 'pending' | 'verified' | 'rejected'
 
-/** How many of the tasks one person has completed. */
+/** How many of the tasks one person has done. */
 export type Progress = {
   /** Tasks in the contest. */
   total: number
-  /** Waiting and verified together. */
+  /** Done; a rejected one is not, until it is done again. */
   count: number
-  verified: number
-  pending: number
-  /** Every task verified: the points are theirs. */
-  reached: boolean
+  /** The whole contest: sent in to be checked, or checked; null: still working on it. */
+  state: 'sent' | 'verified' | 'rejected' | null
 }
 
 type Link = { url: string; name: string }
@@ -53,7 +51,7 @@ export type ContestSummary = {
   salonNames: string[]
   createdBy: string
   canManage: boolean
-  /** Not checked yet: at the reader's salons, or their own. */
+  /** People who submitted the contest and wait to be checked: at the reader's salons, or the reader themselves. */
   waiting: number
   /** How many have joined. */
   joined: number
@@ -68,7 +66,16 @@ export type ContestSummary = {
 }
 
 export type ContestPerson = { userId: string; name: string; role: Role; salonId: string; salonName: string }
-export type ContestParticipant = ContestPerson & { progress: Progress; earned: number | null }
+export type ContestParticipant = ContestPerson & {
+  progress: Progress
+  earned: number | null
+  /** Why it was last rejected; only for themselves, the host and whoever checks. */
+  reason: string | null
+  decidedBy: string | null
+  submittedAt: string | null
+  /** The reader may verify or reject it now. */
+  canCheck: boolean
+}
 export type ContestEntry = {
   id: string
   userId: string
@@ -86,10 +93,13 @@ export type ContestEntry = {
   canDelete: boolean
 }
 export type Contest = ContestSummary & {
+  /** The reader may see the leaderboard. */
+  board: boolean
+  /** In the order of the leaderboard. */
   participants: ContestParticipant[]
   /** Those the host removed; only for whoever manages it. */
   removed: ContestPerson[]
-  /** Waiting ones first, then newest. */
+  /** Those of people waiting to be checked first, then newest. */
   entries: ContestEntry[]
   /** What the reader may send in now. */
   submit: { open: boolean; proofRequired: boolean }
@@ -183,7 +193,7 @@ export function deleteContest(id: string): Promise<{ id: string }> {
   return requestData(`/contests/${id}`, { method: 'DELETE' })
 }
 
-/** A completed task. Up to 3 files: images, PDF, Excel, CSV or Word, at most 10 MB each. */
+/** A task done: it moves their progress. Up to 3 files: images, PDF, Excel, CSV or Word, at most 10 MB each. */
 export function submitTask(id: string, taskId: string, work: { note: string; files: File[] }): Promise<Contest> {
   const form = new FormData()
   form.append('note', work.note)
@@ -195,10 +205,21 @@ export function deleteEntry(id: string): Promise<Contest> {
   return requestData<Contest>(`/contests/entries/${id}`, { method: 'DELETE' })
 }
 
-export function decideEntry(id: string, decision: 'verified' | 'rejected'): Promise<Contest> {
-  return requestData<Contest>(`/contests/entries/${id}/verify`, json('PATCH', { decision }))
+/** The whole contest, once every task is done: it goes to be checked. */
+export function submitContest(id: string): Promise<Contest> {
+  return requestData<Contest>(`/contests/${id}/submit`, json('POST'))
 }
 
-export function verifyAllEntries(id: string): Promise<{ changed: number }> {
+/** One person's whole contest. */
+export function verifyContest(id: string, userId: string): Promise<Contest> {
+  return requestData<Contest>(`/contests/${id}/participants/${userId}/decision`, json('PATCH', { decision: 'verified' }))
+}
+
+/** `taskIds`: the ones to do again. */
+export function rejectContest(id: string, userId: string, rejection: { reason: string; taskIds: string[] }): Promise<Contest> {
+  return requestData<Contest>(`/contests/${id}/participants/${userId}/decision`, json('PATCH', { decision: 'rejected', ...rejection }))
+}
+
+export function verifyAll(id: string): Promise<{ changed: number }> {
   return requestData(`/contests/${id}/verify-all`, json('POST'))
 }
