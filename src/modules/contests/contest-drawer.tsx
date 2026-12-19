@@ -188,7 +188,7 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
             <div className="drawer-row"><dt>Starts</dt><dd>{formatDay(contest.startDate)}, {clockLabel(contest.startTime)}</dd></div>
             <div className="drawer-row"><dt>Ends</dt><dd>{formatDay(contest.endDate)}, {clockLabel(contest.endTime)}</dd></div>
             <div className="drawer-row"><dt>Participate by</dt><dd>{closing(contest)}</dd></div>
-            <div className="drawer-row"><dt>Who can participate</dt><dd>{contest.kind === 'product' ? 'Salon managers and staff' : 'Staff'}</dd></div>
+            <div className="drawer-row"><dt>Who can participate</dt><dd>{contest.contestants.map((role) => (role === 'staff' ? 'Staff' : 'Salon managers')).join(', ') || 'Nobody now'}</dd></div>
             <div className="drawer-row"><dt>Salons</dt><dd>{contest.salonIds.length ? contest.salonNames.join(', ') : 'All salons'}</dd></div>
             <div className="drawer-row"><dt>Created by</dt><dd>{contest.createdBy}</dd></div>
             {contest.description && <div className="drawer-row"><dt>Details</dt><dd className="contest-details">{contest.description}</dd></div>}
@@ -317,7 +317,9 @@ function joinNote(contest: Contest, role: Actor['role']) {
   if (contest.status === 'on_hold') return 'On hold: nobody can join or submit until the host resumes it.'
   if (contest.me === 'removed') return 'The host removed you from this contest. Only they can add you back.'
   const for_ = role === 'staff' || (role === 'manager' && contest.kind === 'product')
-  return for_ && !contest.me && !contest.canJoin ? `Participation closed on ${closing(contest)}.` : null
+  if (!for_ || contest.me) return null
+  if (!contest.contestants.includes(role)) return `Admin has not allowed ${role === 'staff' ? 'staff' : 'salon managers'} to participate in contests.`
+  return !contest.canJoin ? `Participation closed on ${closing(contest)}.` : null
 }
 
 function question(asking: Asking, contest: Contest) {

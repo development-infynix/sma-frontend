@@ -961,6 +961,27 @@ button, input {
   background: var(--surface);
 }
 
+/* The Points tab: the whole total, fixed at the bottom while its list scrolls. */
+.user-drawer__points-foot {
+  align-items: baseline;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.user-drawer__points-label {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.user-drawer__points-total {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
 /* Same bevel face as the Create user / Create salon buttons, one size down. */
 .drawer-action {
   min-height: 32px;

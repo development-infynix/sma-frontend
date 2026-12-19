@@ -59,6 +59,8 @@ export type ContestSummary = {
   joined: number
   /** The reader; null: never joined, or left. */
   me: 'joined' | 'removed' | null
+  /** Who may join now. */
+  contestants: Array<'staff' | 'manager'>
   canJoin: boolean
   canLeave: boolean
   /** The reader's own count now; null: they have not joined. */
@@ -111,8 +113,8 @@ export type ContestInput = {
   salonIds: string[]
 }
 
-/** `clusterHost`, `managersHost`: they may create contests for their salons. */
-export type ContestSettings = { clusterHost: boolean; managersHost: boolean; proofRequired: boolean }
+/** `clusterHost`, `managersHost`: they may create contests for their salons; `managersJoin`: product contests only. */
+export type ContestSettings = { clusterHost: boolean; managersHost: boolean; staffJoin: boolean; managersJoin: boolean; proofRequired: boolean }
 export type ContestView = 'live' | 'all' | 'ended'
 
 const json = (method: string, body: unknown = {}) => ({ method, body: JSON.stringify(body) })

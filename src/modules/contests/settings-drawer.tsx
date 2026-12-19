@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { Fragment, useState, type FormEvent } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
@@ -9,7 +9,8 @@ import { Loader } from '@/defaultcomponents/loader'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
 
-type Rule = { key: keyof ContestSettings; name: string; on: string; off: string }
+/** Without `key` it is shown only. `warning`: while on. */
+type Rule = { key?: keyof ContestSettings; name: string; on?: string; off: string; warning?: string }
 const GROUPS: Array<{ title: string; rules: Rule[] }> = [
   {
     title: 'Who can host contests',
@@ -29,6 +30,20 @@ const GROUPS: Array<{ title: string; rules: Rule[] }> = [
     ],
   },
   {
+    title: 'Contestants',
+    rules: [
+      { key: 'staffJoin', name: 'Staff', on: 'Staff can participate.', off: 'Staff cannot join contests. Those already in one go on.' },
+      {
+        key: 'managersJoin',
+        name: 'Salon managers',
+        on: 'Salon managers can participate.',
+        off: 'Salon managers cannot join contests. Those already in one go on.',
+        warning: 'Salon managers can only participate in product-based contests.',
+      },
+      { name: 'Cluster managers', off: 'Cluster managers cannot participate.' },
+    ],
+  },
+  {
     title: 'Proof',
     rules: [
       { key: 'proofRequired', name: 'Proof required', on: 'Every task needs at least one file: an image, PDF, Excel or Word.', off: 'Files are optional.' },
@@ -36,14 +51,7 @@ const GROUPS: Array<{ title: string; rules: Rule[] }> = [
   },
 ]
 
-/** Shown only: it cannot be changed here. */
-const CONTESTANTS = [
-  { name: 'Staff', on: true },
-  { name: 'Salon managers', on: false },
-  { name: 'Cluster managers', on: false },
-]
-
-/** Admin: who may host contests, and the proof submitted work needs. */
+/** Admin: who may host contests and participate in them, and the proof submitted work needs. */
 export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   const settings = useLoad(open ? 'settings' : null, getContestSettings)
@@ -77,7 +85,7 @@ function SettingsForm({ saved, onBusyChange, onClose }: { saved: ContestSettings
   const [draft, setDraft] = useState(saved)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const changed = GROUPS.some((group) => group.rules.some((rule) => draft[rule.key] !== saved[rule.key]))
+  const changed = GROUPS.some((group) => group.rules.some(({ key }) => key && draft[key] !== saved[key]))
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -104,41 +112,33 @@ function SettingsForm({ saved, onBusyChange, onClose }: { saved: ContestSettings
         {GROUPS.map((group) => (
           <section key={group.title} className="deep-clean-form__part" aria-label={group.title}>
             <h3>{group.title}</h3>
-            {group.rules.map((rule) => (
-              <div key={rule.key} className="deep-clean-form__part deep-clean-form__box">
-                <div className="deep-clean-form__box-text">
-                  <h3 id={`contest-${rule.key}`}>{rule.name}</h3>
-                  <p id={`contest-${rule.key}-why`} className="menu-switch__why">{draft[rule.key] ? rule.on : rule.off}</p>
-                </div>
-                <Switch
-                  className="switch"
-                  aria-labelledby={`contest-${rule.key}`}
-                  aria-describedby={`contest-${rule.key}-why`}
-                  checked={draft[rule.key]}
-                  disabled={pending}
-                  onCheckedChange={(on) => setDraft({ ...draft, [rule.key]: on })}
-                >
-                  <SwitchThumb className="switch__thumb" />
-                </Switch>
-              </div>
-            ))}
+            {group.rules.map(({ key, name, on, off, warning }) => {
+              const checked = key ? draft[key] : false
+              const id = `contest-${key ?? 'cluster-join'}`
+              return (
+                <Fragment key={id}>
+                  <div className="deep-clean-form__part deep-clean-form__box">
+                    <div className="deep-clean-form__box-text">
+                      <h3 id={id}>{name}</h3>
+                      <p id={`${id}-why`} className="menu-switch__why">{checked ? on : off}</p>
+                    </div>
+                    <Switch
+                      className="switch"
+                      aria-labelledby={id}
+                      aria-describedby={`${id}-why`}
+                      checked={checked}
+                      disabled={pending || !key}
+                      onCheckedChange={(next) => key && setDraft({ ...draft, [key]: next })}
+                    >
+                      <SwitchThumb className="switch__thumb" />
+                    </Switch>
+                  </div>
+                  {warning && checked && <p className="user-form__warning" role="status">{warning}</p>}
+                </Fragment>
+              )
+            })}
           </section>
         ))}
-        <section className="deep-clean-form__part" aria-label="Contestants">
-          <h3>Contestants</h3>
-          <p className="menu-switch__why">Only staff can participate in contests. This cannot be changed.</p>
-          {CONTESTANTS.map(({ name, on }) => (
-            <div key={name} className="deep-clean-form__part deep-clean-form__box">
-              <div className="deep-clean-form__box-text">
-                <h3>{name}</h3>
-                <p className="menu-switch__why">{on ? 'Can participate.' : 'Cannot participate.'}</p>
-              </div>
-              <Switch className="switch" aria-label={`${name} can participate`} checked={on} disabled>
-                <SwitchThumb className="switch__thumb" />
-              </Switch>
-            </div>
-          ))}
-        </section>
       </div>
       <div className="user-drawer__foot">
         <Button className="btn drawer-action" data-variant="neutral" type="button" disabled={pending} onClick={onClose}>Cancel</Button>

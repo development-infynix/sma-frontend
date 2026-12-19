@@ -365,6 +365,8 @@ describe('Settings: the Points tab of a user drawer', () => {
     await user.click(drawer.getByRole('combobox', { name: /^Month: / }))
     await user.click(await screen.findByRole('option', { name: 'All months' }))
     expect(await drawer.findByText('190 pts')).toBeTruthy()
+    // The whole total sits in the drawer's fixed footer, not in the list.
+    expect((await drawer.findByText('190 pts')).closest('.user-drawer__points-foot')).toBeTruthy()
     expect(api.getPointsHistory).toHaveBeenLastCalledWith('s', 1, null)
     await user.click(drawer.getByRole('button', { name: 'Load more' }))
     expect(await drawer.findByText('100 pts')).toBeTruthy() // the 17th, from both pages

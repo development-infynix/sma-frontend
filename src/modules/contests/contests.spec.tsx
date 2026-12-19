@@ -46,7 +46,7 @@ const contest: Contest = {
   id: 'k1', title: 'Keratin month', kind: 'service',
   tasks: [task('t1', 'Keratin treatment', 10), task('t2', 'Hair spa', 20), task('t3', 'Facial', 5)],
   startDate: addDays(today, -5), endDate: addDays(today, 20), startTime: '10:00', endTime: '18:30', joinBy: addDays(today, 3), joinTime: '12:00', description: '', status: 'live', points: 50, ownPoints: 50, salonIds: [], salonNames: [],
-  createdBy: 'Rahul Menon', canManage: true, waiting: 2, mine: null, joined: 2, me: null, canJoin: false, canLeave: false, removed: [],
+  createdBy: 'Rahul Menon', canManage: true, waiting: 2, mine: null, joined: 2, me: null, contestants: ['staff'], canJoin: false, canLeave: false, removed: [],
   participants: [nisha, arun], entries: [entry('e1'), entry('e2', { taskId: 't2', taskTitle: 'Hair spa', files: [{ url: '/api/v1/files/bill.pdf', name: 'bill.pdf', image: false }] }), entry('e3', { userId: 'st2', userName: 'Arun Das', status: 'verified', verifiedBy: 'Rahul Menon' })],
   submit: { open: false, proofRequired: true },
 }
@@ -74,7 +74,7 @@ beforeEach(() => {
   localStorage.clear()
   api.listContests.mockResolvedValue({ items: [], hasMore: false, canCreate: true })
   api.getPointsRules.mockResolvedValue({ applications: { contests: { on: true, points: 40 } } })
-  api.getContestSettings.mockResolvedValue({ clusterHost: false, managersHost: false, proofRequired: true })
+  api.getContestSettings.mockResolvedValue({ clusterHost: false, managersHost: false, staffJoin: true, managersJoin: true, proofRequired: true })
   URL.createObjectURL = vi.fn(() => 'blob:shot')
   URL.revokeObjectURL = vi.fn()
 })
@@ -246,6 +246,12 @@ describe('Contests', () => {
     expect(api.saveContest).toHaveBeenLastCalledWith(expect.objectContaining({ ...times, joinBy: contest.joinBy, joinTime: '12:00', onHold: true }), 'k1')
   })
 
+  it('someone admin does not let participate is told so', async () => {
+    const { drawer } = await open('staff', { ...contest, kind: 'product', contestants: ['manager'] })
+    expect(drawer.getByText('Admin has not allowed staff to participate in contests.')).toBeTruthy()
+    expect(drawer.queryByRole('button', { name: 'Participate' })).toBeNull()
+  })
+
   it('on hold, a participant is told and can do nothing; editing offers to resume', async () => {
     const held: Contest = { ...mine, status: 'on_hold', submit: { ...mine.submit, open: false } }
     const { drawer } = await open('staff', held)
@@ -405,18 +411,24 @@ describe('Contests', () => {
     expect(api.listContests).toHaveBeenCalledTimes(2)
   })
 
-  it('admin sets who can host and the proof needed', async () => {
+  it('admin sets who can host and participate, and the proof needed', async () => {
     const user = userEvent.setup()
     render(<ContestsPage actor={actor('admin')} salons={salons} />)
     await user.click(screen.getByRole('button', { name: 'Contest settings' }))
-    // Who can participate is shown, not set.
-    const contestants = within(await screen.findByRole('region', { name: 'Contestants' })).getAllByRole('switch')
-    expect(contestants.map((each) => each.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false'])
-    for (const each of contestants) expect(each.hasAttribute('disabled') || each.getAttribute('aria-disabled') === 'true' || each.hasAttribute('data-disabled')).toBe(true)
-    await user.click(await screen.findByRole('switch', { name: 'Salon managers' }))
+    const who = within(await screen.findByRole('region', { name: 'Contestants' }))
+    const only = 'Salon managers can only participate in product-based contests.'
+    expect(who.getByText(only)).toBeTruthy()
+    await user.click(who.getByRole('switch', { name: 'Salon managers' }))
+    expect(who.queryByText(only)).toBeNull()
+    await user.click(who.getByRole('switch', { name: 'Salon managers' }))
+    expect(who.getByText(only)).toBeTruthy()
+    await user.click(who.getByRole('switch', { name: 'Staff' }))
+    await user.click(who.getByRole('switch', { name: 'Cluster managers' })) // locked
+    expect(who.getByRole('switch', { name: 'Cluster managers' }).getAttribute('aria-checked')).toBe('false')
+    await user.click(within(screen.getByRole('region', { name: 'Who can host contests' })).getByRole('switch', { name: 'Salon managers' }))
     await user.click(screen.getByRole('switch', { name: 'Proof required' }))
     api.saveContestSettings.mockResolvedValue({})
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(api.saveContestSettings).toHaveBeenCalledWith({ clusterHost: false, managersHost: true, proofRequired: false })
+    expect(api.saveContestSettings).toHaveBeenCalledWith({ clusterHost: false, managersHost: true, staffJoin: false, managersJoin: true, proofRequired: false })
   })
 })

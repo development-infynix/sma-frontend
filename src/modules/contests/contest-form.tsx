@@ -54,8 +54,8 @@ export function ContestFormDrawer({ editing, ...props }: Props & { editing: Cont
 }
 
 const KINDS = [
-  { value: 'service', label: 'Service', hint: 'Staff take part.' },
-  { value: 'product', label: 'Product', hint: 'Salon managers and staff take part.' },
+  { value: 'service', label: 'Service', hint: 'For staff.' },
+  { value: 'product', label: 'Product', hint: 'For staff and salon managers, as set in the contest settings.' },
 ] as const
 const whole = (text: string, min: number, max: number) =>
   /^\d{1,5}$/.test(text.trim()) && Number(text) >= min && Number(text) <= max ? Number(text) : null

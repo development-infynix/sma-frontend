@@ -10,6 +10,7 @@ import { Button } from '@ui-sdk/react/button'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
 import { X } from 'lucide-react'
 import type { Actor, Role, SalonSummary } from '@/api/session'
+import { pointsLabel } from '@/api/points'
 import { setUserActive, type UserRow } from '@/api/users'
 import { Alert } from '@/defaultcomponents/alert'
 import { PersonOffDays } from '@/modules/leaves/person-off-days'
@@ -91,11 +92,14 @@ export function UserDetailsDrawer({ actor, viewer = 'admin', user, salons = [], 
   // Opening a different person always starts in the read-only view.
   const [editingId, setEditingId] = useState<string | null>(null)
   const [tab, setTab] = useState<'details' | 'off-days' | 'points'>('details')
+  // The Points tab's whole total, kept for the fixed footer (null while it loads).
+  const [pointsTotal, setPointsTotal] = useState<number | null>(null)
   if (user && user.id !== editingId) {
     setEditingId(user.id)
     setEditing(false)
     setNotice(null)
     setTab('details')
+    setPointsTotal(null)
   }
 
   // Everyone but admin takes off days and earns points: a tab each, when the drawer knows who is looking.
@@ -255,8 +259,17 @@ export function UserDetailsDrawer({ actor, viewer = 'admin', user, salons = [], 
                     {tab === 'off-days' && <PersonOffDays personId={shown.id} actor={actor!} onBusyChange={setBusy} />}
                   </TabsPanel>
                   <TabsPanel value="points" className="user-drawer__body">
-                    {tab === 'points' && <PersonPoints personId={shown.id} />}
+                    {tab === 'points' && <PersonPoints personId={shown.id} onTotal={setPointsTotal} />}
                   </TabsPanel>
+                  {/* The Points tab keeps its whole total here, out of the scrolling list. */}
+                  {tab === 'points' && (
+                    <div className="user-drawer__foot user-drawer__points-foot">
+                      <span className="user-drawer__points-label">Total points</span>
+                      <strong className="user-drawer__points-total">
+                        {pointsTotal === null ? '…' : pointsLabel(pointsTotal)}
+                      </strong>
+                    </div>
+                  )}
                 </Tabs>
               ) : (
                 <>
