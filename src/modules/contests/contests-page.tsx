@@ -183,8 +183,13 @@ function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen }: {
                 <span className="role-card__name day-card__title" title={item.title}>{item.title}</span>
                 <ContestPill status={item.status} />
               </span>
-              <span className="role-card__meta">{item.kind === 'product' ? 'Product' : 'Service'} · {item.item}</span>
-              <span className="role-card__meta">{formatDay(item.startDate)} – {formatDay(item.endDate)}</span>
+              <span className="contest-what">
+                {item.image && <img src={item.image.url} alt="" />}
+                <span>
+                  <span className="role-card__meta">{item.kind === 'product' ? 'Product' : 'Service'} · {item.item}</span>
+                  <span className="role-card__meta">{formatDay(item.startDate)} – {formatDay(item.endDate)}</span>
+                </span>
+              </span>
               {item.mine && <Bar count={item.mine.count} target={item.targetQty} done={item.mine.reached} />}
               <span className="day-card__bottom">
                 <span className="role-card__count">

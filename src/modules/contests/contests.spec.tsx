@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
   getContestSettings: vi.fn(),
   saveContestSettings: vi.fn(),
   saveContest: vi.fn(),
+  saveContestImage: vi.fn(),
+  removeContestImage: vi.fn(),
   endContest: vi.fn(),
   deleteContest: vi.fn(),
   submitWork: vi.fn(),
@@ -37,7 +39,7 @@ const entry = (id: string, changes: Partial<ContestEntry> = {}): ContestEntry =>
 })
 const contest: Contest = {
   id: 'k1', title: 'Keratin month', kind: 'service', item: 'Keratin treatment', targetQty: 3,
-  startDate: addDays(today, -5), endDate: addDays(today, 20), description: '', status: 'live', points: 50, ownPoints: 50, salonIds: [], salonNames: [],
+  startDate: addDays(today, -5), endDate: addDays(today, 20), description: '', image: null, status: 'live', points: 50, ownPoints: 50, salonIds: [], salonNames: [],
   createdBy: 'Rahul Menon', canManage: true, waiting: 2, mine: null,
   participants: [nisha, arun], entries: [entry('e1'), entry('e2', { qty: 2 }), entry('e3', { userId: 'st2', userName: 'Arun Das', status: 'verified', verifiedBy: 'Rahul Menon' })],
   submit: { open: false, days: [today], photoRequired: true, billRequired: true },
@@ -127,6 +129,39 @@ describe('Contests', () => {
       startDate: today, endDate: addDays(today, 30), points: 75, description: '', salonIds: ['s2'],
     }, undefined)
     await waitFor(() => expect(api.listContests).toHaveBeenCalledTimes(2))
+  })
+
+  it('a product may have an image: added, removed, and never asked for a service', async () => {
+    const product: Contest = { ...contest, kind: 'product', item: 'Argan shampoo', image: { url: '/api/v1/files/p.png', name: 'p.png' }, entries: [] }
+    const { user, drawer } = await open('admin', product)
+    expect(drawer.getByRole('img', { name: 'Argan shampoo' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.click(await screen.findByRole('button', { name: 'Remove product image' }))
+    const input = screen.getByLabelText('Add product image')
+    await user.click(screen.getByRole('radio', { name: /Service/ }))
+    expect(screen.queryByText('Product image (optional)')).toBeNull()
+    await user.click(screen.getByRole('radio', { name: /^Product/ }))
+    expect(input).toBeTruthy()
+    api.saveContest.mockResolvedValue(product)
+    api.saveContestImage.mockRejectedValue(new Error('no'))
+    const file = new File(['x'], 'new.png', { type: 'image/png' })
+    await user.upload(screen.getByLabelText('Add product image'), file)
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(api.saveContestImage).toHaveBeenCalledWith('k1', file)
+    // The contest is saved all the same, so the form closes.
+    await waitFor(() => expect(api.listContests).toHaveBeenCalledTimes(2))
+    expect(api.removeContestImage).not.toHaveBeenCalled()
+  })
+
+  it('taking the image off removes it when saved', async () => {
+    const product: Contest = { ...contest, kind: 'product', image: { url: '/api/v1/files/p.png', name: 'p.png' }, entries: [] }
+    const { user } = await open('admin', product)
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.click(await screen.findByRole('button', { name: 'Remove product image' }))
+    api.saveContest.mockResolvedValue(product)
+    api.removeContestImage.mockResolvedValue({ ...product, image: null })
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.removeContestImage).toHaveBeenCalledWith('k1'))
   })
 
   it('edits one with work in it, its kind fixed', async () => {

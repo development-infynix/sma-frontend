@@ -10401,6 +10401,34 @@ button.reward-alloc__card:focus-visible {
   cursor: pointer;
 }
 
+/* The product's picture beside what the contest is for. */
+.contest-what {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.contest-what > span {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.contest-what img {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+.contest-product {
+  margin-top: var(--space-2);
+}
+
 /* Few cards keep their own height instead of filling the page. */
 .contests-view {
   align-content: start;

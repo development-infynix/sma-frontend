@@ -25,6 +25,8 @@ export type ContestSummary = {
   startDate: string
   endDate: string
   description: string
+  /** The product; null: none. */
+  image: { url: string; name: string } | null
   status: ContestStatus
   /** What reaching the target gives now; null: nothing. */
   points: number | null
@@ -114,6 +116,17 @@ export function saveContestSettings(settings: ContestSettings): Promise<ContestS
 /** A new one without `id`, else the whole of an edited one. */
 export function saveContest(input: ContestInput, id?: string): Promise<Contest> {
   return id ? requestData<Contest>(`/contests/${id}`, json('PATCH', input)) : requestData<Contest>('/contests', json('POST', input))
+}
+
+/** A product contest's image, in place of any before it: JPEG, PNG or WebP, at most 10 MB. */
+export function saveContestImage(id: string, file: File): Promise<Contest> {
+  const form = new FormData()
+  form.append('file', file)
+  return requestData<Contest>(`/contests/${id}/image`, { method: 'POST', body: form })
+}
+
+export function removeContestImage(id: string): Promise<Contest> {
+  return requestData<Contest>(`/contests/${id}/image`, { method: 'DELETE' })
 }
 
 export function endContest(id: string): Promise<Contest> {

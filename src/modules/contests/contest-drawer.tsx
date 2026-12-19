@@ -151,7 +151,19 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
           <h3 id="contest-summary" className="drawer-card__title">{contest.title}</h3>
           <dl className="drawer-card__rows">
             <div className="drawer-row"><dt>Status</dt><dd><ContestPill status={contest.status} /></dd></div>
-            <div className="drawer-row"><dt>{contest.kind === 'product' ? 'Product' : 'Service'}</dt><dd>{contest.item}</dd></div>
+            <div className="drawer-row">
+              <dt>{contest.kind === 'product' ? 'Product' : 'Service'}</dt>
+              <dd>
+                {contest.item}
+                {contest.image && (
+                  <span className="contest-photos contest-product">
+                    <a href={contest.image.url} target="_blank" rel="noreferrer" title={contest.image.name}>
+                      <img src={contest.image.url} alt={contest.item} />
+                    </a>
+                  </span>
+                )}
+              </dd>
+            </div>
             <div className="drawer-row"><dt>Target</dt><dd>{contest.targetQty} per person</dd></div>
             <div className="drawer-row">
               <dt>Points</dt>
