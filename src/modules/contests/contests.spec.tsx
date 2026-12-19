@@ -409,6 +409,10 @@ describe('Contests', () => {
     const user = userEvent.setup()
     render(<ContestsPage actor={actor('admin')} salons={salons} />)
     await user.click(screen.getByRole('button', { name: 'Contest settings' }))
+    // Who can participate is shown, not set.
+    const contestants = within(await screen.findByRole('region', { name: 'Contestants' })).getAllByRole('switch')
+    expect(contestants.map((each) => each.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false'])
+    for (const each of contestants) expect(each.hasAttribute('disabled') || each.getAttribute('aria-disabled') === 'true' || each.hasAttribute('data-disabled')).toBe(true)
     await user.click(await screen.findByRole('switch', { name: 'Salon managers' }))
     await user.click(screen.getByRole('switch', { name: 'Proof required' }))
     api.saveContestSettings.mockResolvedValue({})

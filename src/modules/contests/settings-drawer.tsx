@@ -36,6 +36,13 @@ const GROUPS: Array<{ title: string; rules: Rule[] }> = [
   },
 ]
 
+/** Shown only: it cannot be changed here. */
+const CONTESTANTS = [
+  { name: 'Staff', on: true },
+  { name: 'Salon managers', on: false },
+  { name: 'Cluster managers', on: false },
+]
+
 /** Admin: who may host contests, and the proof submitted work needs. */
 export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
@@ -117,6 +124,21 @@ function SettingsForm({ saved, onBusyChange, onClose }: { saved: ContestSettings
             ))}
           </section>
         ))}
+        <section className="deep-clean-form__part" aria-label="Contestants">
+          <h3>Contestants</h3>
+          <p className="menu-switch__why">Only staff can participate in contests. This cannot be changed.</p>
+          {CONTESTANTS.map(({ name, on }) => (
+            <div key={name} className="deep-clean-form__part deep-clean-form__box">
+              <div className="deep-clean-form__box-text">
+                <h3>{name}</h3>
+                <p className="menu-switch__why">{on ? 'Can participate.' : 'Cannot participate.'}</p>
+              </div>
+              <Switch className="switch" aria-label={`${name} can participate`} checked={on} disabled>
+                <SwitchThumb className="switch__thumb" />
+              </Switch>
+            </div>
+          ))}
+        </section>
       </div>
       <div className="user-drawer__foot">
         <Button className="btn drawer-action" data-variant="neutral" type="button" disabled={pending} onClick={onClose}>Cancel</Button>
