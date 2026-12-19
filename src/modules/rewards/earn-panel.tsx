@@ -2,7 +2,7 @@ import { useState, type ComponentType } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { MdAutoAwesome, MdChecklist, MdFactCheck, MdWorkspacePremium } from 'react-icons/md'
+import { MdAutoAwesome, MdChecklist, MdFactCheck } from 'react-icons/md'
 import { editChecklists } from '@/api/checklists'
 import { getPointsRules, pointsLabel, type PointsRules } from '@/api/points'
 import { Alert } from '@/defaultcomponents/alert'
@@ -15,12 +15,7 @@ import { StarsDrawer } from './stars-drawer'
 
 type Glyph = ComponentType<{ size?: number; 'aria-hidden'?: boolean | 'true' | 'false' }>
 
-/** Placeholders until each is specified. */
-const LATER: Array<{ name: string; icon: Glyph; about: string }> = [
-  { name: 'Star of the month', icon: MdWorkspacePremium, about: 'The month’s star' },
-]
-
-/** Every way to earn and use points, a card each. Those that are ready open a drawer; the others come later. */
+/** Every way to earn and use points, a card each. Each opens its own drawer. */
 export function EarnPanel({ isAdmin }: { isAdmin: boolean }) {
   const [open, setOpen] = useState<'checklists' | 'applications' | 'stars' | null>(null)
   const view = useLoad('rewards-rules', getPointsRules)
@@ -65,14 +60,6 @@ export function EarnPanel({ isAdmin }: { isAdmin: boolean }) {
             </span>
           </button>
         </li>
-        {LATER.map((card) => (
-          <li key={card.name}>
-            <div className="reward-card reward-alloc__card">
-              <CardText {...card} />
-              <span className="reward-alloc__foot">Not set up yet</span>
-            </div>
-          </li>
-        ))}
       </ul>
       <ChecklistsDrawer open={open === 'checklists'} onOpenChange={(next) => setOpen(next ? 'checklists' : null)} view={view} isAdmin={isAdmin} />
       <ApplicationsDrawer
