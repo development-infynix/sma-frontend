@@ -5,14 +5,13 @@ import { Field, FieldLabel } from '@ui-sdk/react/field'
 import { Input } from '@ui-sdk/react/input'
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio'
 import { X } from 'lucide-react'
-import { saveContest, type Contest, type ContestKind, type ContestPeriod } from '@/api/contests'
+import { saveContest, type Contest, type ContestKind } from '@/api/contests'
 import { getPointsRules, pointsLabel, type PointsApplications } from '@/api/points'
 import { ApiError, type SalonSummary } from '@/api/session'
 import { Loader } from '@/defaultcomponents/loader'
 import { addDays, todayInKolkata } from '@/lib/dates'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
-import { WEEKDAYS } from './text'
 
 type Props = { isAdmin: boolean; salons: SalonSummary[]; onClose: () => void; onSaved: (saved: Contest) => void }
 
@@ -56,11 +55,6 @@ const KINDS = [
   { value: 'service', label: 'Service', hint: 'Staff take part.' },
   { value: 'product', label: 'Product', hint: 'Salon managers and staff take part.' },
 ] as const
-const PERIODS = [
-  { value: 'contest', label: 'Whole contest', hint: 'The target is reached once, over all its dates.' },
-  { value: 'week', label: 'Every week', hint: 'It starts again each Monday, and gives its points for each week reached.' },
-] as const
-
 const whole = (text: string, min: number, max: number) =>
   /^\d{1,5}$/.test(text.trim()) && Number(text) >= min && Number(text) <= max ? Number(text) : null
 
@@ -74,8 +68,6 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
   const [kind, setKind] = useState<ContestKind>(contest?.kind ?? 'service')
   const [item, setItem] = useState(contest?.item ?? '')
   const [target, setTarget] = useState(contest ? String(contest.targetQty) : '')
-  const [period, setPeriod] = useState<ContestPeriod>(contest?.period ?? 'contest')
-  const [days, setDays] = useState<number[]>(contest?.days ?? WEEKDAYS.map(([day]) => day))
   const [start, setStart] = useState(contest?.startDate ?? today)
   const [end, setEnd] = useState(contest?.endDate ?? addDays(today, 30))
   const [description, setDescription] = useState(contest?.description ?? '')
@@ -95,7 +87,7 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
   const custom = whole(points, 0, 10_000)
   const datesWrong = end < start || (!contest && end < today)
   const ready =
-    title.trim() !== '' && item.trim() !== '' && targetQty !== null && days.length > 0 && start !== '' && end !== '' && !datesWrong &&
+    title.trim() !== '' && item.trim() !== '' && targetQty !== null && start !== '' && end !== '' && !datesWrong &&
     (everywhere || chosen.length > 0) && (use === 'default' || custom !== null)
   // Kept once work is in; the server says so too.
   const fixed = contest !== undefined && contest.entries.length > 0
@@ -108,7 +100,7 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
     setError(null)
     try {
       const saved = await saveContest({
-        title: title.trim(), kind, item: item.trim(), targetQty, period, days, startDate: start, endDate: end,
+        title: title.trim(), kind, item: item.trim(), targetQty, startDate: start, endDate: end,
         points: use === 'custom' ? custom : null, description: description.trim(), salonIds: everywhere ? [] : chosen,
       }, contest?.id)
       toast.success(contest ? 'Contest saved' : 'Contest created', { description: saved.title })
@@ -130,6 +122,7 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
           <Input maxLength={100} placeholder="For example: Keratin month" value={title} disabled={pending} onValueChange={(value) => setTitle(String(value))} />
         </Field>
         <Choices id="contest-kind" title="What is sold" options={KINDS} value={kind} disabled={pending || fixed} onChange={setKind} />
+        {fixed && <p className="event-form__hint">Work has been submitted, so this stays as it is.</p>}
         <Field name="item">
           <FieldLabel>{kind === 'product' ? 'Product' : 'Service'}</FieldLabel>
           <Input maxLength={100} placeholder={kind === 'product' ? 'For example: Argan shampoo' : 'For example: Keratin treatment'} value={item} disabled={pending} onValueChange={(value) => setItem(String(value))} />
@@ -139,8 +132,6 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
           <Input inputMode="numeric" maxLength={4} placeholder="For example: 10" aria-invalid={(target.trim() !== '' && targetQty === null) || undefined} value={target} disabled={pending} onValueChange={(value) => setTarget(String(value))} />
         </Field>
         {target.trim() !== '' && targetQty === null && <p className="user-form__error" role="alert">The target is a whole number from 1 to 9999.</p>}
-        <Choices id="contest-period" title="Target is for" options={PERIODS} value={period} disabled={pending || fixed} onChange={setPeriod} />
-        {fixed && <p className="event-form__hint">Work has been submitted, so product or service and the target's period stay as they are.</p>}
         <div className="sales-form__pair">
           <Field name="start">
             <FieldLabel>Starts</FieldLabel>
@@ -154,17 +145,6 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
         {start && end && datesWrong && (
           <p className="user-form__error" role="alert">{end < start ? 'It must end on or after the day it starts.' : 'A new contest cannot already be over.'}</p>
         )}
-        <fieldset className="deep-clean-form__salons" disabled={pending}>
-          <legend>Days that count</legend>
-          <div className="contest-days">
-            {WEEKDAYS.map(([day, name]) => (
-              <label className="event-form__check" key={day}>
-                <input type="checkbox" checked={days.includes(day)} onChange={(event) => setDays(event.target.checked ? [...days, day] : days.filter((each) => each !== day))} />
-                {name}
-              </label>
-            ))}
-          </div>
-        </fieldset>
         <fieldset className="deep-clean-form__salons" disabled={pending}>
           <legend>Salons</legend>
           {isAdmin ? (

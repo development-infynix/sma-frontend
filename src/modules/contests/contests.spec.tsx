@@ -28,25 +28,23 @@ vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 const today = todayInKolkata()
 const salons = [{ id: 's1', name: 'Edappally' }, { id: 's2', name: 'Kakkanad' }] as SalonSummary[]
 const actor = (role: Role): Actor => ({ id: 'me', name: 'Me', role, salonIds: ['s1', 's2'], clusterSalonIds: [], menus: ['contests'] })
-const pocket = (count: number, verified: number, target = 3) => ({
-  key: 'all', count, verified, pending: count - verified, last: null, achieved: count >= target, confirmed: verified >= target, earned: verified >= target ? 50 : null,
-})
-const nisha: ContestParticipant = { userId: 'st1', name: 'Nisha Babu', role: 'staff', salonId: 's1', salonName: 'Edappally', pockets: [pocket(3, 1)] }
-const arun: ContestParticipant = { userId: 'st2', name: 'Arun Das', role: 'staff', salonId: 's2', salonName: 'Kakkanad', pockets: [pocket(3, 3)] }
+const progress = (count: number, verified: number) => ({ count, verified, pending: count - verified, reached: verified >= 3 })
+const nisha: ContestParticipant = { userId: 'st1', name: 'Nisha Babu', role: 'staff', salonId: 's1', salonName: 'Edappally', progress: progress(3, 1), earned: null }
+const arun: ContestParticipant = { userId: 'st2', name: 'Arun Das', role: 'staff', salonId: 's2', salonName: 'Kakkanad', progress: progress(3, 3), earned: 50 }
 const entry = (id: string, changes: Partial<ContestEntry> = {}): ContestEntry => ({
   id, userId: 'st1', userName: 'Nisha Babu', salonName: 'Edappally', date: today, qty: 1, note: 'B-104', status: 'pending',
   verifiedBy: null, verifiedAt: null, photos: [{ url: `/api/v1/files/${id}.png`, name: `${id}.png` }], canDelete: false, ...changes,
 })
 const contest: Contest = {
-  id: 'k1', title: 'Keratin month', kind: 'service', item: 'Keratin treatment', targetQty: 3, period: 'contest', days: [5, 6, 0],
+  id: 'k1', title: 'Keratin month', kind: 'service', item: 'Keratin treatment', targetQty: 3,
   startDate: addDays(today, -5), endDate: addDays(today, 20), description: '', status: 'live', points: 50, ownPoints: 50, salonIds: [], salonNames: [],
   createdBy: 'Rahul Menon', canManage: true, waiting: 2, mine: null,
   participants: [nisha, arun], entries: [entry('e1'), entry('e2', { qty: 2 }), entry('e3', { userId: 'st2', userName: 'Arun Das', status: 'verified', verifiedBy: 'Rahul Menon' })],
   submit: { open: false, days: [today], photoRequired: true, billRequired: true },
 }
-const me: ContestParticipant = { userId: 'me', name: 'Me', role: 'staff', salonId: 's1', salonName: 'Edappally', pockets: [pocket(1, 0)] }
+const me: ContestParticipant = { userId: 'me', name: 'Me', role: 'staff', salonId: 's1', salonName: 'Edappally', progress: progress(1, 0), earned: null }
 const mine: Contest = {
-  ...contest, canManage: false, waiting: 1, mine: pocket(1, 0), participants: [me],
+  ...contest, canManage: false, waiting: 1, mine: progress(1, 0), participants: [me],
   entries: [entry('e9', { userId: 'me', userName: 'Me', canDelete: true })], submit: { ...contest.submit, open: true, days: [today, addDays(today, -1)] },
 }
 
@@ -56,7 +54,7 @@ async function open(role: Role, item: Contest) {
   const user = userEvent.setup()
   render(<ContestsPage actor={actor(role)} salons={salons} />)
   await user.click(await screen.findByRole('button', { name: /Keratin month/ }))
-  await screen.findByText('Days that count')
+  await screen.findByText('Who takes part')
   return { user, drawer: within(screen.getByRole('dialog')) }
 }
 const confirm = async (user: ReturnType<typeof userEvent.setup>, name: string) =>
@@ -115,8 +113,6 @@ describe('Contests', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/from 1 to 9999/)
     await user.clear(screen.getByRole('textbox', { name: 'Target for each person' }))
     await user.type(screen.getByRole('textbox', { name: 'Target for each person' }), '10')
-    await user.click(screen.getByRole('radio', { name: /Every week/ }))
-    await user.click(screen.getByRole('checkbox', { name: 'Monday' }))
     expect(create.hasAttribute('disabled')).toBe(false)
     await user.click(screen.getByRole('checkbox', { name: 'All salons, new ones too' }))
     expect(create.hasAttribute('disabled')).toBe(true)
@@ -127,13 +123,13 @@ describe('Contests', () => {
     await user.type(screen.getByRole('textbox', { name: 'Points for reaching the target' }), '75')
     await user.click(create)
     expect(api.saveContest).toHaveBeenCalledWith({
-      title: 'Shampoo week', kind: 'product', item: 'Argan shampoo', targetQty: 10, period: 'week', days: [2, 3, 4, 5, 6, 0],
+      title: 'Shampoo week', kind: 'product', item: 'Argan shampoo', targetQty: 10,
       startDate: today, endDate: addDays(today, 30), points: 75, description: '', salonIds: ['s2'],
     }, undefined)
     await waitFor(() => expect(api.listContests).toHaveBeenCalledTimes(2))
   })
 
-  it('edits one with work in it, its kind and period fixed', async () => {
+  it('edits one with work in it, its kind fixed', async () => {
     const { user } = await open('admin', contest)
     await user.click(screen.getByRole('button', { name: 'Edit' }))
     const name = await screen.findByRole('textbox', { name: 'Name' })
@@ -192,7 +188,7 @@ describe('Contests', () => {
     const qty = drawer.getByRole('textbox', { name: 'Quantity' })
     await user.clear(qty)
     await user.type(qty, '2')
-    api.submitWork.mockResolvedValue({ ...mine, participants: [{ ...me, pockets: [pocket(3, 0)] }] })
+    api.submitWork.mockResolvedValue({ ...mine, participants: [{ ...me, progress: progress(3, 0) }] })
     await user.click(send)
     expect(api.submitWork).toHaveBeenCalledWith('k1', { date: today, qty: 2, note: 'B-200', photos: [photo] })
     expect((await drawer.findByRole('region', { name: 'My progress' })).textContent).toContain('3 of 3')

@@ -2,23 +2,17 @@ import { requestData, type Role } from './session'
 
 /** product: salon managers and staff take part; service: staff only. */
 export type ContestKind = 'product' | 'service'
-/** week: the target is won again each week; contest: once. */
-export type ContestPeriod = 'week' | 'contest'
 export type ContestStatus = 'upcoming' | 'live' | 'finished' | 'ended'
 export type EntryStatus = 'pending' | 'verified' | 'rejected'
 
-/** One person's count in one period. */
-export type Pocket = {
-  /** The week's Monday, or `all`. */
-  key: string
+/** One person's count towards the target. */
+export type Progress = {
   /** Waiting and verified together. */
   count: number
   verified: number
   pending: number
-  last: string | null
-  achieved: boolean
-  /** Enough verified: the target is reached for good. */
-  confirmed: boolean
+  /** Enough verified: the points are theirs. */
+  reached: boolean
 }
 
 export type ContestSummary = {
@@ -26,11 +20,8 @@ export type ContestSummary = {
   title: string
   kind: ContestKind
   item: string
-  /** For each person, in each period. */
+  /** For each person, over the whole contest. */
   targetQty: number
-  period: ContestPeriod
-  /** 0 Sunday to 6 Saturday. */
-  days: number[]
   startDate: string
   endDate: string
   description: string
@@ -47,11 +38,11 @@ export type ContestSummary = {
   /** Not checked yet: at the reader's salons, or their own. */
   waiting: number
   /** The reader's own count now; null: they do not take part. */
-  mine: Pocket | null
+  mine: Progress | null
 }
 
 export type ContestPerson = { userId: string; name: string; role: Role; salonId: string; salonName: string }
-export type ContestParticipant = ContestPerson & { pockets: Array<Pocket & { earned: number | null }> }
+export type ContestParticipant = ContestPerson & { progress: Progress; earned: number | null }
 export type ContestEntry = {
   id: string
   userId: string
@@ -79,8 +70,6 @@ export type ContestInput = {
   kind: ContestKind
   item: string
   targetQty: number
-  period: ContestPeriod
-  days: number[]
   startDate: string
   endDate: string
   points: number | null

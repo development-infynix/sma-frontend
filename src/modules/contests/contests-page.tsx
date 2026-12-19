@@ -15,7 +15,7 @@ import { NoSalons } from '@/modules/settings/no-salons'
 import { ContestDrawer } from './contest-drawer'
 import { ContestFormDrawer } from './contest-form'
 import { SettingsDrawer } from './settings-drawer'
-import { Bar, ContestPill, targetText } from './text'
+import { Bar, ContestPill } from './text'
 
 const VIEWS: readonly ContestView[] = ['live', 'all']
 const VIEW_LABELS: Record<ContestView, string> = { live: 'Live', all: 'All' }
@@ -185,10 +185,10 @@ function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen }: {
               </span>
               <span className="role-card__meta">{item.kind === 'product' ? 'Product' : 'Service'} · {item.item}</span>
               <span className="role-card__meta">{formatDay(item.startDate)} – {formatDay(item.endDate)}</span>
-              {item.mine && <Bar count={item.mine.count} target={item.targetQty} done={item.mine.confirmed} />}
+              {item.mine && <Bar count={item.mine.count} target={item.targetQty} done={item.mine.reached} />}
               <span className="day-card__bottom">
                 <span className="role-card__count">
-                  {item.mine ? `${item.mine.count} of ${item.targetQty}${item.period === 'week' ? ' this week' : ''}` : `${targetText(item)}, per person`}
+                  {item.mine ? `${item.mine.count} of ${item.targetQty}` : `${item.targetQty} per person`}
                 </span>
                 {item.points && <span className="role-card__meta">+{pointsLabel(item.points)}</span>}
               </span>

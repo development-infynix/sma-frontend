@@ -21,7 +21,7 @@ import { formatDay } from '@/lib/dates'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
 import { SubmitForm } from './submit-form'
-import { Bar, ContestPill, daysText, pocketText, targetText } from './text'
+import { Bar, ContestPill } from './text'
 
 type Props = {
   actor: Actor
@@ -152,13 +152,12 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
           <dl className="drawer-card__rows">
             <div className="drawer-row"><dt>Status</dt><dd><ContestPill status={contest.status} /></dd></div>
             <div className="drawer-row"><dt>{contest.kind === 'product' ? 'Product' : 'Service'}</dt><dd>{contest.item}</dd></div>
-            <div className="drawer-row"><dt>Target</dt><dd>{targetText(contest)}, per person</dd></div>
+            <div className="drawer-row"><dt>Target</dt><dd>{contest.targetQty} per person</dd></div>
             <div className="drawer-row">
               <dt>Points</dt>
-              <dd>{contest.points ? `${pointsLabel(contest.points)} ${contest.period === 'week' ? 'for each week reached' : 'for reaching it'}` : 'None'}</dd>
+              <dd>{contest.points ? `${pointsLabel(contest.points)} for reaching it` : 'None'}</dd>
             </div>
             <div className="drawer-row"><dt>Dates</dt><dd>{formatDay(contest.startDate)} – {formatDay(contest.endDate)}</dd></div>
-            <div className="drawer-row"><dt>Days that count</dt><dd>{daysText(contest.days)}</dd></div>
             <div className="drawer-row"><dt>Who takes part</dt><dd>{contest.kind === 'product' ? 'Salon managers and staff' : 'Staff'}</dd></div>
             <div className="drawer-row"><dt>Salons</dt><dd>{contest.salonIds.length ? contest.salonNames.join(', ') : 'All salons'}</dd></div>
             <div className="drawer-row"><dt>Created by</dt><dd>{contest.createdBy}</dd></div>
@@ -170,11 +169,7 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
           <section className="drawer-card" aria-labelledby="contest-mine">
             <h3 id="contest-mine" className="drawer-card__title">My progress</h3>
             <ul className="contest-rows">
-              {me.pockets.map((pocket, index) => (
-                <li key={pocket.key}>
-                  <Progress label={pocketText(pocket.key, index === 0 && contest.status === 'live')} pocket={pocket} target={contest.targetQty} />
-                </li>
-              ))}
+              <li><ProgressRow label="My work" person={me} target={contest.targetQty} /></li>
             </ul>
           </section>
         )}
@@ -217,9 +212,6 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
             </ul>
           </section>
         )}
-        {maySubmit && !contest.submit.days.length && (
-          <p className="event-form__hint" role="status">None of this contest's days have come yet. It counts {daysText(contest.days)}.</p>
-        )}
       </div>
 
       {(contest.canManage || maySubmit) && (
@@ -232,7 +224,7 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
             </>
           )}
           {maySubmit && (
-            <Button className="btn drawer-action" data-variant="primary" type="button" disabled={!contest.submit.days.length} onClick={onSubmit}>
+            <Button className="btn drawer-action" data-variant="primary" type="button" onClick={onSubmit}>
               <Plus aria-hidden="true" size={16} /> Submit work
             </Button>
           )}
@@ -272,7 +264,7 @@ function question(asking: Asking, contest: Contest) {
   return { title: 'Remove this work?', description: `${what} It can be submitted again.`, confirmLabel: 'Remove', pendingLabel: 'Removing…', tone: 'danger' as const }
 }
 
-function Progress({ label, meta, pocket, target }: { label: string; meta?: string; pocket: ContestParticipant['pockets'][number]; target: number }) {
+function ProgressRow({ label, meta, person: { progress, earned }, target }: { label: string; meta?: string; person: ContestParticipant; target: number }) {
   return (
     <div className="contest-progress">
       <span className="contest-progress__top">
@@ -280,13 +272,13 @@ function Progress({ label, meta, pocket, target }: { label: string; meta?: strin
           <strong>{label}</strong>
           {meta && <span className="role-card__meta">{meta}</span>}
         </span>
-        <span className="contest-progress__count">{pocket.count} of {target}</span>
+        <span className="contest-progress__count">{progress.count} of {target}</span>
       </span>
-      <Bar count={pocket.count} target={target} done={pocket.confirmed} />
+      <Bar count={progress.count} target={target} done={progress.reached} />
       <span className="role-card__meta">
-        {pocket.confirmed ? `Target reached${pocket.earned ? ` · +${pointsLabel(pocket.earned)}` : ''}`
-          : pocket.pending ? `${pocket.pending} waiting to be checked`
-          : pocket.count ? `${target - pocket.count} to go`
+        {progress.reached ? `Target reached${earned ? ` · +${pointsLabel(earned)}` : ''}`
+          : progress.pending ? `${progress.pending} waiting to be checked`
+          : progress.count ? `${target - progress.count} to go`
           : 'Nothing submitted yet'}
       </span>
     </div>
@@ -303,12 +295,10 @@ function People({ people, contest }: { people: ContestParticipant[]; contest: Co
       {people.length === 0 && <p className="contest-none">Nobody at these salons takes part yet.</p>}
       <ul className="contest-rows">
         {people.map((person) => {
-          const [now, ...before] = person.pockets
-          const reached = before.filter((pocket) => pocket.confirmed).length
-          const meta = [person.role === 'manager' ? 'Salon manager' : null, person.salonName, reached ? `${reached} earlier week${reached === 1 ? '' : 's'} reached` : null]
+          const meta = [person.role === 'manager' ? 'Salon manager' : null, person.salonName]
           return (
             <li key={person.userId}>
-              <Progress label={person.name} meta={meta.filter(Boolean).join(' · ')} pocket={now!} target={contest.targetQty} />
+              <ProgressRow label={person.name} meta={meta.filter(Boolean).join(' · ')} person={person} target={contest.targetQty} />
             </li>
           )
         })}
