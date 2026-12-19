@@ -228,21 +228,22 @@ describe('Contests', () => {
     ])
   })
 
-  it('staff join from the card or the drawer, and can leave until they submit work', async () => {
+  it('staff join from the drawer, and can leave until they submit work', async () => {
     const fresh: Contest = { ...mine, me: null, mine: null, canJoin: true, joined: 1, participants: [nisha], entries: [], waiting: 0, submit: { ...mine.submit, open: false } }
     const inIt: Contest = { ...fresh, me: 'joined', canJoin: false, canLeave: true, joined: 2, mine: progress(0, 0), participants: [nisha, me], submit: mine.submit }
     api.listContests.mockResolvedValue({ items: [fresh], hasMore: false, canCreate: false })
-    api.getContest.mockResolvedValue(inIt)
+    api.getContest.mockResolvedValue(fresh)
     api.joinContest.mockResolvedValue(inIt)
     const user = userEvent.setup()
     render(<ContestsPage actor={actor('staff')} salons={salons} />)
-    await user.click(await screen.findByRole('button', { name: 'Participate in Keratin month' }))
-    expect(api.joinContest).toHaveBeenCalledWith('k1')
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^Participate/ })).toBeNull())
-    await user.click(screen.getByRole('button', { name: /Keratin month/ }))
+    const card = await screen.findByRole('button', { name: /Keratin month/ })
+    expect(screen.queryByRole('button', { name: 'Participate' })).toBeNull() // not on the card
+    await user.click(card)
     const drawer = within(screen.getByRole('dialog'))
+    await user.click(await drawer.findByRole('button', { name: 'Participate' }))
+    expect(api.joinContest).toHaveBeenCalledWith('k1')
     const people = within(await drawer.findByRole('region', { name: /Participants/ }))
-    expect(people.getByText('Me (you)')).toBeTruthy()
+    expect(await people.findByText('Me (you)')).toBeTruthy()
     expect(people.getByText('Nisha Babu')).toBeTruthy() // the others too
     expect(people.queryByRole('button')).toBeNull()
     api.leaveContest.mockResolvedValue(fresh)
