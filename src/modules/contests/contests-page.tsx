@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@ui-sdk/react/select'
-import { ChevronDown, ListFilter, Plus } from 'lucide-react'
+import { ChevronDown, Clock, ListFilter, Plus } from 'lucide-react'
 import { MdSettings } from 'react-icons/md'
 import { listContests, type Contest, type ContestList, type ContestSummary, type ContestView } from '@/api/contests'
 import { pointsLabel } from '@/api/points'
 import { ApiError, type Actor, type SalonSummary } from '@/api/session'
 import { EmptyState } from '@/defaultcomponents/empty-state'
 import { Loader } from '@/defaultcomponents/loader'
-import { clockLabel, formatDay } from '@/lib/dates'
+import { clockLabel, formatDay, nowInKolkata, todayInKolkata } from '@/lib/dates'
 import { useStoredTab } from '@/lib/stored-tab'
 import { useLoad } from '@/lib/use-load'
 import { NoSalons } from '@/modules/settings/no-salons'
@@ -144,6 +144,17 @@ function when({ status, startDate, startTime, endDate, endTime }: ContestSummary
   return `${formatDay(startDate)} – ${formatDay(endDate)}`
 }
 
+/** Before it starts, until when people can join stands out, for everyone. */
+function Deadline({ item: { joinBy, joinTime } }: { item: ContestSummary }) {
+  const open = `${joinBy} ${joinTime}` >= `${todayInKolkata()} ${nowInKolkata()}`
+  return (
+    <span className="contest-deadline" data-closed={!open || undefined}>
+      <Clock aria-hidden="true" size={14} />
+      {open ? `Join by ${formatDay(joinBy)}, ${clockLabel(joinTime)}` : 'Participation closed'}
+    </span>
+  )
+}
+
 function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen }: {
   view: ContestView
   organises: boolean
@@ -204,8 +215,9 @@ function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen }: {
                 {item.points && <span className="role-card__meta">+{pointsLabel(item.points)}</span>}
               </span>
               <span className="role-card__meta">
-                {item.joined} participating{item.canJoin ? ` · join by ${formatDay(item.joinBy)}, ${clockLabel(item.joinTime)}` : ''}
+                {item.joined} participating{item.canJoin && item.status !== 'upcoming' ? ` · join by ${formatDay(item.joinBy)}, ${clockLabel(item.joinTime)}` : ''}
               </span>
+              {item.status === 'upcoming' && <Deadline item={item} />}
               {item.me === 'removed' && <span className="role-card__meta">The host removed you</span>}
               {item.waiting > 0 && <span className="day-card__approval">{item.waiting} waiting {organises ? 'for you to check' : 'to be checked'}</span>}
             </button>

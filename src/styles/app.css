@@ -10271,6 +10271,28 @@ button.reward-alloc__card:focus-visible {
 }
 
 /* Contests (modules/contests). */
+.contest-deadline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.contest-deadline > svg {
+  flex: none;
+}
+
+.contest-deadline[data-closed] {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
 .contest-bar {
   display: block;
   flex: none;

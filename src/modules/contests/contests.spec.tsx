@@ -99,6 +99,16 @@ describe('Contests', () => {
     expect(screen.getByRole('button', { name: 'New contest' })).toBeTruthy()
   })
 
+  it('an upcoming card shows until when people can join, or that it closed', async () => {
+    const coming: Contest = { ...contest, status: 'upcoming' }
+    api.listContests.mockResolvedValue({ items: [coming, { ...coming, id: 'k2', joinBy: addDays(today, -1) }, { ...contest, id: 'k3' }], hasMore: false })
+    render(<ContestsPage actor={actor('admin')} salons={salons} />)
+    const cards = await screen.findAllByRole('button', { name: /Keratin month/ })
+    expect(within(cards[0]!).getByText(/^Join by .*, 12:00 pm$/)).toBeTruthy()
+    expect(within(cards[1]!).getByText('Participation closed')).toBeTruthy()
+    expect(cards[2]!.textContent).not.toMatch(/Join by|Participation/) // live
+  })
+
   it('the filter shows live, all or ended ones', async () => {
     const user = userEvent.setup()
     render(<ContestsPage actor={actor('admin')} salons={salons} />)
