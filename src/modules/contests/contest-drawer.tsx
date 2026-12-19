@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
-import { Check, CheckCheck, X } from 'lucide-react'
+import { Check, CheckCheck, Package, X } from 'lucide-react'
 import {
   addParticipantBack,
   decideEntry,
@@ -199,29 +199,9 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
             <span>{contest.kind === 'product' ? 'Products to sell' : 'Services to do'}</span>
             <span className="data-table__num">{contest.tasks.length}</span>
           </h3>
-          <ul className="contest-rows">
+          <ul className={contest.kind === 'product' ? 'contest-tiles contest-tiles--card' : 'contest-rows'}>
             {contest.tasks.map((task) => (
-              <li key={task.id} className="contest-person">
-                <span className="contest-what">
-                  {task.image && (
-                    <a href={task.image.url} target="_blank" rel="noreferrer" title={task.image.name}>
-                      <img src={task.image.url} alt={task.title} />
-                    </a>
-                  )}
-                  <span>
-                    <strong>{task.title}</strong>
-                    <span className="role-card__meta">Count {task.targetQty} per person</span>
-                  </span>
-                </span>
-                <span className="contest-task__state">
-                  {task.mine && <ContestPill status={task.mine} />}
-                  {contest.submit.open && (!task.mine || task.mine === 'rejected') && (
-                    <Button className="btn drawer-action" data-variant="primary" type="button" aria-label={`Submit ${task.title}`} onClick={() => onSubmit(task)}>
-                      {task.mine ? 'Submit again' : 'Submit'}
-                    </Button>
-                  )}
-                </span>
-              </li>
+              <TaskItem key={task.id} task={task} tile={contest.kind === 'product'} onSubmit={contest.submit.open && (!task.mine || task.mine === 'rejected') ? () => onSubmit(task) : undefined} />
             ))}
           </ul>
         </section>
@@ -377,6 +357,50 @@ function question(asking: Asking, contest: Contest) {
   if (asking.what === 'verify') return { title: 'Verify this work?', description: `${what} This cannot be undone.`, confirmLabel: 'Verify', pendingLabel: 'Verifying…', tone: 'primary' as const }
   if (asking.what === 'reject') return { title: 'Reject this work?', description: `${what} It will not count, and this cannot be undone.`, confirmLabel: 'Reject', pendingLabel: 'Rejecting…', tone: 'danger' as const }
   return { title: 'Remove this work?', description: `${what} It can be submitted again.`, confirmLabel: 'Remove', pendingLabel: 'Removing…', tone: 'danger' as const }
+}
+
+/** A product as a tile, its picture on top; a service, which has none, as a row. */
+function TaskItem({ task, tile, onSubmit }: { task: ContestTask; tile: boolean; onSubmit?: () => void }) {
+  const text = (
+    <span className="contest-tile__text">
+      <strong title={task.title}>{task.title}</strong>
+      <span className="role-card__meta">{task.targetQty} per person</span>
+    </span>
+  )
+  const submit = onSubmit && (
+    <Button className="btn drawer-action" data-variant="primary" type="button" aria-label={`Submit ${task.title}`} onClick={onSubmit}>
+      {task.mine ? 'Submit again' : 'Submit'}
+    </Button>
+  )
+  if (!tile) {
+    return (
+      <li className="contest-person">
+        {text}
+        <span className="contest-task__state">
+          {task.mine && <ContestPill status={task.mine} />}
+          {submit}
+        </span>
+      </li>
+    )
+  }
+  return (
+    <li className="contest-tile">
+      <span className="contest-tile__picture">
+        {task.image ? (
+          <a href={task.image.url} target="_blank" rel="noreferrer" title={task.image.name}>
+            <img src={task.image.url} alt={task.title} />
+          </a>
+        ) : (
+          <Package aria-hidden="true" size={32} />
+        )}
+        {task.mine && <span className="contest-tile__state"><ContestPill status={task.mine} /></span>}
+      </span>
+      <span className="contest-tile__foot">
+        {text}
+        {submit}
+      </span>
+    </li>
+  )
 }
 
 function ProgressRow({ label, meta, person: { progress, earned }, children }: { label: string; meta?: string; person: ContestParticipant; children?: ReactNode }) {

@@ -36,30 +36,27 @@ export function TaskRows({ kind, rows, disabled, onChange }: {
     <section className="deep-clean-form__part" aria-labelledby="contest-tasks">
       <h3 id="contest-tasks">Tasks</h3>
       <p className="event-form__hint">Each person completes every task. The count is for each person.</p>
-      {rows.map((row, index) => {
-        const name = `Task ${index + 1}`
-        return (
-          <fieldset key={row.key} className="contest-task-row" disabled={disabled}>
-            <legend>{name}</legend>
-            {rows.length > 1 && (
-              <button type="button" className="contest-remove contest-task-row__remove" aria-label={`Remove task ${index + 1}`} title="Remove" onClick={() => onChange(rows.filter((each) => each !== row))}>
-                <X aria-hidden="true" size={16} />
-              </button>
-            )}
-            <div className="contest-task-row__fields" data-image={product || undefined}>
+      <div className={product ? 'contest-tiles' : 'contest-task-rows'}>
+        {rows.map((row, index) => {
+          const name = `Task ${index + 1}`
+          const of = <span className="visually-hidden">of task {index + 1}</span>
+          return (
+            <fieldset key={row.key} className={product ? 'contest-tile' : 'contest-task-row'} disabled={disabled}>
+              <legend className={product ? 'visually-hidden' : undefined}>{name}</legend>
               {product && (
-                <div className="contest-photos">
+                <div className="contest-tile__picture">
                   {row.image ? (
-                    <span className="contest-photos__one">
+                    <>
                       <img src={row.image.url} alt={`${name} product`} />
-                      <button type="button" aria-label={`Remove image of task ${index + 1}`} title="Remove" onClick={() => set(row.key, { image: null })}>
-                        <X aria-hidden="true" size={14} />
+                      <button type="button" className="contest-tile__clear" aria-label={`Remove image of task ${index + 1}`} onClick={() => set(row.key, { image: null })}>
+                        Remove image
                       </button>
-                    </span>
+                    </>
                   ) : (
-                    <label className="deep-clean__photo-add contest-photos__add" title="Optional">
-                      <Camera aria-hidden="true" size={22} />
-                      <span>Image</span>
+                    <label className="contest-tile__add">
+                      <Camera aria-hidden="true" size={28} />
+                      <span>Add image</span>
+                      <span className="role-card__meta">Optional</span>
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
@@ -73,38 +70,45 @@ export function TaskRows({ kind, rows, disabled, onChange }: {
                   )}
                 </div>
               )}
-              <Field name={`task-${index}-title`}>
-                <FieldLabel>{product ? 'Product' : 'Service'}{' '}<span className="visually-hidden">of task {index + 1}</span></FieldLabel>
-                <Input
-                  autoFocus={index > 0 && !row.id && row.title === ''}
-                  maxLength={100}
-                  placeholder={product ? 'For example: Argan shampoo' : 'For example: Keratin treatment'}
-                  value={row.title}
-                  onValueChange={(value) => set(row.key, { title: String(value) })}
-                />
-              </Field>
-              <Field name={`task-${index}-count`}>
-                <FieldLabel>Count{' '}<span className="visually-hidden">of task {index + 1}</span></FieldLabel>
-                <Input
-                  aria-invalid={(row.count.trim() !== '' && countOf(row) === null) || undefined}
-                  inputMode="numeric"
-                  maxLength={4}
-                  placeholder="70"
-                  value={row.count}
-                  onValueChange={(value) => set(row.key, { count: String(value) })}
-                />
-              </Field>
-            </div>
-            {row.count.trim() !== '' && countOf(row) === null && <p className="user-form__error" role="alert">The count is a whole number from 1 to 9999.</p>}
-            {tooBig === row.key && <p className="user-form__error" role="alert">The image can be at most 10 MB.</p>}
-          </fieldset>
-        )
-      })}
-      {rows.length < MAX_TASKS && (
-        <button type="button" className="list-editor__add" disabled={disabled} onClick={() => onChange([...rows, newTask()])}>
-          <Plus aria-hidden="true" size={16} /> Add task
-        </button>
-      )}
+              {rows.length > 1 && (
+                <button type="button" className="contest-task__remove" aria-label={`Remove task ${index + 1}`} title="Remove task" onClick={() => onChange(rows.filter((each) => each !== row))}>
+                  <X aria-hidden="true" size={16} />
+                </button>
+              )}
+              <div className="contest-task__fields">
+                <Field name={`task-${index}-title`}>
+                  <FieldLabel>{product ? 'Product' : 'Service'}{' '}{of}</FieldLabel>
+                  <Input
+                    autoFocus={index > 0 && !row.id && row.title === ''}
+                    maxLength={100}
+                    placeholder={product ? 'For example: Argan shampoo' : 'For example: Keratin treatment'}
+                    value={row.title}
+                    onValueChange={(value) => set(row.key, { title: String(value) })}
+                  />
+                </Field>
+                <Field name={`task-${index}-count`}>
+                  <FieldLabel>Count{' '}{of}</FieldLabel>
+                  <Input
+                    aria-invalid={(row.count.trim() !== '' && countOf(row) === null) || undefined}
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="70"
+                    value={row.count}
+                    onValueChange={(value) => set(row.key, { count: String(value) })}
+                  />
+                </Field>
+                {row.count.trim() !== '' && countOf(row) === null && <p className="user-form__error" role="alert">The count is a whole number from 1 to 9999.</p>}
+                {tooBig === row.key && <p className="user-form__error" role="alert">The image can be at most 10 MB.</p>}
+              </div>
+            </fieldset>
+          )
+        })}
+        {rows.length < MAX_TASKS && (
+          <button type="button" className={product ? 'contest-tile contest-tile--new' : 'list-editor__add'} disabled={disabled} onClick={() => onChange([...rows, newTask()])}>
+            <Plus aria-hidden="true" size={16} /> Add task
+          </button>
+        )}
+      </div>
     </section>
   )
 }
