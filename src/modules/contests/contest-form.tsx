@@ -71,6 +71,7 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
   const [target, setTarget] = useState(contest ? String(contest.targetQty) : '')
   const [start, setStart] = useState(contest?.startDate ?? today)
   const [end, setEnd] = useState(contest?.endDate ?? addDays(today, 30))
+  const [joinBy, setJoinBy] = useState(contest?.joinBy ?? '')
   const [description, setDescription] = useState(contest?.description ?? '')
   // Admin only: every salon, ones added later too.
   const [everywhere, setEverywhere] = useState(isAdmin && (!contest || contest.salonIds.length === 0))
@@ -103,11 +104,12 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
   const targetQty = whole(target, 1, 9999)
   const custom = whole(points, 0, 10_000)
   const datesWrong = end < start || (!contest && end < today)
+  const joinWrong = joinBy !== '' && (joinBy > end || (!contest && joinBy < today))
   const ready =
-    title.trim() !== '' && item.trim() !== '' && targetQty !== null && start !== '' && end !== '' && !datesWrong &&
+    title.trim() !== '' && item.trim() !== '' && targetQty !== null && start !== '' && end !== '' && !datesWrong && joinBy !== '' && !joinWrong &&
     (everywhere || chosen.length > 0) && (use === 'default' || custom !== null)
-  // Kept once work is in; the server says so too.
-  const fixed = contest !== undefined && contest.entries.length > 0
+  // Kept once someone joined; the server says so too.
+  const fixed = contest !== undefined && (contest.joined > 0 || contest.entries.length > 0)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -117,7 +119,7 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
     setError(null)
     try {
       let saved = await saveContest({
-        title: title.trim(), kind, item: item.trim(), targetQty, startDate: start, endDate: end,
+        title: title.trim(), kind, item: item.trim(), targetQty, startDate: start, endDate: end, joinBy,
         points: use === 'custom' ? custom : null, description: description.trim(), salonIds: everywhere ? [] : chosen,
       }, contest?.id)
       try {
@@ -146,7 +148,7 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
           <Input maxLength={100} placeholder="For example: Keratin month" value={title} disabled={pending} onValueChange={(value) => setTitle(String(value))} />
         </Field>
         <Choices id="contest-kind" title="What is sold" options={KINDS} value={kind} disabled={pending || fixed} onChange={setKind} />
-        {fixed && <p className="event-form__hint">Work has been submitted, so this stays as it is.</p>}
+        {fixed && <p className="event-form__hint">People have joined, so this stays as it is.</p>}
         <Field name="item">
           <FieldLabel>{kind === 'product' ? 'Product' : 'Service'}</FieldLabel>
           <Input maxLength={100} placeholder={kind === 'product' ? 'For example: Argan shampoo' : 'For example: Keratin treatment'} value={item} disabled={pending} onValueChange={(value) => setItem(String(value))} />
@@ -200,6 +202,15 @@ function ContestForm({ contest, isAdmin, salons, rule, onClose, onSaved, onBusyC
         </div>
         {start && end && datesWrong && (
           <p className="user-form__error" role="alert">{end < start ? 'It must end on or after the day it starts.' : 'A new contest cannot already be over.'}</p>
+        )}
+        <Field name="joinBy">
+          <FieldLabel>Last day to participate</FieldLabel>
+          <Input type="date" min={contest ? undefined : today} max={end || undefined} aria-invalid={joinWrong || undefined} value={joinBy} disabled={pending} onValueChange={(value) => setJoinBy(String(value))} />
+        </Field>
+        {joinWrong ? (
+          <p className="user-form__error" role="alert">{joinBy > end ? 'It must be on or before the day the contest ends.' : 'It cannot be in the past.'}</p>
+        ) : (
+          <p className="event-form__hint">Nobody can join after this day.</p>
         )}
         <fieldset className="deep-clean-form__salons" disabled={pending}>
           <legend>Salons</legend>

@@ -3,12 +3,13 @@ import { Button } from '@ui-sdk/react/button'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@ui-sdk/react/select'
 import { ChevronDown, ListFilter, Plus } from 'lucide-react'
 import { MdSettings } from 'react-icons/md'
-import { getMyContests, listContests, type Contest, type ContestList, type ContestSummary, type ContestView } from '@/api/contests'
+import { getMyContests, joinContest, listContests, type Contest, type ContestList, type ContestSummary, type ContestView } from '@/api/contests'
 import { pointsLabel } from '@/api/points'
 import { ApiError, type Actor, type SalonSummary } from '@/api/session'
 import { EmptyState } from '@/defaultcomponents/empty-state'
 import { Loader } from '@/defaultcomponents/loader'
 import { formatDay } from '@/lib/dates'
+import { toast } from '@/lib/toast'
 import { useStoredTab } from '@/lib/stored-tab'
 import { useLoad } from '@/lib/use-load'
 import { NoSalons } from '@/modules/settings/no-salons'
@@ -85,6 +86,7 @@ export function ContestsPage({ actor, salons }: { actor: Actor; salons: SalonSum
           loaded={list}
           onShowAll={() => setView('all')}
           onOpen={setSelected}
+          onJoined={changed}
         />
       </div>
       <ContestDrawer
@@ -138,14 +140,16 @@ function ViewFilter({ value, onChange }: { value: ContestView; onChange: (view: 
   )
 }
 
-function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen }: {
+function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen, onJoined }: {
   view: ContestView
   organises: boolean
   canCreate: boolean
   loaded: { data?: ContestList; error?: string; set: (data: ContestList) => void }
   onShowAll: () => void
   onOpen: (id: string) => void
+  onJoined: (saved: ContestSummary) => void
 }) {
+  const [joining, setJoining] = useState<string | null>(null)
   const [more, setMore] = useState<{ loading: boolean; error: string | null }>({ loading: false, error: null })
   const { data, error } = loaded
   if (error) return <p className="user-form__error" role="alert">{error}</p>
@@ -159,6 +163,18 @@ function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen }: {
         </div>
       </div>
     )
+  }
+
+  async function join(item: ContestSummary) {
+    setJoining(item.id)
+    try {
+      onJoined(await joinContest(item.id))
+      toast.success('You are participating', { description: item.title })
+    } catch (caught) {
+      toast.error('Could not join', { description: caught instanceof ApiError ? caught.message : 'Try again.' })
+    } finally {
+      setJoining(null)
+    }
   }
 
   async function loadMore() {
@@ -177,7 +193,7 @@ function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen }: {
     <>
       <ul className="role-cards day-cards__grid">
         {data.items.map((item) => (
-          <li key={item.id}>
+          <li key={item.id} className="contest-card" data-join={item.canJoin || undefined}>
             <button type="button" className="role-card day-card" onClick={() => onOpen(item.id)}>
               <span className="day-card__top">
                 <span className="role-card__name day-card__title" title={item.title}>{item.title}</span>
@@ -197,8 +213,17 @@ function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen }: {
                 </span>
                 {item.points && <span className="role-card__meta">+{pointsLabel(item.points)}</span>}
               </span>
+              <span className="role-card__meta">
+                {item.joined} participating{item.canJoin ? ` · join by ${formatDay(item.joinBy)}` : ''}
+              </span>
+              {item.me === 'removed' && <span className="role-card__meta">The host removed you</span>}
               {item.waiting > 0 && <span className="day-card__approval">{item.waiting} waiting {organises ? 'for you to check' : 'to be checked'}</span>}
             </button>
+            {item.canJoin && (
+              <Button className="btn contest-card__join" data-variant="primary" aria-label={`Participate in ${item.title}`} disabled={joining !== null} onClick={() => void join(item)}>
+                {joining === item.id ? 'Joining…' : 'Participate'}
+              </Button>
+            )}
           </li>
         ))}
       </ul>

@@ -3,21 +3,26 @@ import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { Check, CheckCheck, Plus, X } from 'lucide-react'
 import {
+  addParticipantBack,
   decideEntry,
   deleteContest,
   deleteEntry,
   endContest,
   getContest,
+  joinContest,
+  leaveContest,
+  removeParticipant,
   verifyAllEntries,
   type Contest,
   type ContestEntry,
   type ContestParticipant,
+  type ContestPerson,
 } from '@/api/contests'
 import { pointsLabel } from '@/api/points'
-import type { Actor } from '@/api/session'
+import { ApiError, type Actor } from '@/api/session'
 import { Alert } from '@/defaultcomponents/alert'
 import { Loader } from '@/defaultcomponents/loader'
-import { formatDay } from '@/lib/dates'
+import { formatDay, todayInKolkata } from '@/lib/dates'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
 import { SubmitForm } from './submit-form'
@@ -94,6 +99,8 @@ type Asking =
   | { what: 'end' }
   | { what: 'delete' }
   | { what: 'all' }
+  | { what: 'leave' }
+  | { what: 'person'; person: ContestPerson }
   | { what: 'verify' | 'reject' | 'remove'; entry: ContestEntry }
 
 function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubmit }: Props & { contest: Contest; onSubmit: () => void }) {
@@ -106,11 +113,24 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
   }
   const organises = actor.role === 'admin' || actor.role === 'cluster'
   const me = contest.participants.find((person) => person.userId === actor.id)
-  const others = contest.participants.filter((person) => person !== me)
   const toCheck = organises ? contest.entries.filter((entry) => entry.status === 'pending') : []
   const sent = organises ? contest.entries.filter((entry) => entry.status !== 'pending') : contest.entries
   const running = contest.status === 'live' || contest.status === 'upcoming'
   const maySubmit = contest.submit.open
+  const [pending, setPending] = useState(false)
+
+  /** Joining and adding back need no question: both can be undone. */
+  async function act(run: () => Promise<Contest>, done: string, failed: string) {
+    setPending(true)
+    try {
+      onChanged(await run())
+      toast.success(done, { description: contest.title })
+    } catch (caught) {
+      toast.error(failed, { description: caught instanceof ApiError ? caught.message : 'Try again.' })
+    } finally {
+      setPending(false)
+    }
+  }
 
   async function confirm() {
     switch (asking.what) {
@@ -131,6 +151,14 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
         toast.success(`${changed} verified`)
         break
       }
+      case 'leave':
+        onChanged(await leaveContest(contest.id))
+        toast.success('You left the contest', { description: contest.title })
+        break
+      case 'person':
+        onChanged(await removeParticipant(contest.id, asking.person.userId))
+        toast.success('Removed from the contest', { description: asking.person.name })
+        break
       case 'remove':
         onChanged(await deleteEntry(asking.entry.id))
         toast.success('Removed')
@@ -170,12 +198,15 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
               <dd>{contest.points ? `${pointsLabel(contest.points)} for reaching it` : 'None'}</dd>
             </div>
             <div className="drawer-row"><dt>Dates</dt><dd>{formatDay(contest.startDate)} – {formatDay(contest.endDate)}</dd></div>
-            <div className="drawer-row"><dt>Who takes part</dt><dd>{contest.kind === 'product' ? 'Salon managers and staff' : 'Staff'}</dd></div>
+            <div className="drawer-row"><dt>Participate by</dt><dd>{formatDay(contest.joinBy)}</dd></div>
+            <div className="drawer-row"><dt>Who can participate</dt><dd>{contest.kind === 'product' ? 'Salon managers and staff' : 'Staff'}</dd></div>
             <div className="drawer-row"><dt>Salons</dt><dd>{contest.salonIds.length ? contest.salonNames.join(', ') : 'All salons'}</dd></div>
             <div className="drawer-row"><dt>Created by</dt><dd>{contest.createdBy}</dd></div>
             {contest.description && <div className="drawer-row"><dt>Details</dt><dd className="contest-details">{contest.description}</dd></div>}
           </dl>
         </section>
+
+        {running && joinNote(contest, actor.role) && <p className="contest-note">{joinNote(contest, actor.role)}</p>}
 
         {me && (
           <section className="drawer-card" aria-labelledby="contest-mine">
@@ -212,7 +243,34 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
           </section>
         )}
 
-        {(organises || others.length > 0) && <People people={others} contest={contest} />}
+        <People
+          me={actor.id}
+          contest={contest}
+          onRemove={contest.canManage ? (person) => ask({ what: 'person', person }) : undefined}
+        />
+
+        {contest.removed.length > 0 && (
+          <section className="drawer-card" aria-labelledby="contest-removed">
+            <h3 id="contest-removed" className="drawer-card__title day-lists__title">
+              <span>Removed</span>
+              <span className="data-table__num">{contest.removed.length}</span>
+            </h3>
+            <ul className="contest-rows">
+              {contest.removed.map((person) => (
+                <li key={person.userId} className="contest-person">
+                  <span className="reward-row__text">
+                    <strong>{person.name}</strong>
+                    <span className="role-card__meta">{about(person)}</span>
+                  </span>
+                  <Button className="btn drawer-action" data-variant="neutral" type="button" disabled={pending} aria-label={`Add ${person.name} back`}
+                    onClick={() => void act(() => addParticipantBack(contest.id, person.userId), `${person.name} is back`, 'Could not add them back')}>
+                    Add back
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {sent.length > 0 && (
           <section className="drawer-card" aria-labelledby="contest-sent">
@@ -226,14 +284,21 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
         )}
       </div>
 
-      {(contest.canManage || maySubmit) && (
+      {(contest.canManage || maySubmit || contest.canJoin || contest.canLeave) && (
         <div className="user-drawer__foot">
           {contest.canManage && (
             <>
               <Button className="btn drawer-action" data-variant="danger" type="button" onClick={() => ask({ what: 'delete' })}>Delete</Button>
               {running && <Button className="btn drawer-action" data-variant="neutral" type="button" onClick={() => ask({ what: 'end' })}>End now</Button>}
-              {contest.status !== 'ended' && <Button className="btn drawer-action" data-variant={maySubmit ? 'neutral' : 'primary'} type="button" onClick={() => onEdit(contest)}>Edit</Button>}
+              {contest.status !== 'ended' && <Button className="btn drawer-action" data-variant={maySubmit || contest.canJoin ? 'neutral' : 'primary'} type="button" onClick={() => onEdit(contest)}>Edit</Button>}
             </>
+          )}
+          {contest.canLeave && <Button className="btn drawer-action" data-variant="neutral" type="button" onClick={() => ask({ what: 'leave' })}>Leave</Button>}
+          {contest.canJoin && (
+            <Button className="btn drawer-action" data-variant="primary" type="button" disabled={pending}
+              onClick={() => void act(() => joinContest(contest.id), 'You are participating', 'Could not join')}>
+              {pending ? 'Joining…' : 'Participate'}
+            </Button>
           )}
           {maySubmit && (
             <Button className="btn drawer-action" data-variant="primary" type="button" onClick={onSubmit}>
@@ -247,7 +312,30 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
   )
 }
 
+const about = (person: ContestPerson) => [person.role === 'manager' ? 'Salon manager' : null, person.salonName].filter(Boolean).join(' · ')
+
+/** Why someone it is for cannot join; null: nothing to say. */
+function joinNote(contest: Contest, role: Actor['role']) {
+  if (contest.me === 'removed') return 'The host removed you from this contest. Only they can add you back.'
+  const for_ = role === 'staff' || (role === 'manager' && contest.kind === 'product')
+  return for_ && !contest.me && !contest.canJoin ? `Participation closed on ${formatDay(contest.joinBy)}.` : null
+}
+
 function question(asking: Asking, contest: Contest) {
+  if (asking.what === 'leave') {
+    return {
+      title: `Leave ${contest.title}?`,
+      description: contest.joinBy < todayInKolkata() ? 'Participation has closed, so you cannot join again.' : `You can join again until ${formatDay(contest.joinBy)}.`,
+      confirmLabel: 'Leave', pendingLabel: 'Leaving…', tone: 'danger' as const,
+    }
+  }
+  if (asking.what === 'person') {
+    return {
+      title: `Remove ${asking.person.name}?`,
+      description: 'Their work stops counting, and they can only return if you add them back. Points already given stay.',
+      confirmLabel: 'Remove', pendingLabel: 'Removing…', tone: 'danger' as const,
+    }
+  }
   if (asking.what === 'end') {
     return {
       title: `End ${contest.title} now?`,
@@ -276,7 +364,7 @@ function question(asking: Asking, contest: Contest) {
   return { title: 'Remove this work?', description: `${what} It can be submitted again.`, confirmLabel: 'Remove', pendingLabel: 'Removing…', tone: 'danger' as const }
 }
 
-function ProgressRow({ label, meta, person: { progress, earned }, target }: { label: string; meta?: string; person: ContestParticipant; target: number }) {
+function ProgressRow({ label, meta, person: { progress, earned }, target, children }: { label: string; meta?: string; person: ContestParticipant; target: number; children?: ReactNode }) {
   return (
     <div className="contest-progress">
       <span className="contest-progress__top">
@@ -285,6 +373,7 @@ function ProgressRow({ label, meta, person: { progress, earned }, target }: { la
           {meta && <span className="role-card__meta">{meta}</span>}
         </span>
         <span className="contest-progress__count">{progress.count} of {target}</span>
+        {children}
       </span>
       <Bar count={progress.count} target={target} done={progress.reached} />
       <span className="role-card__meta">
@@ -297,23 +386,27 @@ function ProgressRow({ label, meta, person: { progress, earned }, target }: { la
   )
 }
 
-function People({ people, contest }: { people: ContestParticipant[]; contest: Contest }) {
+function People({ me, contest, onRemove }: { me: string; contest: Contest; onRemove?: (person: ContestPerson) => void }) {
+  const people = contest.participants
   return (
     <section className="drawer-card" aria-labelledby="contest-people">
       <h3 id="contest-people" className="drawer-card__title day-lists__title">
-        <span>Taking part</span>
+        <span>Participants</span>
         <span className="data-table__num">{people.length}</span>
       </h3>
-      {people.length === 0 && <p className="contest-none">Nobody at these salons takes part yet.</p>}
+      {people.length === 0 && <p className="contest-none">Nobody has joined yet.</p>}
       <ul className="contest-rows">
-        {people.map((person) => {
-          const meta = [person.role === 'manager' ? 'Salon manager' : null, person.salonName]
-          return (
-            <li key={person.userId}>
-              <ProgressRow label={person.name} meta={meta.filter(Boolean).join(' · ')} person={person} target={contest.targetQty} />
-            </li>
-          )
-        })}
+        {people.map((person) => (
+          <li key={person.userId}>
+            <ProgressRow label={person.userId === me ? `${person.name} (you)` : person.name} meta={about(person)} person={person} target={contest.targetQty}>
+              {onRemove && (
+                <button type="button" className="contest-remove" aria-label={`Remove ${person.name} from the contest`} title="Remove" onClick={() => onRemove(person)}>
+                  <X aria-hidden="true" size={16} />
+                </button>
+              )}
+            </ProgressRow>
+          </li>
+        ))}
       </ul>
     </section>
   )

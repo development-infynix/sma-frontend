@@ -24,6 +24,8 @@ export type ContestSummary = {
   targetQty: number
   startDate: string
   endDate: string
+  /** The last day to participate. */
+  joinBy: string
   description: string
   /** The product; null: none. */
   image: { url: string; name: string } | null
@@ -39,7 +41,13 @@ export type ContestSummary = {
   canManage: boolean
   /** Not checked yet: at the reader's salons, or their own. */
   waiting: number
-  /** The reader's own count now; null: they do not take part. */
+  /** How many have joined. */
+  joined: number
+  /** The reader; null: never joined, or left. */
+  me: 'joined' | 'removed' | null
+  canJoin: boolean
+  canLeave: boolean
+  /** The reader's own count now; null: they have not joined. */
   mine: Progress | null
 }
 
@@ -61,6 +69,8 @@ export type ContestEntry = {
 }
 export type Contest = ContestSummary & {
   participants: ContestParticipant[]
+  /** Those the host removed; only for whoever manages it. */
+  removed: ContestPerson[]
   /** Waiting ones first, then newest. */
   entries: ContestEntry[]
   /** What the reader may send in now. */
@@ -74,6 +84,7 @@ export type ContestInput = {
   targetQty: number
   startDate: string
   endDate: string
+  joinBy: string
   points: number | null
   description: string
   salonIds: string[]
@@ -127,6 +138,25 @@ export function saveContestImage(id: string, file: File): Promise<Contest> {
 
 export function removeContestImage(id: string): Promise<Contest> {
   return requestData<Contest>(`/contests/${id}/image`, { method: 'DELETE' })
+}
+
+export function joinContest(id: string): Promise<Contest> {
+  return requestData<Contest>(`/contests/${id}/join`, json('POST'))
+}
+
+/** Until the reader submits work. */
+export function leaveContest(id: string): Promise<Contest> {
+  return requestData<Contest>(`/contests/${id}/join`, { method: 'DELETE' })
+}
+
+/** Whoever manages it. */
+export function removeParticipant(id: string, userId: string): Promise<Contest> {
+  return requestData<Contest>(`/contests/${id}/participants/${userId}`, { method: 'DELETE' })
+}
+
+/** Someone who was removed. */
+export function addParticipantBack(id: string, userId: string): Promise<Contest> {
+  return requestData<Contest>(`/contests/${id}/participants/${userId}`, json('POST'))
 }
 
 export function endContest(id: string): Promise<Contest> {

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Contest, ContestEntry, ContestParticipant } from '@/api/contests'
@@ -15,6 +15,10 @@ const api = vi.hoisted(() => ({
   saveContest: vi.fn(),
   saveContestImage: vi.fn(),
   removeContestImage: vi.fn(),
+  joinContest: vi.fn(),
+  leaveContest: vi.fn(),
+  removeParticipant: vi.fn(),
+  addParticipantBack: vi.fn(),
   endContest: vi.fn(),
   deleteContest: vi.fn(),
   submitWork: vi.fn(),
@@ -39,14 +43,14 @@ const entry = (id: string, changes: Partial<ContestEntry> = {}): ContestEntry =>
 })
 const contest: Contest = {
   id: 'k1', title: 'Keratin month', kind: 'service', item: 'Keratin treatment', targetQty: 3,
-  startDate: addDays(today, -5), endDate: addDays(today, 20), description: '', image: null, status: 'live', points: 50, ownPoints: 50, salonIds: [], salonNames: [],
-  createdBy: 'Rahul Menon', canManage: true, waiting: 2, mine: null,
+  startDate: addDays(today, -5), endDate: addDays(today, 20), joinBy: addDays(today, 3), description: '', image: null, status: 'live', points: 50, ownPoints: 50, salonIds: [], salonNames: [],
+  createdBy: 'Rahul Menon', canManage: true, waiting: 2, mine: null, joined: 2, me: null, canJoin: false, canLeave: false, removed: [],
   participants: [nisha, arun], entries: [entry('e1'), entry('e2', { qty: 2 }), entry('e3', { userId: 'st2', userName: 'Arun Das', status: 'verified', verifiedBy: 'Rahul Menon' })],
   submit: { open: false, days: [today], photoRequired: true, billRequired: true },
 }
 const me: ContestParticipant = { userId: 'me', name: 'Me', role: 'staff', salonId: 's1', salonName: 'Edappally', progress: progress(1, 0), earned: null }
 const mine: Contest = {
-  ...contest, canManage: false, waiting: 1, mine: progress(1, 0), participants: [me],
+  ...contest, canManage: false, waiting: 1, mine: progress(1, 0), me: 'joined', joined: 2, participants: [nisha, me],
   entries: [entry('e9', { userId: 'me', userName: 'Me', canDelete: true })], submit: { ...contest.submit, open: true, days: [today, addDays(today, -1)] },
 }
 
@@ -56,7 +60,7 @@ async function open(role: Role, item: Contest) {
   const user = userEvent.setup()
   render(<ContestsPage actor={actor(role)} salons={salons} />)
   await user.click(await screen.findByRole('button', { name: /Keratin month/ }))
-  await screen.findByText('Who takes part')
+  await screen.findByText('Who can participate')
   return { user, drawer: within(screen.getByRole('dialog')) }
 }
 const confirm = async (user: ReturnType<typeof userEvent.setup>, name: string) =>
@@ -109,12 +113,18 @@ describe('Contests', () => {
     await user.click(screen.getByRole('button', { name: 'New contest' }))
     await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'Shampoo week')
     const create = screen.getByRole('button', { name: 'Create' })
+    const joinBy = screen.getByLabelText('Last day to participate')
     await user.click(screen.getByRole('radio', { name: /Product/ }))
     await user.type(screen.getByRole('textbox', { name: 'Product' }), 'Argan shampoo')
     await user.type(screen.getByRole('textbox', { name: 'Target for each person' }), '0')
     expect(screen.getByRole('alert').textContent).toMatch(/from 1 to 9999/)
     await user.clear(screen.getByRole('textbox', { name: 'Target for each person' }))
     await user.type(screen.getByRole('textbox', { name: 'Target for each person' }), '10')
+    expect(create.hasAttribute('disabled')).toBe(true) // the host must choose it
+    fireEvent.input(joinBy, { target: { value: addDays(today, 31) } })
+    expect(screen.getByText('It must be on or before the day the contest ends.')).toBeTruthy()
+    expect(create.hasAttribute('disabled')).toBe(true)
+    fireEvent.input(joinBy, { target: { value: addDays(today, 7) } })
     expect(create.hasAttribute('disabled')).toBe(false)
     await user.click(screen.getByRole('checkbox', { name: 'All salons, new ones too' }))
     expect(create.hasAttribute('disabled')).toBe(true)
@@ -126,13 +136,13 @@ describe('Contests', () => {
     await user.click(create)
     expect(api.saveContest).toHaveBeenCalledWith({
       title: 'Shampoo week', kind: 'product', item: 'Argan shampoo', targetQty: 10,
-      startDate: today, endDate: addDays(today, 30), points: 75, description: '', salonIds: ['s2'],
+      startDate: today, endDate: addDays(today, 30), joinBy: addDays(today, 7), points: 75, description: '', salonIds: ['s2'],
     }, undefined)
     await waitFor(() => expect(api.listContests).toHaveBeenCalledTimes(2))
   })
 
   it('a product may have an image: added, removed, and never asked for a service', async () => {
-    const product: Contest = { ...contest, kind: 'product', item: 'Argan shampoo', image: { url: '/api/v1/files/p.png', name: 'p.png' }, entries: [] }
+    const product: Contest = { ...contest, kind: 'product', item: 'Argan shampoo', image: { url: '/api/v1/files/p.png', name: 'p.png' }, entries: [], participants: [], joined: 0 }
     const { user, drawer } = await open('admin', product)
     expect(drawer.getByRole('img', { name: 'Argan shampoo' })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Edit' }))
@@ -201,11 +211,59 @@ describe('Contests', () => {
 
   it('shows everyone taking part and who has reached the target', async () => {
     const { drawer } = await open('admin', contest)
-    const people = within(drawer.getByRole('region', { name: /Taking part/ })).getAllByRole('listitem')
+    const people = within(drawer.getByRole('region', { name: /Participants/ })).getAllByRole('listitem')
     expect(people.map((row) => row.textContent)).toEqual([
       'Nisha BabuEdappally3 of 32 waiting to be checked',
       'Arun DasKakkanad3 of 3Target reached · +50 pts',
     ])
+  })
+
+  it('staff join from the card or the drawer, and can leave until they submit work', async () => {
+    const fresh: Contest = { ...mine, me: null, mine: null, canJoin: true, joined: 1, participants: [nisha], entries: [], waiting: 0, submit: { ...mine.submit, open: false } }
+    const inIt: Contest = { ...fresh, me: 'joined', canJoin: false, canLeave: true, joined: 2, mine: progress(0, 0), participants: [nisha, me], submit: mine.submit }
+    api.listContests.mockResolvedValue({ items: [fresh], hasMore: false, canCreate: false })
+    api.getContest.mockResolvedValue(inIt)
+    api.joinContest.mockResolvedValue(inIt)
+    const user = userEvent.setup()
+    render(<ContestsPage actor={actor('staff')} salons={salons} />)
+    await user.click(await screen.findByRole('button', { name: 'Participate in Keratin month' }))
+    expect(api.joinContest).toHaveBeenCalledWith('k1')
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Participate/ })).toBeNull())
+    await user.click(screen.getByRole('button', { name: /Keratin month/ }))
+    const drawer = within(screen.getByRole('dialog'))
+    const people = within(await drawer.findByRole('region', { name: /Participants/ }))
+    expect(people.getByText('Me (you)')).toBeTruthy()
+    expect(people.getByText('Nisha Babu')).toBeTruthy() // the others too
+    expect(people.queryByRole('button')).toBeNull()
+    api.leaveContest.mockResolvedValue(fresh)
+    await user.click(drawer.getByRole('button', { name: 'Leave' }))
+    await confirm(user, 'Leave')
+    await user.click(await drawer.findByRole('button', { name: 'Participate' }))
+    expect(api.joinContest).toHaveBeenCalledTimes(2)
+    expect(await drawer.findByRole('button', { name: 'Submit work' })).toBeTruthy()
+  })
+
+  it('says why someone cannot join', async () => {
+    const shut: Contest = { ...mine, me: null, mine: null, participants: [nisha], entries: [], submit: { ...mine.submit, open: false } }
+    const { drawer } = await open('staff', shut)
+    expect(drawer.getByText(/^Participation closed on/)).toBeTruthy()
+    cleanup()
+    const { drawer: removed } = await open('staff', { ...shut, me: 'removed' })
+    expect(removed.getByText(/The host removed you/)).toBeTruthy()
+  })
+
+  it('the host removes a participant after asking, and adds them back', async () => {
+    const { user, drawer } = await open('admin', contest)
+    const { progress: _, earned: __, ...person } = nisha
+    api.removeParticipant.mockResolvedValue({ ...contest, participants: [arun], removed: [person], joined: 1 })
+    await user.click(drawer.getByRole('button', { name: 'Remove Nisha Babu from the contest' }))
+    expect(api.removeParticipant).not.toHaveBeenCalled()
+    await confirm(user, 'Remove')
+    expect(api.removeParticipant).toHaveBeenCalledWith('k1', 'st1')
+    api.addParticipantBack.mockResolvedValue(contest)
+    await user.click(await drawer.findByRole('button', { name: 'Add Nisha Babu back' }))
+    expect(api.addParticipantBack).toHaveBeenCalledWith('k1', 'st1')
+    await waitFor(() => expect(drawer.queryByText('Removed')).toBeNull())
   })
 
   it('staff submit their own work once it has its proof', async () => {

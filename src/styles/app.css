@@ -10401,6 +10401,63 @@ button.reward-alloc__card:focus-visible {
   cursor: pointer;
 }
 
+/* Participate sits on the card, beside its button rather than inside it. */
+.contest-card {
+  position: relative;
+}
+
+.contest-card[data-join] > .role-card {
+  padding-bottom: calc(var(--space-6) + 40px + var(--space-3));
+  transform: none;
+}
+
+.contest-card .contest-card__join {
+  position: absolute;
+  right: var(--space-6);
+  bottom: var(--space-6);
+  left: var(--space-6);
+  height: 40px;
+}
+
+.contest-person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+/* The count keeps to the right edge, next to the button. */
+.contest-progress__top > .reward-row__text {
+  flex: 1;
+}
+
+.contest-remove {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin: -6px -8px -6px 0;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.contest-remove:hover {
+  background: var(--line);
+  color: var(--danger-face);
+}
+
+.contest-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
 /* The product's picture beside what the contest is for. */
 .contest-what {
   display: flex;
