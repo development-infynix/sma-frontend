@@ -16,7 +16,7 @@ import { WEEKDAYS } from './text'
 
 type Props = { isAdmin: boolean; salons: SalonSummary[]; onClose: () => void; onSaved: (saved: Contest) => void }
 
-/** Admin and cluster managers: a new contest (`editing` true), or an edited one. */
+/** Whoever hosts: a new contest (`editing` true), or an edited one. */
 export function ContestFormDrawer({ editing, ...props }: Props & { editing: Contest | true | null }) {
   const [busy, setBusy] = useState(false)
   // Keep showing the last one while the drawer animates closed.

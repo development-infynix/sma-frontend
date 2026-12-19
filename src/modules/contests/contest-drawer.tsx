@@ -75,7 +75,6 @@ export function ContestDrawer({ id, ...props }: Props & { id: string | null }) {
         ) : submitting ? (
           <SubmitForm
             contest={loaded.data}
-            userId={props.actor.id}
             onBusyChange={setBusy}
             onCancel={() => setSubmitting(false)}
             onSaved={(saved) => {
@@ -111,7 +110,7 @@ function Details({ contest, actor, onClose, onChanged, onEdit, onDeleted, onSubm
   const toCheck = organises ? contest.entries.filter((entry) => entry.status === 'pending') : []
   const sent = organises ? contest.entries.filter((entry) => entry.status !== 'pending') : contest.entries
   const running = contest.status === 'live' || contest.status === 'upcoming'
-  const maySubmit = contest.submit.people.length > 0
+  const maySubmit = contest.submit.open
 
   async function confirm() {
     switch (asking.what) {
@@ -321,7 +320,6 @@ function People({ people, contest }: { people: ContestParticipant[]; contest: Co
 function Entry({ entry, named, onRemove, children }: { entry: ContestEntry; named: boolean; onRemove?: () => void; children?: ReactNode }) {
   const meta = [
     named ? entry.salonName : null,
-    entry.submittedBy ? `submitted by ${entry.submittedBy}` : null,
     entry.verifiedBy ? `checked by ${entry.verifiedBy}` : null,
   ].filter(Boolean)
   return (

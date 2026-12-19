@@ -13,17 +13,14 @@ const MAX_PHOTOS = 3
 const MAX_BYTES = 10 * 1024 * 1024
 type Shot = { file: File; url: string }
 
-/** Work done for a contest, with its proof: one's own, or someone else's where admin allows it. */
-export function SubmitForm({ contest, userId, onBusyChange, onCancel, onSaved }: {
+/** One's own work for a contest, with its proof. */
+export function SubmitForm({ contest, onBusyChange, onCancel, onSaved }: {
   contest: Contest
-  userId: string
   onBusyChange: (busy: boolean) => void
   onCancel: () => void
   onSaved: (saved: Contest) => void
 }) {
-  const { people, days, photoRequired, billRequired } = contest.submit
-  const self = people.some((person) => person.userId === userId)
-  const [person, setPerson] = useState(self ? userId : people.length === 1 ? people[0]!.userId : '')
+  const { days, photoRequired, billRequired } = contest.submit
   const [date, setDate] = useState(days[0] ?? '')
   const [qty, setQty] = useState('1')
   const [note, setNote] = useState('')
@@ -35,13 +32,9 @@ export function SubmitForm({ contest, userId, onBusyChange, onCancel, onSaved }:
   useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), [])
 
   const today = todayInKolkata()
-  const personOptions = people.map((each) => ({
-    value: each.userId,
-    label: each.userId === userId ? 'Myself' : contest.salonIds.length === 1 || self ? each.name : `${each.name}, ${each.salonName}`,
-  }))
   const dayOptions = days.map((day) => ({ value: day, label: day === today ? `Today, ${formatDay(day)}` : formatDay(day) }))
   const count = /^\d{1,2}$/.test(qty.trim()) && Number(qty) >= 1 && Number(qty) <= 50 ? Number(qty) : null
-  const ready = person !== '' && date !== '' && count !== null && (!photoRequired || shots.length > 0) && (!billRequired || note.trim() !== '')
+  const ready = date !== '' && count !== null && (!photoRequired || shots.length > 0) && (!billRequired || note.trim() !== '')
 
   function add(files: FileList | null) {
     const chosen = [...(files ?? [])]
@@ -59,7 +52,7 @@ export function SubmitForm({ contest, userId, onBusyChange, onCancel, onSaved }:
     onBusyChange(true)
     setError(null)
     try {
-      const saved = await submitWork(contest.id, { userId: person, date, qty: count, note: note.trim(), photos: shots.map((shot) => shot.file) })
+      const saved = await submitWork(contest.id, { date, qty: count, note: note.trim(), photos: shots.map((shot) => shot.file) })
       toast.success('Work submitted', { description: 'It counts for points once it is verified.' })
       onBusyChange(false)
       onSaved(saved)
@@ -75,15 +68,16 @@ export function SubmitForm({ contest, userId, onBusyChange, onCancel, onSaved }:
       <div className="user-form__body">
         {error && <p className="user-form__error" role="alert">{error}</p>}
         <p className="event-form__hint">{contest.title} · {contest.item}</p>
-        {(!self || people.length > 1) && (
-          <Field name="person">
-            <FieldLabel>Whose work</FieldLabel>
-            <Choice label="Whose work" placeholder="Choose a person" options={personOptions} value={person} disabled={pending} onChange={setPerson} />
-          </Field>
-        )}
         <Field name="date">
           <FieldLabel>Day</FieldLabel>
-          <Choice label="Day" placeholder="Choose a day" options={dayOptions} value={date} disabled={pending} onChange={setDate} />
+          <Select items={dayOptions} value={date} onValueChange={(next) => { if (next) setDate(next) }}>
+            <SelectTrigger className="input sales-select" aria-label="Day" disabled={pending}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="clients-filter__menu">
+              {dayOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </Field>
         <Field name="qty">
           <FieldLabel>Quantity</FieldLabel>
@@ -133,25 +127,5 @@ export function SubmitForm({ contest, userId, onBusyChange, onCancel, onSaved }:
         </Button>
       </div>
     </form>
-  )
-}
-
-function Choice({ label, placeholder, options, value, disabled, onChange }: {
-  label: string
-  placeholder: string
-  options: Array<{ value: string; label: string }>
-  value: string
-  disabled: boolean
-  onChange: (value: string) => void
-}) {
-  return (
-    <Select items={options} value={value || null} onValueChange={(next) => { if (next) onChange(next) }}>
-      <SelectTrigger className="input sales-select" aria-label={label} disabled={disabled}>
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent className="clients-filter__menu">
-        {options.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
-      </SelectContent>
-    </Select>
   )
 }

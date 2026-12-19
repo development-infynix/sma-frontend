@@ -34,7 +34,7 @@ const pocket = (count: number, verified: number, target = 3) => ({
 const nisha: ContestParticipant = { userId: 'st1', name: 'Nisha Babu', role: 'staff', salonId: 's1', salonName: 'Edappally', pockets: [pocket(3, 1)] }
 const arun: ContestParticipant = { userId: 'st2', name: 'Arun Das', role: 'staff', salonId: 's2', salonName: 'Kakkanad', pockets: [pocket(3, 3)] }
 const entry = (id: string, changes: Partial<ContestEntry> = {}): ContestEntry => ({
-  id, userId: 'st1', userName: 'Nisha Babu', salonName: 'Edappally', submittedBy: null, date: today, qty: 1, note: 'B-104', status: 'pending',
+  id, userId: 'st1', userName: 'Nisha Babu', salonName: 'Edappally', date: today, qty: 1, note: 'B-104', status: 'pending',
   verifiedBy: null, verifiedAt: null, photos: [{ url: `/api/v1/files/${id}.png`, name: `${id}.png` }], canDelete: false, ...changes,
 })
 const contest: Contest = {
@@ -42,16 +42,16 @@ const contest: Contest = {
   startDate: addDays(today, -5), endDate: addDays(today, 20), description: '', status: 'live', points: 50, ownPoints: 50, salonIds: [], salonNames: [],
   createdBy: 'Rahul Menon', canManage: true, waiting: 2, mine: null,
   participants: [nisha, arun], entries: [entry('e1'), entry('e2', { qty: 2 }), entry('e3', { userId: 'st2', userName: 'Arun Das', status: 'verified', verifiedBy: 'Rahul Menon' })],
-  submit: { people: [], days: [today], photoRequired: true, billRequired: true },
+  submit: { open: false, days: [today], photoRequired: true, billRequired: true },
 }
 const me: ContestParticipant = { userId: 'me', name: 'Me', role: 'staff', salonId: 's1', salonName: 'Edappally', pockets: [pocket(1, 0)] }
 const mine: Contest = {
   ...contest, canManage: false, waiting: 1, mine: pocket(1, 0), participants: [me],
-  entries: [entry('e9', { userId: 'me', userName: 'Me', canDelete: true })], submit: { ...contest.submit, people: [me], days: [today, addDays(today, -1)] },
+  entries: [entry('e9', { userId: 'me', userName: 'Me', canDelete: true })], submit: { ...contest.submit, open: true, days: [today, addDays(today, -1)] },
 }
 
 async function open(role: Role, item: Contest) {
-  api.listContests.mockResolvedValue({ items: [item], hasMore: false })
+  api.listContests.mockResolvedValue({ items: [item], hasMore: false, canCreate: true })
   api.getContest.mockResolvedValue(item)
   const user = userEvent.setup()
   render(<ContestsPage actor={actor(role)} salons={salons} />)
@@ -65,22 +65,23 @@ const confirm = async (user: ReturnType<typeof userEvent.setup>, name: string) =
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
-  api.listContests.mockResolvedValue({ items: [], hasMore: false })
+  api.listContests.mockResolvedValue({ items: [], hasMore: false, canCreate: true })
   api.getMyContests.mockResolvedValue({ month: today.slice(0, 7), points: 120, hits: 2, waiting: 1 })
   api.getPointsRules.mockResolvedValue({ applications: { contests: { on: true, points: 40 } } })
-  api.getContestSettings.mockResolvedValue({ managersSubmit: false, clusterSubmit: false, photoRequired: true, billRequired: true })
+  api.getContestSettings.mockResolvedValue({ clusterHost: false, managersHost: false, photoRequired: true, billRequired: true })
   URL.createObjectURL = vi.fn(() => 'blob:shot')
   URL.revokeObjectURL = vi.fn()
 })
 
 describe('Contests', () => {
-  it('organisers create and admin alone has settings; those taking part see their month', async () => {
+  it('whoever may host creates, and admin alone has settings; those taking part see their month', async () => {
     const view = render(<ContestsPage actor={actor('cluster')} salons={salons} />)
     expect(await screen.findByText('No contests running. Create one to get started.')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'New contest' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'New contest' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Contest settings' })).toBeNull()
     expect(api.getMyContests).not.toHaveBeenCalled()
     view.unmount()
+    api.listContests.mockResolvedValue({ items: [], hasMore: false, canCreate: false })
     render(<ContestsPage actor={actor('staff')} salons={salons} />)
     expect(await screen.findByText('120')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'New contest' })).toBeNull()
@@ -186,20 +187,23 @@ describe('Contests', () => {
     await user.type(qty, '2')
     api.submitWork.mockResolvedValue({ ...mine, participants: [{ ...me, pockets: [pocket(3, 0)] }] })
     await user.click(send)
-    expect(api.submitWork).toHaveBeenCalledWith('k1', { userId: 'me', date: today, qty: 2, note: 'B-200', photos: [photo] })
+    expect(api.submitWork).toHaveBeenCalledWith('k1', { date: today, qty: 2, note: 'B-200', photos: [photo] })
     expect((await drawer.findByRole('region', { name: 'My progress' })).textContent).toContain('3 of 3')
     expect(api.getMyContests).toHaveBeenCalledTimes(2)
   })
 
-  it('whoever may submit for others chooses whose work it is', async () => {
-    const { user, drawer } = await open('manager', { ...mine, mine: null, participants: [nisha], submit: { people: [nisha, arun], days: [today], photoRequired: false, billRequired: false } })
-    await user.click(drawer.getByRole('button', { name: 'Submit work' }))
-    expect(drawer.getByRole('button', { name: 'Submit' }).hasAttribute('disabled')).toBe(true)
-    await user.click(drawer.getByRole('combobox', { name: 'Whose work' }))
-    await user.click(await screen.findByRole('option', { name: /Nisha Babu/ }))
-    api.submitWork.mockResolvedValue(mine)
-    await user.click(drawer.getByRole('button', { name: 'Submit' }))
-    expect(api.submitWork).toHaveBeenCalledWith('k1', { userId: 'st1', date: today, qty: 1, note: '', photos: [] })
+  it('a cluster manager admin has not allowed only checks; a salon manager who may host creates', async () => {
+    api.listContests.mockResolvedValue({ items: [], hasMore: false, canCreate: false })
+    const view = render(<ContestsPage actor={actor('cluster')} salons={salons} />)
+    expect(await screen.findByText('No contests running.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'New contest' })).toBeNull()
+    view.unmount()
+    api.listContests.mockResolvedValue({ items: [], hasMore: false, canCreate: true })
+    const user = userEvent.setup()
+    render(<ContestsPage actor={actor('manager')} salons={salons.slice(0, 1)} />)
+    await user.click(await screen.findByRole('button', { name: 'New contest' }))
+    expect((await screen.findByRole('checkbox', { name: 'Edappally' }) as HTMLInputElement).checked).toBe(true)
+    expect(screen.queryByRole('checkbox', { name: /All/ })).toBeNull()
   })
 
   it('takes back work that still waits', async () => {
@@ -219,21 +223,21 @@ describe('Contests', () => {
     await waitFor(() => expect(drawer.queryByRole('button', { name: 'End now' })).toBeNull())
     expect(drawer.queryByRole('button', { name: 'Edit' })).toBeNull()
     api.deleteContest.mockResolvedValue({ id: 'k1' })
-    api.listContests.mockResolvedValue({ items: [], hasMore: false })
+    api.listContests.mockResolvedValue({ items: [], hasMore: false, canCreate: true })
     await user.click(drawer.getByRole('button', { name: 'Delete' }))
     await confirm(user, 'Delete')
     expect(await screen.findByText('No contests running. Create one to get started.')).toBeTruthy()
     expect(api.listContests).toHaveBeenCalledTimes(2)
   })
 
-  it('admin sets who submits for others and the proof needed', async () => {
+  it('admin sets who can host and the proof needed', async () => {
     const user = userEvent.setup()
     render(<ContestsPage actor={actor('admin')} salons={salons} />)
     await user.click(screen.getByRole('button', { name: 'Contest settings' }))
-    await user.click(await screen.findByRole('switch', { name: 'Salon managers submit for their staff' }))
+    await user.click(await screen.findByRole('switch', { name: 'Salon managers' }))
     await user.click(screen.getByRole('switch', { name: 'Photo required' }))
     api.saveContestSettings.mockResolvedValue({})
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(api.saveContestSettings).toHaveBeenCalledWith({ managersSubmit: true, clusterSubmit: false, photoRequired: false, billRequired: true })
+    expect(api.saveContestSettings).toHaveBeenCalledWith({ clusterHost: false, managersHost: true, photoRequired: false, billRequired: true })
   })
 })

@@ -3,7 +3,7 @@ import { Button } from '@ui-sdk/react/button'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@ui-sdk/react/select'
 import { ChevronDown, ListFilter, Plus } from 'lucide-react'
 import { MdSettings } from 'react-icons/md'
-import { getMyContests, listContests, type Contest, type ContestSummary, type ContestView } from '@/api/contests'
+import { getMyContests, listContests, type Contest, type ContestList, type ContestSummary, type ContestView } from '@/api/contests'
 import { pointsLabel } from '@/api/points'
 import { ApiError, type Actor, type SalonSummary } from '@/api/session'
 import { EmptyState } from '@/defaultcomponents/empty-state'
@@ -19,11 +19,10 @@ import { Bar, ContestPill, targetText } from './text'
 
 const VIEWS: readonly ContestView[] = ['live', 'all']
 const VIEW_LABELS: Record<ContestView, string> = { live: 'Live', all: 'All' }
-type Loaded = { items: ContestSummary[]; hasMore: boolean }
 
 /**
- * Contests (backend docs/contests.md): admin and cluster managers run them and check the work;
- * staff, and salon managers in product contests, send in their own.
+ * Contests (backend docs/contests.md): admin hosts them, and cluster and salon managers where admin
+ * allows it; admin and cluster managers check the work; staff, and salon managers in product contests, send in their own.
  */
 export function ContestsPage({ actor, salons }: { actor: Actor; salons: SalonSummary[] }) {
   const [view, setView] = useStoredTab('contests:tab', VIEWS)
@@ -34,8 +33,11 @@ export function ContestsPage({ actor, salons }: { actor: Actor; salons: SalonSum
   // Counts up when the list on screen must be read again.
   const [version, setVersion] = useState(0)
   const reload = () => setVersion((count) => count + 1)
-  const list = useLoad<Loaded>(`${view}:${version}`, () => listContests(view))
+  const list = useLoad<ContestList>(`${view}:${version}`, () => listContests(view))
   const organises = actor.role === 'admin' || actor.role === 'cluster'
+  // Kept while the list loads again, so the button stays.
+  const [canCreate, setCanCreate] = useState(actor.role === 'admin')
+  if (list.data && list.data.canCreate !== canCreate) setCanCreate(list.data.canCreate)
   const [changes, setChanges] = useState(0)
   const month = useLoad(organises || !salons.length ? null : `mine:${changes}`, getMyContests)
   if (actor.role !== 'admin' && salons.length === 0) return <NoSalons />
@@ -51,7 +53,7 @@ export function ContestsPage({ actor, salons }: { actor: Actor; salons: SalonSum
     <section className="settings-tabs checklists-page" aria-label="Contests">
       <div className="settings-tabs__bar checklists-bar">
         <div className="settings-tabs__actions checklists-actions">
-          {organises && (
+          {canCreate && (
             <Button className="btn settings-tabs__action" data-variant="primary" aria-label="New contest" title="New contest" onClick={() => setEditing(true)}>
               <Plus aria-hidden="true" size={18} />
               <span className="settings-tabs__action-label">New contest</span>
@@ -77,6 +79,7 @@ export function ContestsPage({ actor, salons }: { actor: Actor; salons: SalonSum
           key={view}
           view={view}
           organises={organises}
+          canCreate={canCreate}
           loaded={list}
           onShowAll={() => setView('all')}
           onOpen={setSelected}
@@ -97,7 +100,7 @@ export function ContestsPage({ actor, salons }: { actor: Actor; salons: SalonSum
         }}
       />
       {actor.role === 'admin' && <SettingsDrawer open={settings} onClose={() => setSettings(false)} />}
-      {organises && (
+      {actor.role !== 'staff' && (
         <ContestFormDrawer
           editing={editing}
           isAdmin={actor.role === 'admin'}
@@ -133,10 +136,11 @@ function ViewFilter({ value, onChange }: { value: ContestView; onChange: (view: 
   )
 }
 
-function Cards({ view, organises, loaded, onShowAll, onOpen }: {
+function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen }: {
   view: ContestView
   organises: boolean
-  loaded: { data?: Loaded; error?: string; set: (data: Loaded) => void }
+  canCreate: boolean
+  loaded: { data?: ContestList; error?: string; set: (data: ContestList) => void }
   onShowAll: () => void
   onOpen: (id: string) => void
 }) {
@@ -148,7 +152,7 @@ function Cards({ view, organises, loaded, onShowAll, onOpen }: {
     return (
       <div className="deep-clean__empty">
         <div>
-          <EmptyState message={view === 'all' ? 'No contests yet.' : organises ? 'No contests running. Create one to get started.' : 'No contests running.'} />
+          <EmptyState message={view === 'all' ? 'No contests yet.' : canCreate ? 'No contests running. Create one to get started.' : 'No contests running.'} />
           {view === 'live' && <Button className="btn" data-variant="secondary" onClick={onShowAll}>View all</Button>}
         </div>
       </div>
@@ -160,7 +164,7 @@ function Cards({ view, organises, loaded, onShowAll, onOpen }: {
     setMore({ loading: true, error: null })
     try {
       const page = await listContests(view, Math.round(data.items.length / 60) + 1)
-      loaded.set({ items: [...data.items, ...page.items], hasMore: page.hasMore })
+      loaded.set({ ...data, items: [...data.items, ...page.items], hasMore: page.hasMore })
       setMore({ loading: false, error: null })
     } catch (caught) {
       setMore({ loading: false, error: caught instanceof ApiError ? caught.message : 'Could not load more.' })

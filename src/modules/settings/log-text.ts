@@ -23,8 +23,8 @@ const fieldNames: Record<string, string> = {
   closeTime: 'Closing time',
   menusOn: 'Turned on',
   menusOff: 'Turned off',
-  managersSubmit: 'Salon managers submit for their staff',
-  clusterSubmit: 'Cluster managers submit for their salons',
+  clusterHost: 'Cluster managers can host contests',
+  managersHost: 'Salon managers can host contests',
   photoRequired: 'Photo required',
   billRequired: 'Bill number or note required',
 }

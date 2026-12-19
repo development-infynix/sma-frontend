@@ -57,8 +57,6 @@ export type ContestEntry = {
   userId: string
   userName: string
   salonName: string
-  /** Set when someone else sent it in for them. */
-  submittedBy: string | null
   date: string
   qty: number
   note: string
@@ -73,7 +71,7 @@ export type Contest = ContestSummary & {
   /** Waiting ones first, then newest. */
   entries: ContestEntry[]
   /** What the reader may send in now. */
-  submit: { people: ContestPerson[]; days: string[]; photoRequired: boolean; billRequired: boolean }
+  submit: { open: boolean; days: string[]; photoRequired: boolean; billRequired: boolean }
 }
 
 export type ContestInput = {
@@ -90,15 +88,18 @@ export type ContestInput = {
   salonIds: string[]
 }
 
-export type ContestSettings = { managersSubmit: boolean; clusterSubmit: boolean; photoRequired: boolean; billRequired: boolean }
+/** `clusterHost`, `managersHost`: they may create contests for their salons. */
+export type ContestSettings = { clusterHost: boolean; managersHost: boolean; photoRequired: boolean; billRequired: boolean }
 /** The reader's own month. */
 export type MyContests = { month: string; points: number; hits: number; waiting: number }
 export type ContestView = 'live' | 'all'
 
 const json = (method: string, body: unknown = {}) => ({ method, body: JSON.stringify(body) })
 
+export type ContestList = { items: ContestSummary[]; hasMore: boolean; canCreate: boolean }
+
 /** live: running or still to come, soonest first; all: newest first, a page at a time. */
-export function listContests(view: ContestView, page = 1): Promise<{ items: ContestSummary[]; hasMore: boolean }> {
+export function listContests(view: ContestView, page = 1): Promise<ContestList> {
   return requestData(`/contests?view=${view}&page=${page}`)
 }
 
@@ -135,9 +136,8 @@ export function deleteContest(id: string): Promise<{ id: string }> {
 }
 
 /** Up to 3 photos: JPEG, PNG or WebP, at most 10 MB each. */
-export function submitWork(id: string, work: { userId: string; date: string; qty: number; note: string; photos: File[] }): Promise<Contest> {
+export function submitWork(id: string, work: { date: string; qty: number; note: string; photos: File[] }): Promise<Contest> {
   const form = new FormData()
-  form.append('userId', work.userId)
   form.append('date', work.date)
   form.append('qty', String(work.qty))
   form.append('note', work.note)

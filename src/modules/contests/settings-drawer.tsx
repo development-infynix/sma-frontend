@@ -12,19 +12,19 @@ import { useLoad } from '@/lib/use-load'
 type Rule = { key: keyof ContestSettings; name: string; on: string; off: string }
 const GROUPS: Array<{ title: string; rules: Rule[] }> = [
   {
-    title: 'Submitting for others',
+    title: 'Who can host contests',
     rules: [
       {
-        key: 'managersSubmit',
-        name: 'Salon managers submit for their staff',
-        on: 'A salon manager can submit work for the staff of their salon.',
-        off: 'Salon managers submit only their own work, in product contests.',
+        key: 'clusterHost',
+        name: 'Cluster managers',
+        on: 'Cluster managers can create contests for their own salons.',
+        off: 'Cluster managers check the work, but cannot create contests.',
       },
       {
-        key: 'clusterSubmit',
-        name: 'Cluster managers submit for their salons',
-        on: 'A cluster manager can submit work for anyone taking part at their salons.',
-        off: 'Cluster managers only check the work.',
+        key: 'managersHost',
+        name: 'Salon managers',
+        on: 'Salon managers can create contests for their own salon. The work is still checked by the cluster manager or admin.',
+        off: 'Salon managers cannot create contests.',
       },
     ],
   },
@@ -37,7 +37,7 @@ const GROUPS: Array<{ title: string; rules: Rule[] }> = [
   },
 ]
 
-/** Admin: who may submit work for someone else, and the proof it needs. */
+/** Admin: who may host contests, and the proof submitted work needs. */
 export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   const settings = useLoad(open ? 'settings' : null, getContestSettings)
