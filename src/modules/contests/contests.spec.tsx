@@ -87,6 +87,13 @@ describe('Contests', () => {
     expect(screen.queryByRole('button', { name: 'New contest' })).toBeNull()
   })
 
+  it('admin has New contest even when the list does not say so', async () => {
+    api.listContests.mockResolvedValue({ items: [], hasMore: false })
+    render(<ContestsPage actor={actor('admin')} salons={salons} />)
+    expect(await screen.findByText('No contests running. Create one to get started.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'New contest' })).toBeTruthy()
+  })
+
   it('the filter switches from live to all', async () => {
     const user = userEvent.setup()
     render(<ContestsPage actor={actor('admin')} salons={salons} />)

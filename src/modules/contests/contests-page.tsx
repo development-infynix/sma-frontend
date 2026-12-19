@@ -36,8 +36,10 @@ export function ContestsPage({ actor, salons }: { actor: Actor; salons: SalonSum
   const list = useLoad<ContestList>(`${view}:${version}`, () => listContests(view))
   const organises = actor.role === 'admin' || actor.role === 'cluster'
   // Kept while the list loads again, so the button stays.
-  const [canCreate, setCanCreate] = useState(actor.role === 'admin')
-  if (list.data && list.data.canCreate !== canCreate) setCanCreate(list.data.canCreate)
+  const [allowed, setAllowed] = useState(false)
+  if (list.data && Boolean(list.data.canCreate) !== allowed) setAllowed(Boolean(list.data.canCreate))
+  // Admin always may, whatever the list says.
+  const canCreate = actor.role === 'admin' || allowed
   const [changes, setChanges] = useState(0)
   const month = useLoad(organises || !salons.length ? null : `mine:${changes}`, getMyContests)
   if (actor.role !== 'admin' && salons.length === 0) return <NoSalons />
