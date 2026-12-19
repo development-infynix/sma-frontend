@@ -12,8 +12,6 @@ import { X } from 'lucide-react'
 import { savePermissions } from '@/api/permissions'
 import { ApiError } from '@/api/session'
 import {
-  ACTIVE_MENU_KEYS,
-  isDisabledMenu,
   isLocked,
   isTabKey,
   lockedReason,
@@ -43,7 +41,7 @@ function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormP
 
   const changed = on.size !== menus.length || menus.some((key) => !on.has(key))
   // Disabled menus keep their saved setting, but do not count as a menu left on.
-  const noneOn = !ACTIVE_MENU_KEYS.some((key) => on.has(key))
+  const noneOn = !MENU_KEYS.some((key) => on.has(key))
   const salesWithoutTab = on.has('sales') && tabsOf('sales').every((tab) => !on.has(tab))
 
   function toggle(key: PermissionKey, checked: boolean) {
@@ -83,12 +81,11 @@ function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormP
         <section className="drawer-card" aria-label="Menus">
           <ul className="menu-switches">
             {MENU_KEYS.map((key) => {
-              const unbuilt = isDisabledMenu(key)
-              const locked = unbuilt || isLocked(role, key)
+              const locked = isLocked(role, key)
               const tabs = tabsOf(key)
               return (
                 <li key={key} className="menu-switch-group">
-                  <div className="menu-switch" data-disabled={unbuilt || undefined}>
+                  <div className="menu-switch">
                     <span className="menu-switch__icon" aria-hidden="true">
                       <MenuGlyph menu={key} size={18} />
                     </span>
@@ -96,7 +93,7 @@ function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormP
                       <span id={`menu-${key}`}>{menuLabel(key)}</span>
                       {locked && (
                         <span id={`menu-${key}-why`} className="menu-switch__why">
-                          {unbuilt ? 'Not available yet.' : lockedReason(role, key)}
+                          {lockedReason(role, key)}
                         </span>
                       )}
                     </span>
@@ -104,7 +101,7 @@ function PermissionsForm({ role, menus, onCancel, onBusyChange, onSaved }: FormP
                       className="switch"
                       aria-labelledby={`menu-${key}`}
                       aria-describedby={locked ? `menu-${key}-why` : undefined}
-                      checked={!unbuilt && on.has(key)}
+                      checked={on.has(key)}
                       disabled={locked || pending}
                       onCheckedChange={(checked) => toggle(key, checked)}
                     >

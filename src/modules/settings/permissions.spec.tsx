@@ -47,7 +47,7 @@ describe('BR-42 Permissions tab', () => {
   it('saves the menus turned on and updates the card', async () => {
     api.savePermissions.mockResolvedValue(['sales', 'clients', 'reports'])
     const { user, drawer } = await openRole(/^Salon manager/)
-    expect(drawer.getAllByRole('switch')).toHaveLength(12)
+    expect(drawer.getAllByRole('switch')).toHaveLength(11)
     expect(drawer.getByRole('switch', { name: 'Sales & targets' }).getAttribute('aria-checked')).toBe('true')
     expect(drawer.getByRole('switch', { name: 'Targets' }).getAttribute('aria-checked')).toBe('true')
     expect(drawer.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true)
@@ -65,27 +65,6 @@ describe('BR-42 Permissions tab', () => {
     await user.click(drawer.getByRole('switch', { name: 'Sales & targets' }))
     expect(drawer.getByRole('status').textContent).toBe('Leave at least one menu on.')
     expect(drawer.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true)
-  })
-
-  it('greys out menus not built yet, shown off, and keeps their saved setting', async () => {
-    api.listPermissions.mockResolvedValue({ ...loaded, staff: ['dashboard', 'calendar'] })
-    api.savePermissions.mockResolvedValue(['dashboard', 'clients', 'calendar'])
-    const user = await openTab()
-    const card = await screen.findByRole('button', { name: /^Staff/ })
-    expect(card.textContent).toContain('1 of 9 menus on')
-    await user.click(card)
-    const drawer = within(screen.getByRole('dialog'))
-    const unbuilt = drawer.getByRole('switch', { name: 'Dashboard' })
-    await user.click(unbuilt)
-    expect(unbuilt.getAttribute('aria-checked')).toBe('false')
-    expect(drawer.getAllByText('Not available yet.')).toHaveLength(1)
-    for (const name of ['Approvals', 'Staff']) expect(drawer.queryByRole('switch', { name })).toBeNull()
-    await user.click(drawer.getByRole('switch', { name: 'Tasks & meetings' }))
-    expect(drawer.getByRole('status').textContent).toBe('Leave at least one menu on.')
-    await user.click(drawer.getByRole('switch', { name: 'Tasks & meetings' }))
-    await user.click(drawer.getByRole('switch', { name: 'Clients' }))
-    await user.click(drawer.getByRole('button', { name: 'Save' }))
-    expect(api.savePermissions).toHaveBeenCalledWith('staff', ['clients', 'calendar', 'dashboard'])
   })
 
   it('locks the checklist for staff', async () => {

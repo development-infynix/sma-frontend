@@ -388,6 +388,25 @@ This replaces the flat `--shadow-card` on shell cards and supersedes "shadows at
 - **Toast** (`src/defaultcomponents/toast.tsx` + `src/lib/toast.ts`, ui-sdk Toast): reuse it, never an inline "done" message. Call `toast.success(title, { description })` (also `.error`, `.warning`, `.info`); `<Toaster />` is mounted once in `root-layout.tsx`. Surface, 1px `--line`, radius 12, `--shadow-pop`; 380px at the bottom right (16px from the edges on phones); a status icon (success in the **primary colour**, error `--bad`, warning `--warn`), 13/700 title, 12/500 `--muted` description and a dismiss ×. Newer toasts stack in front and the stack opens on hover; swipe or × dismisses.
 - Enter 180ms, exit 140ms; never block the page.
 
+### Dashboard
+
+Admin, and cluster managers for their own salons (backend `docs/dashboard.md`); `src/modules/dashboard`, classes `.dash-*`.
+
+- **Every card states its finding** in a sentence under its title, worked out from its figures, with an icon for good,
+  watch and late. A card opens its screen with **Open**.
+- **Order:** collection beside *Needs you* and today's rings, the totals as one divided strip, then the cards that
+  explain them. On phones *Needs you* comes first.
+- **One coral panel** (the primary key's colour and bevel) holds the one large figure, the collection, over a half dial
+  with a mark at today's even pace. White there only at display size; the small text is Carbon Ink.
+- **Clay details:** icon keys and count badges are raised and fills carry the key's bevel. Dials and bars grow once on
+  load, not with reduced motion. An empty card shows its illustration.
+- **Chart colours:** `--chart-1` Signal Coral (the money, service, cash), `--chart-2` blue (product, UPI), `--chart-3`
+  ochre (card), in that order beside each other, checked for colour-blind readers in both themes. Last month and the
+  pace are greys. Status colours are for status only, always with a sign or a word.
+- **Charts** are SVG, no library: hairline grid, 2px lines, columns up to 24px, one axis. A day reads out on pointing or
+  with the arrow keys, and the same figures are in **Table**.
+- **Scrolling** is the app's: the bar stays, the area under it scrolls with the slim rounded scrollbar.
+
 ---
 
 ## 6. ui-sdk styling contract

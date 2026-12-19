@@ -15,7 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/react/tooltip'
 import { FaRegPenToSquare } from 'react-icons/fa6'
 import { Alert } from '@/defaultcomponents/alert'
 import { ThemeToggle } from '@/defaultcomponents/theme-toggle'
-import { isDisabledMenu, menuLabel, screensFor, sidebarFor, type ScreenPath } from '@/lib/menus'
+import { menuLabel, screensFor, type ScreenPath } from '@/lib/menus'
 import { getMyPoints, pointsLabel } from '@/api/points'
 import { ApiError, logout, type Actor, type Role } from '@/api/session'
 import { useLoad } from '@/lib/use-load'
@@ -48,7 +48,7 @@ function salonSummary(actor: Actor) {
   return count === 1 ? '1 salon' : `${count} salons`
 }
 
-type NavItem = { key: ReturnType<typeof screensFor>[number]; label: string; to: ScreenPath; disabled: boolean }
+type NavItem = { key: ReturnType<typeof screensFor>[number]; label: string; to: ScreenPath }
 
 type NavListProps = {
   items: NavItem[]
@@ -76,17 +76,6 @@ function NavList({ items, onNavigate, tips = false }: NavListProps) {
             <span className="shell-nav__label">{item.label}</span>
           </>
         )
-
-        // Not built yet: named, but greyed out and not a link.
-        if (item.disabled) {
-          return (
-            <li key={item.to}>
-              <span className="shell-nav__link" role="link" aria-disabled="true" title={`${item.label} is not available yet`}>
-                {content}
-              </span>
-            </li>
-          )
-        }
 
         return (
           <li key={item.to}>
@@ -136,13 +125,12 @@ export function AppShell({ actor }: AppShellProps) {
     }
   }
 
-  const items: NavItem[] = sidebarFor(actor).map((key) => ({
+  const items: NavItem[] = screensFor(actor).map((key) => ({
     key,
     label: menuLabel(key, actor.role),
     to: `/${key}`,
-    disabled: isDisabledMenu(key),
   }))
-  const current = items.find((item) => !item.disabled && item.to === pathname)
+  const current = items.find((item) => item.to === pathname)
   const pageTitle = current?.label ?? 'Salon Manager'
   const unallocated =
     (actor.role === 'manager' || actor.role === 'staff') && actor.salonIds.length === 0

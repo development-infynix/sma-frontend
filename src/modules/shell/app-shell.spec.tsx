@@ -23,6 +23,9 @@ vi.mock('@/api/users', async (importOriginal) => ({
   ...usersApi,
 }))
 
+// The dashboard has its own tests; here it only has to open.
+vi.mock('@/api/dashboard', () => ({ getDashboard: () => new Promise(() => {}) }))
+
 vi.mock('@/api/session', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/session')>()
   return { ...actual, ...apiMocks }
@@ -40,6 +43,7 @@ const expectedNavigation: Record<Role, string[]> = {
     'Staff',
   ],
   cluster: [
+    'Dashboard',
     'Sales & targets',
     'Tasks & meetings',
     'Deep clean',
@@ -48,6 +52,7 @@ const expectedNavigation: Record<Role, string[]> = {
     'Salons & Staffs',
   ],
   admin: [
+    'Dashboard',
     'Sales & targets',
     'Clients',
     'Tasks & meetings',
@@ -67,7 +72,7 @@ const defaultMenus: Record<Role, MenuKey[]> = {
   hr: ['leaves'],
   staff: ['calendar'],
   manager: ['sales', 'calendar', 'deepclean', 'contests'],
-  cluster: ['dashboard', 'sales', 'calendar', 'deepclean', 'contests'],
+  cluster: ['sales', 'calendar', 'deepclean', 'contests'],
 }
 
 function actor(role: Role, salonIds: string[] = ['salon-1'], menus = defaultMenus[role]): Actor {
@@ -116,8 +121,6 @@ describe('authenticated routes', () => {
         link.textContent?.trim(),
       )
       expect(links).toEqual(expectedNavigation[role])
-      const greyed = Array.from(nav.querySelectorAll('[aria-disabled="true"]')).map((item) => item.textContent)
-      expect(greyed).toEqual(role === 'staff' || role === 'manager' ? [] : ['Dashboard'])
     },
   )
 
@@ -170,7 +173,7 @@ describe('authenticated routes', () => {
   })
 
   it('shows only the menus turned on, and sends other screens away', async () => {
-    const router = await openRole('manager', ['salon-1'], ['sales', 'dashboard'])
+    const router = await openRole('manager', ['salon-1'], ['sales'])
     expect(router.state.location.pathname).toBe('/sales')
     const links = Array.from(screen.getByRole('navigation', { name: 'Primary navigation' }).querySelectorAll('a'))
     expect(links.map((link) => link.textContent)).toEqual(['Sales & targets', 'Rewards', 'Staff'])

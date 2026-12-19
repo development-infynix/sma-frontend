@@ -1,6 +1,6 @@
 import type { Actor, Role } from '@/api/session'
 
-/** Every sidebar menu the admin can give a role (BR-42), in display order; the ones not built yet last. */
+/** Every sidebar menu the admin can give a role (BR-42), in display order. */
 export const MENU_KEYS = [
   'sales',
   'clients',
@@ -11,18 +11,8 @@ export const MENU_KEYS = [
   'leaves',
   'deepclean',
   'contests',
-  'dashboard',
 ] as const
 export type MenuKey = (typeof MENU_KEYS)[number]
-
-/**
- * Menus not built yet: greyed out in the sidebar and in Permissions (shown off), and their pages do
- * not open. Each role's saved setting is kept. Remove a key here once its screen is built.
- */
-const DISABLED_MENUS: readonly MenuKey[] = ['dashboard']
-export const isDisabledMenu = (key: string): boolean => (DISABLED_MENUS as readonly string[]).includes(key)
-/** The menus in use: what Permissions counts. */
-export const ACTIVE_MENU_KEYS: readonly MenuKey[] = MENU_KEYS.filter((key) => !isDisabledMenu(key))
 
 /** A menu's tabs, granted separately (sales-module.md §2.4). A tab is only held with its menu. */
 export const SALES_TABS = ['sales:targets', 'sales:payments'] as const
@@ -43,9 +33,10 @@ export function tabsOf(key: MenuKey): readonly SalesTab[] {
 /**
  * Settings is one screen, not a permission: Settings for admin, Salons & Staffs for cluster managers,
  * Staff for salon managers, each with what that role may manage (BR-39). Rewards is not a permission
- * either: admin, cluster and salon managers and staff have it (HR earns no points yet).
+ * either: admin, cluster and salon managers and staff have it (HR earns no points yet). Nor is
+ * Dashboard: every admin and cluster manager has it.
  */
-export type ScreenKey = MenuKey | 'rewards' | 'settings'
+export type ScreenKey = MenuKey | 'dashboard' | 'rewards' | 'settings'
 export type ScreenPath = `/${ScreenKey}`
 
 /** The roles whose menus can be changed. */
@@ -94,8 +85,8 @@ export function lockedReason(role: MenuRole, key: PermissionKey): string {
 }
 
 const adminScreens: ScreenKey[] = [
-  'sales', 'clients', 'calendar', 'notices', 'checklists', 'deepclean', 'contests', 'reports', 'leaves', 'rewards',
-  'dashboard', 'settings',
+  'dashboard', 'sales', 'clients', 'calendar', 'notices', 'checklists', 'deepclean', 'contests', 'reports', 'leaves',
+  'rewards', 'settings',
 ]
 
 /** The order each role's usual menus appear in; any others they are given follow. */
@@ -106,9 +97,6 @@ const usualOrder: Record<MenuRole, MenuKey[]> = {
   hr: ['leaves'],
 }
 
-/** The screens still to come sit after Rewards, just before Settings. */
-const LATER: readonly MenuKey[] = ['dashboard']
-
 /** A menu with tabs shows only when it is on and at least one of its tabs is. */
 function hasMenu(actor: Actor, key: MenuKey): boolean {
   if (!actor.menus.includes(key)) return false
@@ -116,22 +104,15 @@ function hasMenu(actor: Actor, key: MenuKey): boolean {
   return tabs.length === 0 || tabs.some((tab) => actor.menus.includes(tab))
 }
 
-/** What the signed-in person's sidebar shows, in order, the greyed-out menus included. */
-export function sidebarFor(actor: Actor): ScreenKey[] {
+/** The screens they can open, in the sidebar's order. */
+export function screensFor(actor: Actor): ScreenKey[] {
   if (actor.role === 'admin') return adminScreens
   const usual = usualOrder[actor.role]
   const menus = [...new Set([...usual, ...MENU_KEYS])].filter((key) => hasMenu(actor, key))
   // Someone with every menu off has no Rewards either, so "No menus" still shows.
-  const screens: ScreenKey[] =
-    menus.length && actor.role !== 'hr'
-      ? [...menus.filter((key) => !LATER.includes(key)), 'rewards', ...menus.filter((key) => LATER.includes(key))]
-      : menus
-  return actor.role === 'cluster' || actor.role === 'manager' ? [...screens, 'settings'] : screens
-}
-
-/** The screens they can open. */
-export function screensFor(actor: Actor): ScreenKey[] {
-  return sidebarFor(actor).filter((key) => !isDisabledMenu(key))
+  const screens: ScreenKey[] = menus.length && actor.role !== 'hr' ? [...menus, 'rewards'] : menus
+  if (actor.role === 'cluster') return ['dashboard', ...screens, 'settings']
+  return actor.role === 'manager' ? [...screens, 'settings'] : screens
 }
 
 /** Their usual starting screen, or the first one they still have. */
@@ -141,7 +122,7 @@ export function landingRoute(actor: Actor): ScreenPath {
     actor.role === 'staff' ? 'calendar'
     : actor.role === 'manager' ? 'checklists'
     : actor.role === 'hr' ? 'leaves'
-    : 'sales'
+    : 'dashboard'
   return `/${screens.includes(usual) ? usual : (screens[0] ?? usual)}`
 }
 

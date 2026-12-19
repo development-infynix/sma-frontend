@@ -3,7 +3,7 @@ import { Menu, MenuContent, MenuGroupLabel, MenuRadioGroup, MenuRadioItem, MenuS
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@ui-sdk/react/select'
 import { CalendarDays, Check, ChevronDown, Funnel } from 'lucide-react'
 import type { SalonSummary } from '@/api/session'
-import { monthLabel, monthOptions } from './labels'
+import { indiaMonth, monthLabel, monthOptions } from './labels'
 
 /*
  * The Sales bar's filters (design.md §5 Checklists): primary buttons with an icon, the value and a
@@ -18,6 +18,7 @@ export function MonthFilter({
   note,
   menuClassName,
   allLabel,
+  past = false,
   onChange,
 }: {
   /** YYYY-MM, or '' for every month when allLabel is given. */
@@ -27,9 +28,14 @@ export function MonthFilter({
   allLabel?: string
   /** Extra class on the open list (Leaves styles it as the Reports popups). */
   menuClassName?: string
+  /** Leaves out the months to come. */
+  past?: boolean
   onChange: (month: string) => void
 }) {
-  const options = useMemo(() => (allLabel ? [{ value: '', label: allLabel }, ...monthOptions()] : monthOptions()), [allLabel])
+  const options = useMemo(() => {
+    const months = past ? monthOptions().filter((option) => option.value <= indiaMonth()) : monthOptions()
+    return allLabel ? [{ value: '', label: allLabel }, ...months] : months
+  }, [allLabel, past])
   const label = value ? monthLabel(value) : (allLabel ?? '')
   return (
     <Select items={options} value={value} onValueChange={(next) => onChange(String(next))}>

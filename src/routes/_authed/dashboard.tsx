@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { AuthenticatedScreen } from '@/modules/shell/authenticated-screen'
+import { DashboardPage } from '@/modules/dashboard/dashboard-page'
 
 export const Route = createFileRoute('/_authed/dashboard')({
-  component: () => <AuthenticatedScreen title="Dashboard" />,
+  component: DashboardPage,
 })

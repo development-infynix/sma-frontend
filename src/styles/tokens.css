@@ -99,6 +99,11 @@
   --info: #2b64a8;
   --info-soft: #e5eefa;
 
+  /* Charts (design.md §5 Dashboard). The order is checked for colour-blind readers: neighbours must stay neighbours. */
+  --chart-1: var(--color-signal-coral);
+  --chart-2: #2b64a8;
+  --chart-3: #b07a1e;
+
   /* Type */
   --font-display: 'Sora Variable', ui-sans-serif, system-ui, sans-serif;
   --font-body: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
@@ -183,6 +188,11 @@
   --bad-soft: #3d1c19;
   --info: #7fb0ec;
   --info-soft: #1a2a40;
+
+  /* Charts (design.md §5 Dashboard). The order is checked for colour-blind readers: neighbours must stay neighbours. */
+  --chart-1: var(--color-signal-coral);
+  --chart-2: #4a8fd6;
+  --chart-3: #b8862f;
 
   /* Dark --bad is a light salmon; keep the deep red face so white stays legible. */
   --danger-face: #b8352a;
