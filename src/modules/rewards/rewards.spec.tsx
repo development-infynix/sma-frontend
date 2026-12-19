@@ -15,6 +15,7 @@ vi.mock('@/api/points', async (importOriginal) => ({ ...(await importOriginal<ty
 
 const month = indiaMonth()
 const DEEP_OFF = { on: false, points: null, custom: false }
+const OFF = { on: false, points: null }
 const NO_REJECTION = { on: false, use: 'checklist' as const, points: null }
 const actor = (role: Role): Actor => ({ id: 'me', name: 'Me', role, salonIds: ['s1', 's2'], clusterSalonIds: [], menus: [] })
 const award = (id: string, label: string, points: number, day: string): PointAward => ({ id, source: 'checklist', label, points, earnedOn: `${month}-${day}`, salonName: 'Kakkattil' })
@@ -41,7 +42,7 @@ beforeEach(() => {
   api.getStars.mockResolvedValue(stars)
   api.getPointsRules.mockResolvedValue({
     stars: stars.rule,
-    applications: { approval: { on: false, points: null, rejection: NO_REJECTION }, target: { on: true, points: 200 }, deepClean: DEEP_OFF },
+    applications: { approval: { on: false, points: null, rejection: NO_REJECTION }, target: { on: true, points: 200 }, deepClean: DEEP_OFF, contests: OFF },
     checklists: [
       { id: 'l1', name: 'Grooming', points: 90, items: [{ id: 'i1', text: 'Clean uniform', points: 90 }, { id: 'i2', text: 'Name badge', points: null }] },
       { id: 'l2', name: 'Closing checklist', points: null, items: [{ id: 'i3', text: 'Lights off', points: null }] },
@@ -79,7 +80,7 @@ describe('Rewards', () => {
     expect(cards.map((card) => card.querySelector('.reward-alloc__name')?.textContent)).toEqual([
       'Checklists', 'Applications', 'Points to stars', 'Contests', 'Star of the month',
     ])
-    expect(screen.getAllByText('Not set up yet')).toHaveLength(2)
+    expect(screen.getAllByText('Not set up yet')).toHaveLength(1)
     await user.click(screen.getByRole('button', { name: /90 pts a day/ }))
     const drawer = within(await screen.findByRole('dialog'))
     expect(drawer.getByText('Clean uniform')).toBeTruthy()
@@ -178,7 +179,7 @@ describe('Allocation: Applications', () => {
     const user = userEvent.setup()
     render(<><RewardsPage actor={actor(role)} /><Toaster /></>)
     await openAllocation(user)
-    await user.click(await screen.findByRole('button', { name: /1 of 3 on/ }))
+    await user.click(await screen.findByRole('button', { name: /1 of 4 on/ }))
     return { user, drawer: within(await screen.findByRole('dialog')) }
   }
 
@@ -195,11 +196,11 @@ describe('Allocation: Applications', () => {
     expect(drawer.getByRole('alert').textContent).toMatch(/from 1 to 10000/)
     await user.clear(points)
     await user.type(points, '5')
-    const saved = { approval: { on: true, points: 5, rejection: NO_REJECTION }, target: { on: true, points: 200 }, deepClean: DEEP_OFF }
+    const saved = { approval: { on: true, points: 5, rejection: NO_REJECTION }, target: { on: true, points: 200 }, deepClean: DEEP_OFF, contests: OFF }
     api.savePointsApplications.mockResolvedValue(saved)
     await user.click(save)
     expect(api.savePointsApplications).toHaveBeenCalledWith(saved)
-    expect(await screen.findByText('2 of 3 on')).toBeTruthy()
+    expect(await screen.findByText('2 of 4 on')).toBeTruthy()
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
@@ -212,7 +213,7 @@ describe('Allocation: Applications', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     api.savePointsApplications.mockRejectedValueOnce(new ApiError('No luck.', 500))
     await user.click(drawer.getByRole('button', { name: 'Save' }))
-    expect(api.savePointsApplications).toHaveBeenCalledWith({ approval: { on: false, points: null, rejection: NO_REJECTION }, target: { on: false, points: 200 }, deepClean: DEEP_OFF })
+    expect(api.savePointsApplications).toHaveBeenCalledWith({ approval: { on: false, points: null, rejection: NO_REJECTION }, target: { on: false, points: 200 }, deepClean: DEEP_OFF, contests: OFF })
     expect((await drawer.findByRole('alert')).textContent).toBe('No luck.')
   })
 
@@ -229,7 +230,7 @@ describe('Allocation: Applications', () => {
     await user.click(drawer.getByRole('radio', { name: /Custom points/ }))
     expect(save.hasAttribute('disabled')).toBe(true)
     await user.type(drawer.getByRole('textbox', { name: 'Points for each rejected day' }), '12')
-    const saved = { approval: { on: true, points: 5, rejection: { on: true, use: 'custom', points: 12 } }, target: { on: true, points: 200 }, deepClean: DEEP_OFF }
+    const saved = { approval: { on: true, points: 5, rejection: { on: true, use: 'custom', points: 12 } }, target: { on: true, points: 200 }, deepClean: DEEP_OFF, contests: OFF }
     api.savePointsApplications.mockResolvedValue(saved)
     await user.click(save)
     expect(api.savePointsApplications).toHaveBeenCalledWith(saved)
@@ -247,7 +248,7 @@ describe('Allocation: Applications', () => {
     expect(points.hasAttribute('disabled')).toBe(false) // a deep clean may still use the default
     expect(save.hasAttribute('disabled')).toBe(true)
     await user.type(points, '30')
-    const saved = { approval: { on: false, points: null, rejection: NO_REJECTION }, target: { on: true, points: 200 }, deepClean: { on: true, points: 30, custom: true } }
+    const saved = { approval: { on: false, points: null, rejection: NO_REJECTION }, target: { on: true, points: 200 }, deepClean: { on: true, points: 30, custom: true }, contests: OFF }
     api.savePointsApplications.mockResolvedValue(saved)
     await user.click(save)
     expect(api.savePointsApplications).toHaveBeenCalledWith(saved)

@@ -30,6 +30,7 @@ const icons: Record<LogAction, [Icon, Tone]> = {
   salon_deleted: [MdDelete, 'bad'],
   salon_assigned: [MdSwapHoriz, 'warn'],
   permissions_changed: [MdLockOpen, 'warn'],
+  contest_settings_changed: [MdEdit, 'plain'],
 }
 
 /** The icon at the start of a log card; its sentence says the same in words. */

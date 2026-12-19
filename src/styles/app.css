@@ -10269,3 +10269,145 @@ button.reward-alloc__card:focus-visible {
 .deep-clean__approval .approval-steps {
   padding: var(--space-4);
 }
+
+/* Contests (modules/contests). */
+.contest-month {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+}
+
+.contest-month > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  padding: var(--space-3) var(--space-4);
+}
+
+.contest-month > div + div {
+  border-left: 1px solid var(--line);
+}
+
+.contest-month dt {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.contest-month dd {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.contest-bar {
+  display: block;
+  flex: none;
+  width: 100%;
+  margin-top: var(--space-1);
+}
+
+.contest-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contest-rows > li {
+  padding: var(--space-3) var(--space-4);
+}
+
+.contest-rows > li + li, .contest-all {
+  border-top: 1px solid var(--line);
+}
+
+.contest-progress, .contest-entry {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.contest-progress__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.contest-progress__count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.contest-entry__note, .contest-details {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.contest-none {
+  margin: 0;
+  padding: var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.contest-all {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+}
+
+.contest-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--space-2);
+}
+
+.contest-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.contest-photos img, .contest-photos .contest-photos__add {
+  display: grid;
+  width: 88px;
+  height: 88px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+.contest-photos .contest-photos__add {
+  position: relative;
+  border-style: dashed;
+}
+
+.contest-photos__one {
+  position: relative;
+}
+
+.contest-photos__one button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* Few cards keep their own height instead of filling the page. */
+.contests-view {
+  align-content: start;
+}

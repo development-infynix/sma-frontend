@@ -31,6 +31,13 @@ const RULES: Array<{ key: keyof PointsApplications; name: string; why: string; p
     per: 'for each completed deep clean',
     label: 'Default points for each completed deep clean',
   },
+  {
+    key: 'contests',
+    name: 'Contests',
+    why: 'Each person who reaches a contest’s target earns these, once their work is verified. A contest may have its own points instead.',
+    per: 'for each contest target reached',
+    label: 'Default points for each contest target reached',
+  },
 ]
 const REJECTION = 'The cluster manager also earns points for each salon day they reject.'
 const REJECTION_OPTIONS = [
@@ -45,6 +52,7 @@ const toDraft = (saved: PointsApplications): Draft => ({
   approval: { on: saved.approval.on, points: saved.approval.points ? String(saved.approval.points) : '' },
   target: { on: saved.target.on, points: saved.target.points ? String(saved.target.points) : '' },
   deepClean: { on: saved.deepClean.on, points: saved.deepClean.points ? String(saved.deepClean.points) : '' },
+  contests: { on: saved.contests.on, points: saved.contests.points ? String(saved.contests.points) : '' },
   custom: saved.deepClean.custom,
   rejection: { ...saved.approval.rejection, points: saved.approval.rejection.points ? String(saved.approval.rejection.points) : '' },
 })
@@ -156,7 +164,7 @@ function ApplicationsForm({ saved, onDirtyChange, onBusyChange, onSaved, onClose
     setError(null)
     try {
       const rule = (key: keyof PointsApplications) => ({ on: draft[key].on, points: parsePoints(draft[key].points) })
-      onSaved(await savePointsApplications({ approval: { ...rule('approval'), rejection: { ...draft.rejection, points: parsePoints(draft.rejection.points) } }, target: rule('target'), deepClean: { ...rule('deepClean'), custom: draft.custom } }))
+      onSaved(await savePointsApplications({ approval: { ...rule('approval'), rejection: { ...draft.rejection, points: parsePoints(draft.rejection.points) } }, target: rule('target'), deepClean: { ...rule('deepClean'), custom: draft.custom }, contests: rule('contests') }))
       toast.success('Applications saved')
       onBusyChange(false)
       onClose()

@@ -13,6 +13,7 @@ export type LogAction =
   | 'salon_deleted'
   | 'salon_assigned'
   | 'permissions_changed'
+  | 'contest_settings_changed'
 
 /** A changed field; emails and phones come without their values. */
 export type LogChange = { field: string; from?: string | null; to?: string | null }

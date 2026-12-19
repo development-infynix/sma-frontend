@@ -2,7 +2,7 @@ import { requestData } from './session'
 
 export type PointAward = {
   id: string
-  /** What gave it: 'checklist', 'approval', 'rejection', 'target' or 'deepclean'; contests next. */
+  /** What gave it: 'checklist', 'approval', 'rejection', 'target', 'deepclean' or 'contest'. */
   source: string
   label: string
   points: number
@@ -26,6 +26,8 @@ export type PointsApplications = {
   target: { on: boolean; points: number | null }
   /** `points` is the default; `custom`: a deep clean may be given its own instead when it is created. */
   deepClean: { on: boolean; points: number | null; custom: boolean }
+  /** For each target reached, unless the contest has its own points. */
+  contests: { on: boolean; points: number | null }
 }
 /** `points` make a star (null: no stars are given); `hike.stars` stars, a hike. */
 export type StarRule = { points: number | null; hike: { on: boolean; stars: number | null } }

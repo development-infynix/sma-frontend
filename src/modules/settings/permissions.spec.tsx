@@ -33,7 +33,7 @@ describe('BR-42 Permissions tab', () => {
     api.listPermissions.mockResolvedValue(loaded)
     await openTab()
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Users', 'Salons', 'Permissions'])
-    expect((await screen.findByRole('button', { name: /Cluster manager/ })).textContent).toContain('1 cluster manager1 of 9 menus on')
+    expect((await screen.findByRole('button', { name: /Cluster manager/ })).textContent).toContain('1 cluster manager1 of 10 menus on')
     expect(screen.getByRole('button', { name: /^Salon manager/ }).textContent).toContain('0 salon managers')
     expect(screen.getByRole('button', { name: /^Staff/ }).textContent).toContain('2 staff members')
     expect(screen.queryByRole('button', { name: /Create/ })).toBeNull()
@@ -56,7 +56,7 @@ describe('BR-42 Permissions tab', () => {
     await user.click(drawer.getByRole('button', { name: 'Save' }))
     expect(api.savePermissions).toHaveBeenCalledWith('manager', ['sales', 'clients', 'reports', 'sales:targets', 'sales:payments'])
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(screen.getByRole('button', { name: /^Salon manager/ }).textContent).toContain('3 of 9 menus on')
+    expect(screen.getByRole('button', { name: /^Salon manager/ }).textContent).toContain('3 of 10 menus on')
   })
 
   it('cannot save with nothing on', async () => {
@@ -68,26 +68,24 @@ describe('BR-42 Permissions tab', () => {
   })
 
   it('greys out menus not built yet, shown off, and keeps their saved setting', async () => {
-    api.listPermissions.mockResolvedValue({ ...loaded, staff: ['contests', 'calendar'] })
-    api.savePermissions.mockResolvedValue(['contests', 'clients', 'calendar'])
+    api.listPermissions.mockResolvedValue({ ...loaded, staff: ['dashboard', 'calendar'] })
+    api.savePermissions.mockResolvedValue(['dashboard', 'clients', 'calendar'])
     const user = await openTab()
     const card = await screen.findByRole('button', { name: /^Staff/ })
-    expect(card.textContent).toContain('1 of 9 menus on')
+    expect(card.textContent).toContain('1 of 10 menus on')
     await user.click(card)
     const drawer = within(screen.getByRole('dialog'))
-    for (const name of ['Dashboard', 'Contests']) {
-      const unbuilt = drawer.getByRole('switch', { name })
-      await user.click(unbuilt)
-      expect(unbuilt.getAttribute('aria-checked')).toBe('false')
-    }
-    expect(drawer.getAllByText('Not available yet.')).toHaveLength(2)
+    const unbuilt = drawer.getByRole('switch', { name: 'Dashboard' })
+    await user.click(unbuilt)
+    expect(unbuilt.getAttribute('aria-checked')).toBe('false')
+    expect(drawer.getAllByText('Not available yet.')).toHaveLength(1)
     for (const name of ['Approvals', 'Staff']) expect(drawer.queryByRole('switch', { name })).toBeNull()
     await user.click(drawer.getByRole('switch', { name: 'Tasks & meetings' }))
     expect(drawer.getByRole('status').textContent).toBe('Leave at least one menu on.')
     await user.click(drawer.getByRole('switch', { name: 'Tasks & meetings' }))
     await user.click(drawer.getByRole('switch', { name: 'Clients' }))
     await user.click(drawer.getByRole('button', { name: 'Save' }))
-    expect(api.savePermissions).toHaveBeenCalledWith('staff', ['clients', 'calendar', 'contests'])
+    expect(api.savePermissions).toHaveBeenCalledWith('staff', ['clients', 'calendar', 'dashboard'])
   })
 
   it('locks the checklist for staff', async () => {

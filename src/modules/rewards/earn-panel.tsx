@@ -17,7 +17,6 @@ type Glyph = ComponentType<{ size?: number; 'aria-hidden'?: boolean | 'true' | '
 
 /** Placeholders until each is specified. */
 const LATER: Array<{ name: string; icon: Glyph; about: string }> = [
-  { name: 'Contests', icon: MdEmojiEvents, about: 'Points for contests' },
   { name: 'Star of the month', icon: MdWorkspacePremium, about: 'The month’s star' },
 ]
 
@@ -26,6 +25,7 @@ export function EarnPanel({ isAdmin }: { isAdmin: boolean }) {
   const [open, setOpen] = useState<'checklists' | 'applications' | 'stars' | null>(null)
   const view = useLoad('rewards-rules', getPointsRules)
   const on = Object.values(view.data?.applications ?? {}).filter((rule) => rule.on).length
+  const contests = view.data?.applications.contests
   const total = (view.data?.checklists ?? []).reduce((sum, list) => sum + (list.points ?? 0), 0)
   return (
     <>
@@ -44,7 +44,7 @@ export function EarnPanel({ isAdmin }: { isAdmin: boolean }) {
         </li>
         <li>
           <button type="button" className="reward-card reward-alloc__card" onClick={() => setOpen('applications')}>
-            <CardText name="Applications" icon={MdFactCheck} about="Points for approvals, sales targets and deep cleans" />
+            <CardText name="Applications" icon={MdFactCheck} about="Points for approvals, sales targets, deep cleans and contests" />
             <span className="reward-alloc__foot">
               {view.error ? 'Could not load'
                 : !view.data ? 'Loading…'
@@ -62,6 +62,18 @@ export function EarnPanel({ isAdmin }: { isAdmin: boolean }) {
                 : !view.data ? 'Loading…'
                 : view.data.stars.points ? <strong>{pointsLabel(view.data.stars.points)} a star</strong>
                 : 'No points set for a star'}
+              <ChevronRight aria-hidden="true" size={16} />
+            </span>
+          </button>
+        </li>
+        <li>
+          <button type="button" className="reward-card reward-alloc__card" onClick={() => setOpen('applications')}>
+            <CardText name="Contests" icon={MdEmojiEvents} about="Points for reaching a contest’s target" />
+            <span className="reward-alloc__foot">
+              {view.error ? 'Could not load'
+                : !view.data ? 'Loading…'
+                : contests?.on && contests.points ? <strong>{pointsLabel(contests.points)} a target</strong>
+                : 'No default points'}
               <ChevronRight aria-hidden="true" size={16} />
             </span>
           </button>

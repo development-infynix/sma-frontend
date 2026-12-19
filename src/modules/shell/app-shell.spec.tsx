@@ -35,6 +35,7 @@ const expectedNavigation: Record<Role, string[]> = {
     'Sales & targets',
     'Tasks & meetings',
     'Deep clean',
+    'Contests',
     'Rewards',
     'Staff',
   ],
@@ -42,6 +43,7 @@ const expectedNavigation: Record<Role, string[]> = {
     'Sales & targets',
     'Tasks & meetings',
     'Deep clean',
+    'Contests',
     'Rewards',
     'Incentives',
     'Salons & Staffs',
@@ -53,6 +55,7 @@ const expectedNavigation: Record<Role, string[]> = {
     'Notices',
     'Checklists',
     'Deep clean',
+    'Contests',
     'Reports',
     'Leaves',
     'Rewards',
@@ -116,7 +119,7 @@ describe('authenticated routes', () => {
       )
       expect(links).toEqual(expectedNavigation[role])
       const greyed = Array.from(nav.querySelectorAll('[aria-disabled="true"]')).map((item) => item.textContent)
-      expect(greyed).toEqual({ staff: [], manager: ['Contests'] }[role as string] ?? ['Dashboard', 'Contests'])
+      expect(greyed).toEqual(role === 'staff' || role === 'manager' ? [] : ['Dashboard'])
     },
   )
 
@@ -169,11 +172,11 @@ describe('authenticated routes', () => {
   })
 
   it('shows only the menus turned on, and sends other screens away', async () => {
-    const router = await openRole('manager', ['salon-1'], ['sales', 'contests'])
+    const router = await openRole('manager', ['salon-1'], ['sales', 'dashboard'])
     expect(router.state.location.pathname).toBe('/sales')
     const links = Array.from(screen.getByRole('navigation', { name: 'Primary navigation' }).querySelectorAll('a'))
     expect(links.map((link) => link.textContent)).toEqual(['Sales & targets', 'Rewards', 'Staff'])
-    for (const to of ['/calendar', '/reports', '/contests'] as const) {
+    for (const to of ['/calendar', '/contests', '/dashboard'] as const) {
       await router.navigate({ to })
       expect(router.state.location.pathname).toBe('/sales')
     }

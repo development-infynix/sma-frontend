@@ -23,6 +23,10 @@ const fieldNames: Record<string, string> = {
   closeTime: 'Closing time',
   menusOn: 'Turned on',
   menusOff: 'Turned off',
+  managersSubmit: 'Salon managers submit for their staff',
+  clusterSubmit: 'Cluster managers submit for their salons',
+  photoRequired: 'Photo required',
+  billRequired: 'Bill number or note required',
 }
 
 /** What happened, as one sentence. */
@@ -59,6 +63,8 @@ export function logText(entry: LogEntry): string {
       return assignment(entry, actor, about)
     case 'permissions_changed':
       return `${actor} changed ${roleNames[about as Role] ?? about} menus`
+    case 'contest_settings_changed':
+      return `${actor} changed the contest settings`
     default:
       return `${actor} made a change`
   }
