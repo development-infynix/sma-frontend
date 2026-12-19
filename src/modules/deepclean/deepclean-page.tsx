@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@ui-sdk/react/select'
 import { MdSettings } from 'react-icons/md'
 import { ChevronDown, ListFilter, Plus } from 'lucide-react'
-import { listDeepCleans, type DeepCleanSummary } from '@/api/deepclean'
+import { listDeepCleans, type DeepCleanSummary, type DeepCleanView } from '@/api/deepclean'
 import { pointsLabel } from '@/api/points'
 import { ApiError, type Role, type SalonSummary } from '@/api/session'
 import { EmptyState } from '@/defaultcomponents/empty-state'
@@ -17,9 +17,8 @@ import { DeepCleanDrawer } from './deepclean-drawer'
 import { SettingsDrawer } from './settings-drawer'
 import { DeepCleanPill } from './status'
 
-const VIEWS = ['open', 'done'] as const
-type View = (typeof VIEWS)[number]
-const VIEW_LABELS: Record<View, string> = { open: 'Open', done: 'Completed' }
+const VIEWS: readonly DeepCleanView[] = ['open', 'done', 'all']
+const VIEW_LABELS: Record<DeepCleanView, string> = { open: 'Open', done: 'Completed', all: 'All' }
 type Loaded = { items: DeepCleanSummary[]; hasMore: boolean }
 
 /**
@@ -31,22 +30,20 @@ export function DeepCleanPage({ role, salons }: { role: Role; salons: SalonSumma
   const [creating, setCreating] = useState(false)
   const [settings, setSettings] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
-  // Counts up when the settings may have approved some, so Open loads again.
+  // Counts up when the list on screen must be read again.
   const [version, setVersion] = useState(0)
-  // Counts up when one is approved, so Completed loads again.
-  const [finished, setFinished] = useState(0)
-  const open = useLoad<Loaded>(`open:${version}`, () => listDeepCleans('open'))
-  const done = useLoad<Loaded>(view === 'done' ? `done:${finished}` : null, () => listDeepCleans('done'))
+  const reload = () => setVersion((count) => count + 1)
+  const list = useLoad<Loaded>(`${view}:${version}`, () => listDeepCleans(view))
   const canCreate = role === 'admin' || role === 'cluster'
   if (role !== 'admin' && salons.length === 0) return <NoSalons />
 
-  const items = open.data?.items ?? []
-  const setItems = (next: DeepCleanSummary[]) => open.set({ items: next, hasMore: false })
+  const items = list.data?.items ?? []
+  const hasMore = list.data?.hasMore ?? false
+  const setItems = (next: DeepCleanSummary[]) => list.set({ items: next, hasMore })
   function changed(saved: DeepCleanSummary) {
-    if (saved.status === 'approved') {
-      setItems(items.filter((item) => item.id !== saved.id))
-      setFinished((count) => count + 1)
-    } else setItems(items.map((item) => (item.id === saved.id ? saved : item)))
+    // Approved: it leaves Open for Completed.
+    if (view === 'open' && saved.status === 'approved') setItems(items.filter((item) => item.id !== saved.id))
+    else setItems(items.map((item) => (item.id === saved.id ? saved : item)))
   }
 
   return (
@@ -68,11 +65,17 @@ export function DeepCleanPage({ role, salons }: { role: Role; salons: SalonSumma
         </div>
       </div>
       <div>
-        {view === 'open' ? (
-          <Cards key="open" role={role} loaded={open} empty={canCreate ? 'No deep cleans planned. Create one to get started.' : 'No deep cleans planned.'} onOpen={setSelected} />
-        ) : (
-          <Cards key="done" role={role} loaded={done} empty="No deep clean is approved yet." onOpen={setSelected} />
-        )}
+        <Cards
+          key={view}
+          view={view}
+          role={role}
+          loaded={list}
+          empty={view === 'done' ? 'No deep clean is approved yet.' : canCreate ? 'No deep cleans planned. Create one to get started.' : 'No deep cleans planned.'}
+          emptyAction={view === 'open' && (
+            <Button className="btn" data-variant="secondary" onClick={() => setView('done')}>View completed</Button>
+          )}
+          onOpen={setSelected}
+        />
       </div>
       <DeepCleanDrawer
         id={selected}
@@ -81,17 +84,16 @@ export function DeepCleanPage({ role, salons }: { role: Role; salons: SalonSumma
         onChanged={changed}
         onDeleted={(id) => {
           setSelected(null)
-          setItems(items.filter((item) => item.id !== id))
+          // With more pages to come, read again so none is skipped.
+          if (hasMore) reload()
+          else setItems(items.filter((item) => item.id !== id))
         }}
       />
       {role === 'admin' && (
         <SettingsDrawer
           open={settings}
           onClose={() => setSettings(false)}
-          onSaved={() => {
-            setVersion((count) => count + 1)
-            setFinished((count) => count + 1)
-          }}
+          onSaved={reload}
         />
       )}
       {canCreate && (
@@ -101,8 +103,9 @@ export function DeepCleanPage({ role, salons }: { role: Role; salons: SalonSumma
           onClose={() => setCreating(false)}
           onCreated={(made) => {
             setCreating(false)
-            setView('open')
-            setItems([...items, ...made].sort((a, b) => a.date.localeCompare(b.date) || a.salonName.localeCompare(b.salonName)))
+            if (view === 'done') setView('open')
+            else if (view === 'all') reload()
+            else setItems([...items, ...made].sort((a, b) => a.date.localeCompare(b.date) || a.salonName.localeCompare(b.salonName)))
           }}
         />
       )}
@@ -110,13 +113,13 @@ export function DeepCleanPage({ role, salons }: { role: Role; salons: SalonSumma
   )
 }
 
-/** Open or Completed; on phones only its icon shows, as the buttons beside it. */
-function ViewFilter({ value, onChange }: { value: View; onChange: (view: View) => void }) {
+/** Open, Completed or All; on phones only its icon shows, as the buttons beside it. */
+function ViewFilter({ value, onChange }: { value: DeepCleanView; onChange: (view: DeepCleanView) => void }) {
   return (
     <Select
       items={VIEWS.map((view) => ({ value: view, label: VIEW_LABELS[view] }))}
       value={value}
-      onValueChange={(next) => { if (next === 'open' || next === 'done') onChange(next) }}
+      onValueChange={(next) => { if (next) onChange(next) }}
     >
       <SelectTrigger className="btn settings-tabs__action checklists-filter" data-variant="primary" aria-label={`Show: ${VIEW_LABELS[value]}`} title={VIEW_LABELS[value]}>
         <ListFilter aria-hidden="true" size={18} />
@@ -139,17 +142,19 @@ function next(item: DeepCleanSummary, role: Role): string | null {
   return null
 }
 
-function Cards({ role, loaded, empty, onOpen }: {
+function Cards({ view, role, loaded, empty, emptyAction, onOpen }: {
+  view: DeepCleanView
   role: Role
   loaded: { data?: Loaded; error?: string; set: (data: Loaded) => void }
   empty: string
+  emptyAction: ReactNode
   onOpen: (id: string) => void
 }) {
   const [more, setMore] = useState<{ loading: boolean; error: string | null }>({ loading: false, error: null })
   const { data, error } = loaded
   if (error) return <p className="user-form__error" role="alert">{error}</p>
   if (!data) return <Loader fill label="Loading deep cleans…" />
-  if (data.items.length === 0) return <div className="deep-clean__empty"><EmptyState message={empty} /></div>
+  if (data.items.length === 0) return <div className="deep-clean__empty"><div><EmptyState message={empty} />{emptyAction}</div></div>
 
   const groups = new Map<string, DeepCleanSummary[]>()
   for (const item of data.items) groups.set(item.date, [...(groups.get(item.date) ?? []), item])
@@ -158,7 +163,7 @@ function Cards({ role, loaded, empty, onOpen }: {
     if (!data || more.loading) return
     setMore({ loading: true, error: null })
     try {
-      const page = await listDeepCleans('done', Math.round(data.items.length / 60) + 1)
+      const page = await listDeepCleans(view, Math.round(data.items.length / 60) + 1)
       loaded.set({ items: [...data.items, ...page.items], hasMore: page.hasMore })
       setMore({ loading: false, error: null })
     } catch (caught) {

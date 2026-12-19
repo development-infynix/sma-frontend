@@ -75,15 +75,21 @@ describe('Deep clean', () => {
     }
   })
 
-  it('filters between open and completed', async () => {
-    api.listDeepCleans.mockImplementation(async (view: string) => ({ items: view === 'done' ? [{ ...submitted, status: 'approved' }] : [], hasMore: false }))
+  it('filters between open, completed and all', async () => {
+    api.listDeepCleans.mockImplementation(async (view: string) => ({ items: view === 'open' ? [] : [{ ...submitted, status: 'approved' }, ...(view === 'all' ? [clean] : [])], hasMore: false }))
     const user = userEvent.setup()
     render(<DeepCleanPage role="staff" salons={salons} />)
     await screen.findByText(/No deep cleans planned/)
     await user.click(screen.getByRole('combobox', { name: 'Show: Open' }))
     await user.click(await screen.findByRole('option', { name: 'Completed' }))
     expect(await screen.findByText('Approved')).toBeTruthy()
-    expect(screen.getByRole('combobox', { name: 'Show: Completed' })).toBeTruthy()
+    await user.click(screen.getByRole('combobox', { name: 'Show: Completed' }))
+    await user.click(await screen.findByRole('option', { name: 'All' }))
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /Edappally/ })).toHaveLength(2))
+    await user.click(screen.getByRole('combobox', { name: 'Show: All' }))
+    await user.click(await screen.findByRole('option', { name: 'Open' }))
+    await user.click(await screen.findByRole('button', { name: 'View completed' })) // when Open is empty
+    expect(await screen.findByText('Approved')).toBeTruthy()
   })
 
   it('creates with the default points, or custom ones', async () => {

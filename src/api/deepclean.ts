@@ -55,8 +55,10 @@ export type DeepCleanSettings = {
 
 const json = (method: string, body: unknown = {}) => ({ method, body: JSON.stringify(body) })
 
-/** Open: all not approved yet, soonest first; done: approved, newest first, a page at a time. */
-export function listDeepCleans(view: 'open' | 'done', page = 1): Promise<{ items: DeepCleanSummary[]; hasMore: boolean }> {
+export type DeepCleanView = 'open' | 'done' | 'all'
+
+/** Open: all not approved yet, soonest first; done (approved) and all: newest first, a page at a time. */
+export function listDeepCleans(view: DeepCleanView, page = 1): Promise<{ items: DeepCleanSummary[]; hasMore: boolean }> {
   return requestData(`/deepclean?view=${view}&page=${page}`)
 }
 

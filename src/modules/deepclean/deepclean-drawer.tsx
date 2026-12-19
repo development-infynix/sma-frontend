@@ -448,7 +448,7 @@ function Approval({ item, role, onChanged }: { item: DeepClean; role: Role; onCh
           setConfirming(false)
           onChanged(saved)
           toast.success('Deep clean approved', {
-            description: saved.status !== 'approved' ? 'It now waits for admin.' : saved.points ? `The salon's team earned ${pointsLabel(saved.points)} each.` : item.salonName,
+            description: saved.status !== 'approved' ? 'It now waits for admin.' : `${saved.points ? `The salon's team earned ${pointsLabel(saved.points)} each. ` : ''}Find it under Completed.`,
           })
         }}
       />
