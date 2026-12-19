@@ -71,14 +71,14 @@ describe('Rewards', () => {
     expect(screen.getByText('100 pts')).toBeTruthy() // the 17th's two awards
   })
 
-  it('has six allocation cards; Checklists opens its points, and only admin sees those without', async () => {
+  it('has four allocation cards; Checklists opens its points, and only admin sees those without', async () => {
     const user = userEvent.setup()
     const view = render(<RewardsPage actor={actor('admin')} />)
     await openAllocation(user)
     expect(await screen.findByText('90 pts a day')).toBeTruthy()
     const cards = within(screen.getByRole('list', { name: 'Allocation' })).getAllByRole('listitem')
     expect(cards.map((card) => card.querySelector('.reward-alloc__name')?.textContent)).toEqual([
-      'Checklists', 'Applications', 'Points to stars', 'Contests', 'Star of the month',
+      'Checklists', 'Applications', 'Points to stars', 'Star of the month',
     ])
     expect(screen.getAllByText('Not set up yet')).toHaveLength(1)
     await user.click(screen.getByRole('button', { name: /90 pts a day/ }))

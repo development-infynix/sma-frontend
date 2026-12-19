@@ -2,7 +2,7 @@ import { useState, type ComponentType } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { MdAutoAwesome, MdChecklist, MdEmojiEvents, MdFactCheck, MdWorkspacePremium } from 'react-icons/md'
+import { MdAutoAwesome, MdChecklist, MdFactCheck, MdWorkspacePremium } from 'react-icons/md'
 import { editChecklists } from '@/api/checklists'
 import { getPointsRules, pointsLabel, type PointsRules } from '@/api/points'
 import { Alert } from '@/defaultcomponents/alert'
@@ -25,7 +25,6 @@ export function EarnPanel({ isAdmin }: { isAdmin: boolean }) {
   const [open, setOpen] = useState<'checklists' | 'applications' | 'stars' | null>(null)
   const view = useLoad('rewards-rules', getPointsRules)
   const on = Object.values(view.data?.applications ?? {}).filter((rule) => rule.on).length
-  const contests = view.data?.applications.contests
   const total = (view.data?.checklists ?? []).reduce((sum, list) => sum + (list.points ?? 0), 0)
   return (
     <>
@@ -62,18 +61,6 @@ export function EarnPanel({ isAdmin }: { isAdmin: boolean }) {
                 : !view.data ? 'Loading…'
                 : view.data.stars.points ? <strong>{pointsLabel(view.data.stars.points)} a star</strong>
                 : 'No points set for a star'}
-              <ChevronRight aria-hidden="true" size={16} />
-            </span>
-          </button>
-        </li>
-        <li>
-          <button type="button" className="reward-card reward-alloc__card" onClick={() => setOpen('applications')}>
-            <CardText name="Contests" icon={MdEmojiEvents} about="Points for completing a contest’s tasks" />
-            <span className="reward-alloc__foot">
-              {view.error ? 'Could not load'
-                : !view.data ? 'Loading…'
-                : contests?.on && contests.points ? <strong>{pointsLabel(contests.points)} a contest</strong>
-                : 'No default points'}
               <ChevronRight aria-hidden="true" size={16} />
             </span>
           </button>
