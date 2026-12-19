@@ -103,16 +103,16 @@ function SettingsForm({ saved, onBusyChange, onClose, onSaved }: {
             <p className="event-form__hint" role="status">Once saved, deep cleans waiting for admin are approved and give their points.</p>
           )}
         </section>
-        <section className="deep-clean-form__part">
-          <div className="reward-app__head">
+        <section className="deep-clean-form__part deep-clean-form__box">
+          <div className="deep-clean-form__box-text">
             <h3 id="deep-clean-photos-required">Photos required</h3>
-            <Switch className="switch" aria-labelledby="deep-clean-photos-required" aria-describedby="deep-clean-photos-why" checked={photosRequired} disabled={pending} onCheckedChange={setPhotosRequired}>
-              <SwitchThumb className="switch__thumb" />
-            </Switch>
+            <p id="deep-clean-photos-why" className="menu-switch__why">
+              {photosRequired ? 'The salon manager needs at least one before and after photo to submit.' : 'The salon manager may add photos, but can submit without them.'}
+            </p>
           </div>
-          <p id="deep-clean-photos-why" className="event-form__hint">
-            {photosRequired ? 'The salon manager needs at least one before and after photo to submit.' : 'The salon manager may add photos, but can submit without them.'}
-          </p>
+          <Switch className="switch" aria-labelledby="deep-clean-photos-required" aria-describedby="deep-clean-photos-why" checked={photosRequired} disabled={pending} onCheckedChange={setPhotosRequired}>
+            <SwitchThumb className="switch__thumb" />
+          </Switch>
         </section>
       </div>
       <div className="user-drawer__foot">
