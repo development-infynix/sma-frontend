@@ -9872,6 +9872,17 @@ button.image-field__action:hover {
   font-weight: 600;
 }
 
+/* Above the scrolling list, so it stays. */
+.reward-stars__search {
+  flex: none;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.reward-stars[data-waiting] {
+  opacity: 0.6;
+}
+
 .reward-stars, .reward-stars__recent {
   display: grid;
   gap: var(--space-3);

@@ -63,8 +63,8 @@ export function savePointsApplications(applications: PointsApplications): Promis
 }
 
 /** Admin: everyone; cluster and salon managers: their salons' people; staff: themselves. */
-export function getStars(): Promise<StarsView> {
-  return requestData<StarsView>('/points/stars')
+export function getStars(q = ''): Promise<StarsView> {
+  return requestData<StarsView>(`/points/stars${q ? `?q=${encodeURIComponent(q)}` : ''}`)
 }
 
 /** Admin. Stars already earned stay; those now due are given at once. */

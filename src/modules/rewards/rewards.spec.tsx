@@ -283,6 +283,26 @@ describe('Allocation: Points to stars', () => {
     expect(list.map((row) => row.textContent)).toEqual([expect.stringMatching(/^Star 3.*500 pts$/), expect.stringMatching(/^Star 2.*400 pts$/), expect.stringMatching(/^Star 1.*400 pts$/)])
   })
 
+  it('searches people on the server once typing pauses', async () => {
+    const { user, drawer } = await openStars('admin')
+    await user.click(drawer.getByRole('tab', { name: 'Progress' }))
+    const search = await drawer.findByRole('textbox', { name: 'Search people' })
+    expect(search.closest('.user-drawer__body')).toBeNull() // outside what scrolls
+    api.getStars.mockClear()
+    api.getStars.mockResolvedValue({ ...stars, people: stars.people.slice(1) })
+    await user.type(search, 'vata')
+    expect(drawer.getByText('Akhil Raj')).toBeTruthy() // the last list, until the answer
+    await waitFor(() => expect(drawer.queryByText('Akhil Raj')).toBeNull())
+    expect(api.getStars.mock.calls).toEqual([['vata']]) // once, not for each letter
+    expect(drawer.getByText('Soumya Haridas')).toBeTruthy()
+    api.getStars.mockResolvedValue({ ...stars, people: [] })
+    await user.type(search, 'x')
+    expect(await drawer.findByText('Nobody matches “vatax”.')).toBeTruthy()
+    await user.click(drawer.getByRole('button', { name: 'Clear search' }))
+    expect(drawer.getByText('Akhil Raj')).toBeTruthy()
+    expect(api.getStars).toHaveBeenCalledTimes(2)
+  })
+
   it('admin changes the rule; stars that come at once are asked about first', async () => {
     const { user, drawer } = await openStars('admin')
     const points = await drawer.findByRole('textbox', { name: 'Points for one star' })

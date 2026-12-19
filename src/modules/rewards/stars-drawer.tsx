@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/react/drawer'
 import { Input } from '@ui-sdk/react/input'
 import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
-import { ChevronDown, Star, X } from 'lucide-react'
+import { ChevronDown, Search, Star, X } from 'lucide-react'
 import { getStars, pointsLabel, saveStarRule, type StarPerson, type StarRule, type StarsView } from '@/api/points'
 import { ApiError } from '@/api/session'
 import { Alert } from '@/defaultcomponents/alert'
@@ -16,8 +16,7 @@ import { useLoad } from '@/lib/use-load'
 const ROLES: Record<string, string> = { cluster: 'Cluster manager', manager: 'Salon manager', staff: 'Staff' }
 const MAX_POINTS = 100_000
 const MAX_STARS = 1000
-/** More people than this get a search field. */
-const SEARCH_FROM = 8
+const SEARCH_DELAY = 300
 
 const number = (value: number) => value.toLocaleString('en-IN')
 const starsLabel = (count: number) => `${number(count)} ${count === 1 ? 'star' : 'stars'}`
@@ -42,7 +41,7 @@ export function StarsDrawer({ open, onOpenChange, isAdmin, onSaved }: {
     setWasOpen(open)
     if (open) setOpened(opened + 1)
   }
-  const view = useLoad(opened ? `rewards-stars:${opened}` : null, getStars)
+  const view = useLoad(opened ? `rewards-stars:${opened}` : null, () => getStars())
   const [tab, setTab] = useState('settings')
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -70,7 +69,7 @@ export function StarsDrawer({ open, onOpenChange, isAdmin, onSaved }: {
               <X aria-hidden="true" size={20} />
             </DrawerClose>
           </div>
-          {!isAdmin ? (view.data ? <div className="user-drawer__body"><Progress view={view.data} /></div> : loading) : (
+          {!isAdmin ? (view.data ? <Progress view={view.data} /> : loading) : (
             <Tabs className="day-drawer user-drawer__tabs" value={tab} onValueChange={(value) => setTab(String(value))}>
               <div className="user-drawer__tabbar">
                 <TabsList aria-label="Points to stars sections" className="day-drawer__tabs">
@@ -96,7 +95,7 @@ export function StarsDrawer({ open, onOpenChange, isAdmin, onSaved }: {
                 ) : loading}
               </TabsPanel>
               <TabsPanel value="progress" className="day-drawer__panel">
-                {tab === 'progress' && (view.data ? <div className="user-drawer__body"><Progress view={view.data} /></div> : loading)}
+                {tab === 'progress' && (view.data ? <Progress view={view.data} /> : loading)}
               </TabsPanel>
             </Tabs>
           )}
@@ -226,24 +225,73 @@ function StarsForm({ view, onDirtyChange, onBusyChange, onClose, onSaved }: {
   )
 }
 
-/** Everyone the reader may see: most stars first, then the closest to the next. */
+type Found = { query: string; people: StarPerson[] } | { query: string; error: string }
+
+/**
+ * Everyone the reader may see: most stars first, then the closest to the next. The search stays on top
+ * while the list scrolls, and asks the server once typing pauses; the last list stays until the next is in.
+ */
 function Progress({ view: { rule, people } }: { view: StarsView }) {
-  const [search, setSearch] = useState('')
-  const wanted = search.trim().toLowerCase()
-  const shown = wanted ? people.filter((person) => `${person.name} ${person.salonName ?? ''}`.toLowerCase().includes(wanted)) : people
+  const [text, setText] = useState('')
+  const [found, setFound] = useState<Found | null>(null)
+  const query = text.trim()
+
+  useEffect(() => {
+    if (!query) return
+    let alive = true
+    const timer = setTimeout(() => {
+      getStars(query).then(
+        (view) => alive && setFound({ query, people: view.people }),
+        (caught: unknown) => alive && setFound({ query, error: caught instanceof ApiError ? caught.message : 'Could not search. Try again.' }),
+      )
+    }, SEARCH_DELAY)
+    return () => {
+      alive = false
+      clearTimeout(timer)
+    }
+  }, [query])
+
+  function change(next: string) {
+    setText(next)
+    // Cleared: everyone again, at once.
+    if (!next.trim()) setFound(null)
+  }
+
+  const waiting = query !== '' && found?.query !== query
+  const shown = found && 'people' in found ? found.people : people
   return (
-    <div className="reward-earn">
-      <p className="reward-earn__intro">
-        {rule.points ? `${pointsLabel(rule.points)} make a star.` : 'No points are set for a star yet.'}
-        {rule.hike.on && rule.hike.stars ? ` ${starsLabel(rule.hike.stars)} for a hike.` : ''}
-      </p>
-      {people.length > SEARCH_FROM && <Input type="search" aria-label="Search people" placeholder="Search by name or salon" value={search} onValueChange={setSearch} />}
-      {shown.length ? (
-        <ul className="reward-stars" aria-label="Progress">
-          {shown.map((person) => <PersonStars key={person.id} person={person} rule={rule} />)}
-        </ul>
-      ) : <p className="reward-earn__intro">Nobody matches that.</p>}
-    </div>
+    <>
+      {people.length > 1 && (
+        <div className="reward-stars__search">
+          <label className="clients-search">
+            <Search aria-hidden="true" size={16} />
+            <Input aria-label="Search people" placeholder="Search by name or salon" maxLength={100} value={text} onValueChange={change} />
+            {text && (
+              <button type="button" className="clients-search__clear" aria-label="Clear search" onClick={() => change('')}>
+                <X aria-hidden="true" size={14} />
+              </button>
+            )}
+          </label>
+        </div>
+      )}
+      {/* A new result starts at its top. */}
+      <div key={found?.query ?? ''} className="user-drawer__body" aria-busy={waiting || undefined}>
+        <div className="reward-earn">
+          {!query && (
+            <p className="reward-earn__intro">
+              {rule.points ? `${pointsLabel(rule.points)} make a star.` : 'No points are set for a star yet.'}
+              {rule.hike.on && rule.hike.stars ? ` ${starsLabel(rule.hike.stars)} for a hike.` : ''}
+            </p>
+          )}
+          {found && 'error' in found ? <p className="user-form__error" role="alert">{found.error}</p>
+            : shown.length ? (
+              <ul className="reward-stars" aria-label="Progress" data-waiting={waiting || undefined}>
+                {shown.map((person) => <PersonStars key={person.id} person={person} rule={rule} />)}
+              </ul>
+            ) : <p className="reward-earn__intro" role="status">{found ? `Nobody matches “${found.query}”.` : 'Nobody to show yet.'}</p>}
+        </div>
+      </div>
+    </>
   )
 }
 
