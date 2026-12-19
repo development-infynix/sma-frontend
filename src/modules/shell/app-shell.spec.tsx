@@ -45,7 +45,6 @@ const expectedNavigation: Record<Role, string[]> = {
     'Deep clean',
     'Contests',
     'Rewards',
-    'Incentives',
     'Salons & Staffs',
   ],
   admin: [
@@ -59,7 +58,6 @@ const expectedNavigation: Record<Role, string[]> = {
     'Reports',
     'Leaves',
     'Rewards',
-    'Incentives',
     'Settings',
   ],
 }
@@ -69,7 +67,7 @@ const defaultMenus: Record<Role, MenuKey[]> = {
   hr: ['leaves'],
   staff: ['calendar'],
   manager: ['sales', 'calendar', 'deepclean', 'contests'],
-  cluster: ['dashboard', 'sales', 'calendar', 'deepclean', 'contests', 'incentives'],
+  cluster: ['dashboard', 'sales', 'calendar', 'deepclean', 'contests'],
 }
 
 function actor(role: Role, salonIds: string[] = ['salon-1'], menus = defaultMenus[role]): Actor {

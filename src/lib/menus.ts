@@ -12,7 +12,6 @@ export const MENU_KEYS = [
   'deepclean',
   'contests',
   'dashboard',
-  'incentives',
 ] as const
 export type MenuKey = (typeof MENU_KEYS)[number]
 
@@ -61,7 +60,6 @@ const labels: Record<ScreenKey, string> = {
   notices: 'Notices',
   deepclean: 'Deep clean',
   contests: 'Contests',
-  incentives: 'Incentives',
   checklists: 'Checklists',
   reports: 'Reports',
   leaves: 'Leaves',
@@ -97,7 +95,7 @@ export function lockedReason(role: MenuRole, key: PermissionKey): string {
 
 const adminScreens: ScreenKey[] = [
   'sales', 'clients', 'calendar', 'notices', 'checklists', 'deepclean', 'contests', 'reports', 'leaves', 'rewards',
-  'dashboard', 'incentives', 'settings',
+  'dashboard', 'settings',
 ]
 
 /** The order each role's usual menus appear in; any others they are given follow. */
@@ -109,7 +107,7 @@ const usualOrder: Record<MenuRole, MenuKey[]> = {
 }
 
 /** The screens still to come sit after Rewards, just before Settings. */
-const LATER: readonly MenuKey[] = ['dashboard', 'incentives']
+const LATER: readonly MenuKey[] = ['dashboard']
 
 /** A menu with tabs shows only when it is on and at least one of its tabs is. */
 function hasMenu(actor: Actor, key: MenuKey): boolean {

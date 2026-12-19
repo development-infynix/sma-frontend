@@ -30,17 +30,17 @@ describe('BR-42 menus', () => {
   })
 
   it('puts the menus not built yet last, just before Settings', () => {
-    const tail = ['dashboard', 'incentives', 'settings']
-    expect(sidebarFor(who('admin')).slice(-3)).toEqual(tail)
-    const menus: MenuKey[] = ['contests', 'incentives', 'deepclean', 'leaves', 'calendar', 'dashboard']
-    for (const role of ['cluster', 'manager'] as const) expect(sidebarFor(who(role, menus)).slice(-3)).toEqual(tail)
-    expect(sidebarFor(who('staff', menus)).slice(-2)).toEqual(tail.slice(0, 2))
+    const tail = ['dashboard', 'settings']
+    expect(sidebarFor(who('admin')).slice(-2)).toEqual(tail)
+    const menus: MenuKey[] = ['contests', 'deepclean', 'leaves', 'calendar', 'dashboard']
+    for (const role of ['cluster', 'manager'] as const) expect(sidebarFor(who(role, menus)).slice(-2)).toEqual(tail)
+    expect(sidebarFor(who('staff', menus)).slice(-1)).toEqual(['dashboard'])
   })
 
   it('gives Rewards to everyone but HR, after the menus they have', () => {
     expect(screensFor(who('admin'))).toContain('rewards')
     for (const role of ['cluster', 'manager', 'staff'] as const) expect(mayOpen(who(role, ['calendar']), '/rewards')).toBe(true)
-    expect(screensFor(who('staff', ['calendar', 'incentives']))).toEqual(['calendar', 'rewards', 'incentives'])
+    expect(screensFor(who('staff', ['calendar', 'contests']))).toEqual(['calendar', 'contests', 'rewards'])
     expect(mayOpen(who('hr', ['leaves']), '/rewards')).toBe(false)
     expect(sidebarFor(who('staff'))).toEqual([])
   })
