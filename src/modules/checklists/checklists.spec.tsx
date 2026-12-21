@@ -390,9 +390,9 @@ describe('cluster manager and admin', () => {
     const todayWeekday = weekdayInKolkata()
     const nextWeekday = (todayWeekday + 1) % 7
     api.listChecklists.mockResolvedValue([])
-    api.getDeadlines.mockResolvedValue({ submitBy: null, approveBy: null, exemptDays: [] })
+    api.getDeadlines.mockResolvedValue({ submitBy: null, approveBy: null, exemptDays: [], adminApproval: true, clusterApproval: true })
     api.saveDeadlines.mockResolvedValue({ submitBy: '16:00', approveBy: '18:00', exemptDays: [0] })
-    render(<ChecklistsPage role="admin" salons={[salon]} days={{ items: [], nextBefore: null }} />)
+    render(<><ChecklistsPage role="admin" salons={[salon]} days={{ items: [], nextBefore: null }} /><Toaster /></>)
     await user.click(screen.getByRole('button', { name: 'Checklist settings' }))
     // The drawer has only the settings: no tabs.
     const drawer = within(await screen.findByRole('dialog'))
@@ -412,8 +412,18 @@ describe('cluster manager and admin', () => {
     await user.type(close, '16:00')
     await user.clear(approve)
     await user.type(approve, '18:00')
+    // One of the two always stays on.
+    const byAdmin = drawer.getByRole('switch', { name: 'Admin approval' })
+    const byCluster = drawer.getByRole('switch', { name: 'Cluster manager approval' })
+    await user.click(byAdmin)
+    await user.click(byCluster)
+    expect(byCluster.getAttribute('aria-checked')).toBe('true')
+    await user.click(byAdmin)
+    await user.click(byCluster)
+    await user.click(byAdmin)
+    expect(byAdmin.getAttribute('aria-checked')).toBe('true')
     await user.click(drawer.getByRole('button', { name: 'Save' }))
-    expect(api.saveDeadlines).toHaveBeenCalledWith({ submitBy: '16:00', approveBy: '18:00', exemptDays: [nextWeekday] })
+    expect(api.saveDeadlines).toHaveBeenCalledWith({ submitBy: '16:00', approveBy: '18:00', exemptDays: [nextWeekday], adminApproval: true, clusterApproval: false })
   })
 
   it('after the deadline the lists are closed for the salon manager', async () => {

@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
-import { Check, ChevronRight, CircleAlert, Clock, Minus, X } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { MdContacts, MdEventBusy, MdGroups, MdStorefront } from 'react-icons/md'
-import type { DashboardData, DayState } from '@/api/dashboard'
+import type { DashboardData } from '@/api/dashboard'
 import { EmptyState } from '@/defaultcomponents/empty-state'
 import { addDays, formatDay } from '@/lib/dates'
 import type { MenuKey, ScreenPath } from '@/lib/menus'
@@ -10,6 +10,7 @@ import { ContestPill } from '@/modules/contests/text'
 import { DeepCleanPill } from '@/modules/deepclean/status'
 import { monthLabel } from '@/modules/sales/labels'
 import { Card } from './card'
+import { STATES } from './day-states'
 import { Ring } from './dials'
 import { checklistFinding, needsOf, percent, some, type Finding } from './insights'
 
@@ -220,16 +221,6 @@ export function LeavesCard({ data: { leaves, today, role } }: Props) {
     </Card>
   )
 }
-
-const STATES: Array<{ state: DayState; label: string; icon: ReactNode }> = [
-  { state: 'approved', label: 'Approved', icon: <Check size={14} /> },
-  { state: 'waiting', label: 'Waiting for approval', icon: <Clock size={13} /> },
-  { state: 'unapproved', label: 'Not approved in time', icon: <Minus size={14} /> },
-  { state: 'rejected', label: 'Rejected', icon: <CircleAlert size={13} /> },
-  { state: 'missed', label: 'Missed', icon: <X size={14} /> },
-  { state: 'open', label: 'Not submitted yet', icon: null },
-  { state: 'off', label: 'Day off', icon: null },
-]
 
 /** "9/12": the days a salon submitted, of those it had to. */
 function doneOf(data: DashboardData, salonId: string) {

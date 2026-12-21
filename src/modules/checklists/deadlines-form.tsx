@@ -32,7 +32,7 @@ export function DeadlinesForm({ active, onCancel }: { active: boolean; onCancel:
   const loaded = useLoad(active ? 'deadlines' : null, getDeadlines)
   return loaded.data ? (
     <DeadlinesFields
-      key={`${loaded.data.submitBy}|${loaded.data.approveBy}|${loaded.data.exemptDays.join(',')}|${loaded.data.adminApproval}`}
+      key={`${loaded.data.submitBy}|${loaded.data.approveBy}|${loaded.data.exemptDays.join(',')}|${loaded.data.adminApproval}|${loaded.data.clusterApproval}`}
       saved={loaded.data}
       onSaved={loaded.set}
       onCancel={onCancel}
@@ -63,6 +63,7 @@ function DeadlinesFields({
   const [approveBy, setApproveBy] = useState(saved.approveBy ?? '')
   const [exempt, setExempt] = useState<number[]>(saved.exemptDays)
   const [adminApproval, setAdminApproval] = useState(saved.adminApproval)
+  const [clusterApproval, setClusterApproval] = useState(saved.clusterApproval)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const todayWeekday = weekdayInKolkata()
@@ -70,6 +71,7 @@ function DeadlinesFields({
     submitBy !== (saved.submitBy ?? '') ||
     approveBy !== (saved.approveBy ?? '') ||
     adminApproval !== saved.adminApproval ||
+    clusterApproval !== saved.clusterApproval ||
     [...exempt].sort((a, b) => a - b).join(',') !== [...saved.exemptDays].sort((a, b) => a - b).join(',')
   const everyDayOff = exempt.length === 7
   const order =
@@ -86,6 +88,7 @@ function DeadlinesFields({
         approveBy: approveBy || null,
         exemptDays: exempt,
         adminApproval,
+        clusterApproval,
       })
       onSaved(next)
       toast.success('Config saved', {
@@ -154,12 +157,35 @@ function DeadlinesFields({
           <h3 id="approval-title" className="drawer-card__title">
             Approval
           </h3>
+          <p className="deadlines-form__note">At least one of the two stays on.</p>
           <ul className="menu-switches">
+            <li className="menu-switch menu-switch--plain">
+              <span className="menu-switch__text">
+                <span id="cluster-approval">Cluster manager approval</span>
+                <span id="cluster-approval-why" className="menu-switch__why">
+                  {clusterApproval
+                    ? 'The cluster manager approves or rejects the days of their salons.'
+                    : 'Cluster managers can only view; admin approves alone.'}
+                </span>
+              </span>
+              <Switch
+                className="switch"
+                aria-labelledby="cluster-approval"
+                aria-describedby="cluster-approval-why"
+                checked={clusterApproval}
+                disabled={pending || (clusterApproval && !adminApproval)}
+                onCheckedChange={setClusterApproval}
+              >
+                <SwitchThumb className="switch__thumb" />
+              </Switch>
+            </li>
             <li className="menu-switch menu-switch--plain">
               <span className="menu-switch__text">
                 <span id="admin-approval">Admin approval</span>
                 <span id="admin-approval-why" className="menu-switch__why">
-                  {adminApproval
+                  {!clusterApproval
+                    ? 'Admin approves alone.'
+                    : adminApproval
                     ? 'The cluster manager approves first, then admin.'
                     : "The cluster manager's approval is final. Salons with no cluster manager are still approved by admin."}
                   {saved.adminApproval && !adminApproval && ' Once saved, days waiting for admin are approved and give their points.'}
@@ -170,7 +196,7 @@ function DeadlinesFields({
                 aria-labelledby="admin-approval"
                 aria-describedby="admin-approval-why"
                 checked={adminApproval}
-                disabled={pending}
+                disabled={pending || (adminApproval && !clusterApproval)}
                 onCheckedChange={setAdminApproval}
               >
                 <SwitchThumb className="switch__thumb" />

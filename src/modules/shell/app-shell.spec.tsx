@@ -24,7 +24,7 @@ vi.mock('@/api/users', async (importOriginal) => ({
 }))
 
 // The dashboard has its own tests; here it only has to open.
-vi.mock('@/api/dashboard', () => ({ getDashboard: () => new Promise(() => {}) }))
+vi.mock('@/api/dashboard', () => ({ getDashboard: () => new Promise(() => {}), getSalonDashboard: () => new Promise(() => {}), getMyDashboard: () => new Promise(() => {}) }))
 
 vi.mock('@/api/session', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/session')>()
@@ -33,8 +33,9 @@ vi.mock('@/api/session', async (importOriginal) => {
 
 const expectedNavigation: Record<Role, string[]> = {
   hr: ['Leaves'],
-  staff: ['Tasks & meetings', 'Rewards'],
+  staff: ['Dashboard', 'Tasks & meetings', 'Rewards'],
   manager: [
+    'Dashboard',
     'Sales & targets',
     'Tasks & meetings',
     'Deep clean',
@@ -174,12 +175,12 @@ describe('authenticated routes', () => {
 
   it('shows only the menus turned on, and sends other screens away', async () => {
     const router = await openRole('manager', ['salon-1'], ['sales'])
-    expect(router.state.location.pathname).toBe('/sales')
+    expect(router.state.location.pathname).toBe('/dashboard')
     const links = Array.from(screen.getByRole('navigation', { name: 'Primary navigation' }).querySelectorAll('a'))
-    expect(links.map((link) => link.textContent)).toEqual(['Sales & targets', 'Rewards', 'Staff'])
-    for (const to of ['/calendar', '/contests', '/dashboard'] as const) {
+    expect(links.map((link) => link.textContent)).toEqual(['Dashboard', 'Sales & targets', 'Rewards', 'Staff'])
+    for (const to of ['/calendar', '/contests'] as const) {
       await router.navigate({ to })
-      expect(router.state.location.pathname).toBe('/sales')
+      expect(router.state.location.pathname).toBe('/dashboard')
     }
   })
 
@@ -188,7 +189,7 @@ describe('authenticated routes', () => {
     apiMocks.sessionQuery.mockResolvedValue(actor('manager', ['salon-1'], ['calendar']))
     await router.navigate({ to: '/sales' })
     // The cached context opens /sales; the background check finds the menu gone and moves them on.
-    await waitFor(() => expect(router.state.location.pathname).toBe('/calendar'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/dashboard'))
   })
 
   it('says so when no menu is on', async () => {
@@ -241,7 +242,7 @@ describe('authenticated routes', () => {
     expect(apiMocks.logout).not.toHaveBeenCalled()
     await user.click(alert.getByRole('button', { name: 'Cancel' }))
     expect(apiMocks.logout).not.toHaveBeenCalled()
-    expect(router.state.location.pathname).toBe('/sales')
+    expect(router.state.location.pathname).toBe('/dashboard')
   })
 
   it('shows a failed sign-out in the confirmation, then signs out', async () => {
@@ -252,7 +253,7 @@ describe('authenticated routes', () => {
     const alert = within(screen.getByRole('alertdialog'))
     await user.click(alert.getByRole('button', { name: 'Sign out' }))
     expect((await alert.findByRole('alert')).textContent).toBe('Server is down.')
-    expect(router.state.location.pathname).toBe('/sales')
+    expect(router.state.location.pathname).toBe('/dashboard')
 
     apiMocks.sessionQuery.mockResolvedValue(null)
     await user.click(alert.getByRole('button', { name: 'Sign out' }))

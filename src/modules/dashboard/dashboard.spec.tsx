@@ -52,10 +52,10 @@ const data: DashboardData = {
       state: index === 0 && id === 'c' ? ('open' as const) : index === 6 ? ('off' as const) : pattern[id]!,
     }))),
   },
-  reports: { filed: 21, expected: 40 },
+  reports: { filed: 21, expected: 40, toApprove: 2 },
   contests: [
-    { id: 'x', title: 'Argan shampoo push', kind: 'product', status: 'live', startDate: '2026-12-10', endDate: '2027-01-18', joinBy: '2026-12-15', joined: 4, waiting: 1, tasks: 3, done: 7 },
-    { id: 'y', title: 'New year facials', kind: 'service', status: 'upcoming', startDate: '2027-01-01', endDate: '2027-01-31', joinBy: '2026-12-31', joined: 0, waiting: 0, tasks: 2, done: 0 },
+    { id: 'x', title: 'Argan shampoo push', kind: 'product', status: 'live', startDate: '2026-12-10', endDate: '2027-01-18', joinBy: '2026-12-15', joined: 4, waiting: 1, canCheck: true, tasks: 3, done: 7 },
+    { id: 'y', title: 'New year facials', kind: 'service', status: 'upcoming', startDate: '2027-01-01', endDate: '2027-01-31', joinBy: '2026-12-31', joined: 0, waiting: 0, canCheck: true, tasks: 2, done: 0 },
   ],
   deepCleans: {
     approved: 2,
@@ -82,7 +82,7 @@ const cluster: DashboardData = {
   clients: { total: 214, added: 9 },
   team: { cluster: 0, manager: 2, staff: 16, hr: 0 },
   checklists: { toApprove: 3, days: data.checklists.days.filter((day) => day.salonId < 'c') },
-  reports: { filed: 11, expected: 18 },
+  reports: { filed: 11, expected: 18, toApprove: 0 },
   deepCleans: { approved: 1, open: [
     { id: 'l', salonName: 'Edappal', date: '2026-12-18', status: 'submitted', waitingFor: 'cluster' },
     { id: 'm', salonName: 'Kakkattil', date: '2026-12-17', status: 'submitted', waitingFor: 'admin' },
@@ -133,6 +133,7 @@ describe('Dashboard findings', () => {
     expect(needsOf(data).map(({ count, text }) => `${count} ${text}`)).toEqual([
       '1 leave to decide',
       '2 checklists to approve',
+      '2 reports to approve',
       '1 deep clean to approve',
       '1 contest entry to check',
       '1 deep clean overdue',
@@ -152,6 +153,11 @@ describe('Dashboard findings', () => {
     ])
   })
 
+  it('asks nothing of a cluster manager who can only view', () => {
+    const view = { ...cluster, salons, checklists: { ...cluster.checklists, toApprove: 0 }, deepCleans: { ...cluster.deepCleans, open: cluster.deepCleans.open.map((clean) => ({ ...clean, waitingFor: 'admin' as const })) }, contests: cluster.contests.map((contest) => ({ ...contest, canCheck: false })) }
+    expect(needsOf(view).map(({ key }) => key)).toEqual(['late-tasks'])
+  })
+
   it('keeps the axis round', () => {
     expect([0, 3, 900, 310000].map(axisStep)).toEqual([1, 1, 250, 100000])
     expect([0, 2500, 150000, 12500000].map(short)).toEqual(['₹0', '₹2.5K', '₹1.5L', '₹1.25Cr'])
@@ -161,7 +167,7 @@ describe('Dashboard findings', () => {
 describe('Dashboard', () => {
   it('shows every card, each opening its screen', async () => {
     api.getDashboard.mockResolvedValue(data)
-    render(<DashboardPage />)
+    render(<DashboardPage role="admin" salons={[]} />)
     const collection = await screen.findByRole('region', { name: 'Collection' })
     expect(collection.textContent).toContain('₹1,30,000')
     expect(collection.textContent).toContain('42%of ₹3,10,000')
@@ -181,7 +187,7 @@ describe('Dashboard', () => {
 
   it('shows a cluster manager the reasons for leave, to read only', async () => {
     api.getDashboard.mockResolvedValue(cluster)
-    render(<DashboardPage />)
+    render(<DashboardPage role="admin" salons={[]} />)
     const leaves = await screen.findByRole('region', { name: 'Leaves' })
     expect(leaves.textContent).toContain('Fever since last night')
     expect(leaves.textContent).toContain('Waiting for HR')
@@ -193,7 +199,7 @@ describe('Dashboard', () => {
 
   it('leaves out the cards of menus they do not have', async () => {
     api.getDashboard.mockResolvedValue({ ...cluster, menus: ['calendar', 'contests'] } satisfies DashboardData)
-    render(<DashboardPage />)
+    render(<DashboardPage role="admin" salons={[]} />)
     await screen.findByRole('region', { name: 'Contests' })
     expect(screen.getAllByRole('region').map((card) => card.getAttribute('aria-label'))).toEqual(['Dashboard', 'Needs you', 'Contests', 'Staff by salon'])
     expect(screen.getByRole('list', { name: 'Totals' }).textContent).not.toMatch(/Clients|Away/)
@@ -202,7 +208,7 @@ describe('Dashboard', () => {
   it('reads a day with the arrow keys, and has every figure in a table', async () => {
     api.getDashboard.mockResolvedValue(data)
     const user = userEvent.setup()
-    render(<DashboardPage />)
+    render(<DashboardPage role="admin" salons={[]} />)
     const plot = await screen.findByRole('group', { name: /^Running total/ })
     fireEvent.keyDown(plot, { key: 'ArrowLeft' })
     expect(within(plot).getByRole('status').textContent).toContain('₹1,30,000 so far')
@@ -221,12 +227,12 @@ describe('Dashboard', () => {
       days: [], lastMonth: [], methods: [], contests: [],
       clients: { total: 0, added: 0 },
       checklists: { days: [], toApprove: 0 },
-      reports: { filed: 0, expected: 0 },
+      reports: { filed: 0, expected: 0, toApprove: 0 },
       deepCleans: { open: [], approved: 0 },
       leaves: { away: [], waiting: [], forAdmin: 0, forHr: 0 },
       tasks: { toAnswer: 0, failed: 0, open: 0 },
     } satisfies DashboardData)
-    render(<DashboardPage />)
+    render(<DashboardPage role="admin" salons={[]} />)
     expect(await screen.findByText('Nothing is waiting for you, and nothing is late.')).toBeTruthy()
     for (const text of ['No contests scheduled.', 'None scheduled. 0 approved in December.', 'Nobody is away today.', 'Nothing collected yet this month.']) {
       expect(screen.getByText(text)).toBeTruthy()
@@ -235,9 +241,25 @@ describe('Dashboard', () => {
 
   it('offers another try when it cannot load', async () => {
     api.getDashboard.mockRejectedValueOnce(new ApiError('Server is down.', 503)).mockResolvedValueOnce(data)
-    render(<DashboardPage />)
+    render(<DashboardPage role="admin" salons={[]} />)
     expect((await screen.findByRole('alert')).textContent).toContain('Server is down.')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(screen.getByRole('region', { name: 'Collection' })).toBeTruthy())
+  })
+
+  it('starts a task, a meeting or a notice, of the menus they have', async () => {
+    const user = userEvent.setup()
+    api.getDashboard.mockResolvedValue({ ...data, menus: [...new Set([...data.menus, 'calendar', 'notices'])] })
+    const { unmount } = render(<DashboardPage role="admin" salons={[]} />)
+    for (const [button, title] of [['New task', 'New task'], ['New meeting', 'New meeting'], ['Post notice', /notice|announcement/i]] as const) {
+      await user.click(await screen.findByRole('button', { name: button }))
+      expect(await screen.findByRole('dialog', { name: title })).toBeTruthy()
+      await user.click(screen.getByRole('button', { name: 'Close' }))
+    }
+    unmount()
+    api.getDashboard.mockResolvedValue({ ...cluster, menus: ['notices'] })
+    render(<DashboardPage role="cluster" salons={[]} />)
+    expect(await screen.findByRole('button', { name: 'Post notice' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^New/ })).toBeNull()
   })
 })

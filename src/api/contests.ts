@@ -53,6 +53,8 @@ export type ContestSummary = {
   canManage: boolean
   /** People who submitted the contest and wait to be checked: at the reader's salons, or the reader themselves. */
   waiting: number
+  /** The reader checks the work; off for cluster managers when admin switched that off. */
+  canCheck: boolean
   /** How many have joined. */
   joined: number
   /** The reader; null: never joined, or left. */
@@ -123,8 +125,8 @@ export type ContestInput = {
   salonIds: string[]
 }
 
-/** `clusterHost`, `managersHost`: they may create contests for their salons; `managersJoin`: product contests only. */
-export type ContestSettings = { clusterHost: boolean; managersHost: boolean; staffJoin: boolean; managersJoin: boolean; proofRequired: boolean }
+/** `clusterHost`, `managersHost`: they may create contests for their salons; `clusterCheck`: they check the work, else only view; `managersJoin`: product contests only. */
+export type ContestSettings = { clusterHost: boolean; managersHost: boolean; clusterCheck: boolean; staffJoin: boolean; managersJoin: boolean; proofRequired: boolean }
 export type ContestView = 'live' | 'all' | 'ended'
 
 const json = (method: string, body: unknown = {}) => ({ method, body: JSON.stringify(body) })

@@ -19,13 +19,24 @@ const GROUPS: Array<{ title: string; rules: Rule[] }> = [
         key: 'clusterHost',
         name: 'Cluster managers',
         on: 'Cluster managers can create contests for their own salons.',
-        off: 'Cluster managers check the work, but cannot create contests.',
+        off: 'Cluster managers cannot create contests.',
       },
       {
         key: 'managersHost',
         name: 'Salon managers',
-        on: 'Salon managers can create contests for their own salon. The work is still checked by the cluster manager or admin.',
+        on: 'Salon managers can create contests for their own salon. They do not check the work.',
         off: 'Salon managers cannot create contests.',
+      },
+    ],
+  },
+  {
+    title: 'Who checks the work',
+    rules: [
+      {
+        key: 'clusterCheck',
+        name: 'Cluster managers',
+        on: 'Cluster managers or admin verify or reject the work from their salons.',
+        off: 'Only admin verifies or rejects. Cluster managers can only view the work.',
       },
     ],
   },
@@ -51,7 +62,7 @@ const GROUPS: Array<{ title: string; rules: Rule[] }> = [
   },
 ]
 
-/** Admin: who may host contests and participate in them, and the proof submitted work needs. */
+/** Admin: who may host contests, check the work and participate, and the proof submitted work needs. */
 export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   const settings = useLoad(open ? 'settings' : null, getContestSettings)

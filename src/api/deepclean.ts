@@ -50,6 +50,8 @@ export type PhotoSide = 'before' | 'after'
 export type DeepCleanSettings = {
   /** Off: the cluster manager's approval is final. */
   adminApproval: boolean
+  /** Off: cluster managers only view, and admin approves alone. */
+  clusterApproval: boolean
   photosRequired: boolean
 }
 

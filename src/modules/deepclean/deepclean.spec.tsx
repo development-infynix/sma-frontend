@@ -37,7 +37,7 @@ const clean: DeepClean = {
 const filled: DeepClean = { ...clean, done: 2, items: clean.items.map((item) => ({ ...item, checked: true })), photosNeeded: null, photos: [{ pair: 1, before: photo('before'), after: photo('after') }] }
 const submitted: DeepClean = { ...filled, status: 'submitted', waitingFor: 'cluster', completedAt: `${today}T09:00:00.000Z`, completedBy: 'Anjali Nair' }
 
-const settings = { adminApproval: true, photosRequired: true }
+const settings = { adminApproval: true, clusterApproval: true, photosRequired: true }
 
 const points = (deepClean: object) => api.getPointsRules.mockResolvedValue({ applications: { deepClean: { on: true, points: 40, custom: true, ...deepClean } } })
 async function open(role: Role, item: DeepClean) {
@@ -205,12 +205,14 @@ describe('Deep clean', () => {
     await user.click(screen.getByRole('button', { name: 'Deep clean settings' }))
     const save = await screen.findByRole('button', { name: 'Save' })
     expect(save.hasAttribute('disabled')).toBe(true)
+    await user.click(screen.getByRole('radio', { name: /Admin only/ }))
+    expect(screen.queryByRole('status')).toBeNull()
     await user.click(screen.getByRole('radio', { name: /Cluster manager only/ }))
     expect(screen.getByRole('status').textContent).toContain('waiting for admin are approved')
     await user.click(screen.getByRole('switch', { name: 'Photos required' }))
     api.saveDeepCleanSettings.mockResolvedValue(settings)
     await user.click(save)
-    expect(api.saveDeepCleanSettings).toHaveBeenCalledWith({ adminApproval: false, photosRequired: false })
+    expect(api.saveDeepCleanSettings).toHaveBeenCalledWith({ adminApproval: false, clusterApproval: true, photosRequired: false })
     await waitFor(() => expect(api.listDeepCleans).toHaveBeenCalledTimes(3)) // the list again
   })
 

@@ -13,7 +13,10 @@ import { useLoad } from '@/lib/use-load'
 const APPROVALS = [
   { value: 'both', label: 'Cluster manager, then admin', hint: 'Both approve before the points are given.' },
   { value: 'cluster', label: 'Cluster manager only', hint: 'Their approval is final. Salons with no cluster manager are still approved by admin.' },
+  { value: 'admin', label: 'Admin only', hint: 'Admin approves alone. Cluster managers can only view.' },
 ] as const
+type Approval = (typeof APPROVALS)[number]['value']
+const approvalOf = ({ adminApproval, clusterApproval }: DeepCleanSettings): Approval => (!clusterApproval ? 'admin' : adminApproval ? 'both' : 'cluster')
 
 /** Admin: how deep cleans are approved, and whether photos are needed. */
 export function SettingsDrawer({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
@@ -51,11 +54,12 @@ function SettingsForm({ saved, onBusyChange, onClose, onSaved }: {
   onClose: () => void
   onSaved: () => void
 }) {
-  const [adminApproval, setAdminApproval] = useState(saved.adminApproval)
+  const [approval, setApproval] = useState(approvalOf(saved))
+  const adminApproval = approval !== 'cluster'
   const [photosRequired, setPhotosRequired] = useState(saved.photosRequired)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const changed = adminApproval !== saved.adminApproval || photosRequired !== saved.photosRequired
+  const changed = approval !== approvalOf(saved) || photosRequired !== saved.photosRequired
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -64,7 +68,7 @@ function SettingsForm({ saved, onBusyChange, onClose, onSaved }: {
     onBusyChange(true)
     setError(null)
     try {
-      await saveDeepCleanSettings({ adminApproval, photosRequired })
+      await saveDeepCleanSettings({ adminApproval, clusterApproval: approval !== 'admin', photosRequired })
       toast.success('Deep clean settings saved')
       onBusyChange(false)
       onSaved()
@@ -85,12 +89,12 @@ function SettingsForm({ saved, onBusyChange, onClose, onSaved }: {
           <RadioGroup
             className="report-settings__chain-options"
             aria-labelledby="deep-clean-approvals"
-            value={adminApproval ? 'both' : 'cluster'}
+            value={approval}
             disabled={pending}
-            onValueChange={(next) => setAdminApproval(next === 'both')}
+            onValueChange={(next) => setApproval(next as Approval)}
           >
             {APPROVALS.map((option) => (
-              <label key={option.value} className="report-settings__chain-option" data-selected={adminApproval === (option.value === 'both') || undefined}>
+              <label key={option.value} className="report-settings__chain-option" data-selected={approval === option.value || undefined}>
                 <Radio value={option.value}><RadioIndicator /></Radio>
                 <span>
                   <strong>{option.label}</strong>

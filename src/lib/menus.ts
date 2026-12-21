@@ -34,7 +34,7 @@ export function tabsOf(key: MenuKey): readonly SalesTab[] {
  * Settings is one screen, not a permission: Settings for admin, Salons & Staffs for cluster managers,
  * Staff for salon managers, each with what that role may manage (BR-39). Rewards is not a permission
  * either: admin, cluster and salon managers and staff have it (HR earns no points yet). Nor is
- * Dashboard: every admin and cluster manager has it.
+ * Dashboard: everyone but HR has it, staff only while they have some menu.
  */
 export type ScreenKey = MenuKey | 'dashboard' | 'rewards' | 'settings'
 export type ScreenPath = `/${ScreenKey}`
@@ -111,18 +111,14 @@ export function screensFor(actor: Actor): ScreenKey[] {
   const menus = [...new Set([...usual, ...MENU_KEYS])].filter((key) => hasMenu(actor, key))
   // Someone with every menu off has no Rewards either, so "No menus" still shows.
   const screens: ScreenKey[] = menus.length && actor.role !== 'hr' ? [...menus, 'rewards'] : menus
-  if (actor.role === 'cluster') return ['dashboard', ...screens, 'settings']
-  return actor.role === 'manager' ? [...screens, 'settings'] : screens
+  if (actor.role === 'staff') return menus.length ? ['dashboard', ...screens] : screens
+  return actor.role === 'hr' ? screens : ['dashboard', ...screens, 'settings']
 }
 
 /** Their usual starting screen, or the first one they still have. */
 export function landingRoute(actor: Actor): ScreenPath {
   const screens = screensFor(actor)
-  const usual =
-    actor.role === 'staff' ? 'calendar'
-    : actor.role === 'manager' ? 'checklists'
-    : actor.role === 'hr' ? 'leaves'
-    : 'dashboard'
+  const usual = actor.role === 'hr' ? 'leaves' : 'dashboard'
   return `/${screens.includes(usual) ? usual : (screens[0] ?? usual)}`
 }
 

@@ -61,7 +61,7 @@ export function collectionOf(data: DashboardData): Collection {
   }
 }
 
-export function collectionFinding({ total, target, daysGone, daysLeft }: Collection): Finding {
+export function collectionFinding({ total, target, daysGone, daysLeft }: Pick<Collection, 'total' | 'target' | 'daysGone' | 'daysLeft'>): Finding {
   if (!target) return { tone: 'none', text: 'No target is set for this month, so there is no pace to compare with.' }
   const gap = target - total
   if (gap <= 0) return { tone: 'ok', text: gap ? `Target reached, with ${rupees(-gap)} over.` : 'Target reached.' }
@@ -119,7 +119,7 @@ export type Need = { key: string; tone: 'warn' | 'bad'; count: number; text: str
 
 /** First what waits for the reader, then what is slipping; nothing to do, no line. */
 export function needsOf(data: DashboardData): Need[] {
-  const { checklists, deepCleans, contests, leaves, tasks, salons } = data
+  const { checklists, reports, deepCleans, contests, leaves, tasks, salons } = data
   const line = (key: string, tone: Need['tone'], count: number, one: string, many: string, to: ScreenPath): Need => ({
     key, tone, count, to, text: count === 1 ? one : many,
   })
@@ -128,8 +128,9 @@ export function needsOf(data: DashboardData): Need[] {
   return [
     line('leaves', 'warn', data.role === 'admin' ? leaves.forAdmin : 0, 'leave to decide', 'leaves to decide', '/leaves'),
     line('checklists', 'warn', checklists.toApprove, 'checklist to approve', 'checklists to approve', '/checklists'),
+    line('reports', 'warn', reports.toApprove, 'report to approve', 'reports to approve', '/reports'),
     line('cleans', 'warn', deepCleans.open.filter((clean) => clean.waitingFor === data.role).length, 'deep clean to approve', 'deep cleans to approve', '/deepclean'),
-    line('contests', 'warn', contests.reduce((sum, contest) => sum + contest.waiting, 0), 'contest entry to check', 'contest entries to check', '/contests'),
+    line('contests', 'warn', contests.reduce((sum, contest) => sum + (contest.canCheck ? contest.waiting : 0), 0), 'contest entry to check', 'contest entries to check', '/contests'),
     line('tasks', 'warn', tasks.toAnswer, 'task waiting for your answer', 'tasks waiting for your answer', '/calendar'),
     line('late-cleans', 'bad', deepCleans.open.filter((clean) => clean.status === 'overdue').length, 'deep clean overdue', 'deep cleans overdue', '/deepclean'),
     line('late-tasks', 'bad', tasks.failed, 'task past its deadline', 'tasks past their deadline', '/calendar'),

@@ -102,7 +102,7 @@ function ApprovalSteps({ day, role, onApproved }: { day: Day; role: Role; onAppr
         <Step state={clusterState} title="Cluster manager">
           <p className="approval-step__text">
             {clusterState === 'skipped'
-              ? 'This salon has no cluster manager; admin approves alone.'
+              ? 'Not needed: admin approves alone.'
               : clusterState === 'rejected'
                 ? `Rejected by ${at(day.rejectedAt, day.rejectedBy)}`
                 : clusterState === 'done'

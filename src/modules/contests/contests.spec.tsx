@@ -49,13 +49,13 @@ const contest: Contest = {
   id: 'k1', title: 'Keratin month', kind: 'service',
   tasks: [task('t1', 'Keratin treatment', 10), task('t2', 'Hair spa', 20), task('t3', 'Facial', 5)],
   startDate: addDays(today, -5), endDate: addDays(today, 20), startTime: '10:00', endTime: '18:30', joinBy: addDays(today, 3), joinTime: '12:00', description: '', status: 'live', points: 50, ownPoints: 50, salonIds: [], salonNames: [],
-  createdBy: 'Rahul Menon', canManage: true, waiting: 1, mine: null, joined: 2, me: null, contestants: ['staff'], canJoin: false, canLeave: false, removed: [],
+  createdBy: 'Rahul Menon', canManage: true, waiting: 1, canCheck: true, mine: null, joined: 2, me: null, contestants: ['staff'], canJoin: false, canLeave: false, removed: [],
   board: true, participants: [nisha, arun], entries: [entry('e1'), entry('e2', { taskId: 't2', taskTitle: 'Hair spa', files: [{ url: '/api/v1/files/bill.pdf', name: 'bill.pdf', image: false }] }), entry('e3', { userId: 'st2', userName: 'Arun Das', status: 'verified', verifiedBy: 'Rahul Menon' })],
   submit: { open: false, proofRequired: true },
 }
 const me: ContestParticipant = { userId: 'me', name: 'Me', role: 'staff', salonId: 's1', salonName: 'Edappally', ...blank, progress: progress(1) }
 const mine: Contest = {
-  ...contest, canManage: false, waiting: 0, mine: progress(1), me: 'joined', joined: 2, participants: [nisha, me],
+  ...contest, canManage: false, waiting: 0, canCheck: false, mine: progress(1), me: 'joined', joined: 2, participants: [nisha, me],
   entries: [entry('e9', { userId: 'me', userName: 'Me', canDelete: true })], submit: { ...contest.submit, open: true },
   tasks: [{ ...contest.tasks[0]!, mine: 'pending' }, contest.tasks[1]!, { ...contest.tasks[2]!, mine: 'rejected' }],
 }
@@ -77,7 +77,7 @@ beforeEach(() => {
   localStorage.clear()
   api.listContests.mockResolvedValue({ items: [], hasMore: false, canCreate: true })
   api.getPointsRules.mockResolvedValue({ applications: { contests: { on: true, points: 40 } } })
-  api.getContestSettings.mockResolvedValue({ clusterHost: false, managersHost: false, staffJoin: true, managersJoin: true, proofRequired: true })
+  api.getContestSettings.mockResolvedValue({ clusterHost: false, managersHost: false, clusterCheck: true, staffJoin: true, managersJoin: true, proofRequired: true })
   URL.createObjectURL = vi.fn(() => 'blob:shot')
   URL.revokeObjectURL = vi.fn()
 })
@@ -477,9 +477,12 @@ describe('Contests', () => {
     await user.click(who.getByRole('switch', { name: 'Cluster managers' })) // locked
     expect(who.getByRole('switch', { name: 'Cluster managers' }).getAttribute('aria-checked')).toBe('false')
     await user.click(within(screen.getByRole('region', { name: 'Who can host contests' })).getByRole('switch', { name: 'Salon managers' }))
+    const checks = within(screen.getByRole('region', { name: 'Who checks the work' }))
+    await user.click(checks.getByRole('switch', { name: 'Cluster managers' }))
+    expect(checks.getByText(/can only view the work/)).toBeTruthy()
     await user.click(screen.getByRole('switch', { name: 'Proof required' }))
     api.saveContestSettings.mockResolvedValue({})
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(api.saveContestSettings).toHaveBeenCalledWith({ clusterHost: false, managersHost: true, staffJoin: false, managersJoin: true, proofRequired: false })
+    expect(api.saveContestSettings).toHaveBeenCalledWith({ clusterHost: false, managersHost: true, clusterCheck: false, staffJoin: false, managersJoin: true, proofRequired: false })
   })
 })

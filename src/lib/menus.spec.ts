@@ -11,32 +11,29 @@ describe('BR-42 menus', () => {
     expect(landingRoute(who('admin'))).toBe('/dashboard')
     expect(landingRoute(who('cluster', ['calendar', 'sales', 'sales:payments']))).toBe('/dashboard')
     expect(landingRoute(who('cluster'))).toBe('/dashboard')
-    expect(landingRoute(who('manager', ['checklists', 'sales']))).toBe('/checklists')
-    expect(landingRoute(who('staff', ['calendar']))).toBe('/calendar')
-    expect(landingRoute(who('manager', ['calendar']))).toBe('/calendar')
-    expect(landingRoute(who('staff', ['clients']))).toBe('/clients')
+    expect(landingRoute(who('manager', ['checklists', 'sales']))).toBe('/dashboard')
+    expect(landingRoute(who('staff', ['calendar']))).toBe('/dashboard')
+    expect(landingRoute(who('hr', ['leaves']))).toBe('/leaves')
+    expect(landingRoute(who('manager'))).toBe('/dashboard')
   })
 
   it('keeps the usual order, with other menus after', () => {
-    expect(screensFor(who('manager', ['leaves', 'calendar', 'checklists']))).toEqual(['checklists', 'calendar', 'leaves', 'rewards', 'settings'])
+    expect(screensFor(who('manager', ['leaves', 'calendar', 'checklists']))).toEqual(['dashboard', 'checklists', 'calendar', 'leaves', 'rewards', 'settings'])
   })
 
-  it('gives Dashboard to admin and cluster managers, first, and to nobody else even where it was once switched on as a menu', () => {
-    for (const role of ['admin', 'cluster'] as const) {
+  it('gives Dashboard first to everyone but HR, and to staff only with some menu', () => {
+    for (const role of ['admin', 'cluster', 'manager'] as const) {
       expect(screensFor(who(role, ['leaves']))[0]).toBe('dashboard')
       expect(mayOpen(who(role), '/dashboard')).toBe(true)
     }
-    for (const role of ['manager', 'staff', 'hr'] as const) {
-      const person = who(role, ['dashboard', 'leaves'] as PermissionKey[])
-      expect(screensFor(person)).not.toContain('dashboard')
-      expect(mayOpen(person, '/dashboard')).toBe(false)
-    }
+    expect(screensFor(who('staff', ['leaves']))[0]).toBe('dashboard')
+    for (const person of [who('staff'), who('hr', ['dashboard', 'leaves'] as PermissionKey[])]) expect(mayOpen(person, '/dashboard')).toBe(false)
   })
 
   it('gives Rewards to everyone but HR, after the menus they have', () => {
     expect(screensFor(who('admin'))).toContain('rewards')
     for (const role of ['cluster', 'manager', 'staff'] as const) expect(mayOpen(who(role, ['calendar']), '/rewards')).toBe(true)
-    expect(screensFor(who('staff', ['calendar', 'contests']))).toEqual(['calendar', 'contests', 'rewards'])
+    expect(screensFor(who('staff', ['calendar', 'contests']))).toEqual(['dashboard', 'calendar', 'contests', 'rewards'])
     expect(mayOpen(who('hr', ['leaves']), '/rewards')).toBe(false)
     expect(screensFor(who('staff'))).toEqual([])
   })

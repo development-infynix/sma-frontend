@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { Button } from '@ui-sdk/react/button'
 import { getDashboard, type DashboardData } from '@/api/dashboard'
+import type { Role, SalonSummary } from '@/api/session'
 import { Loader } from '@/defaultcomponents/loader'
 import { formatDay, todayInKolkata } from '@/lib/dates'
 import { useLoad } from '@/lib/use-load'
 import type { PermissionKey } from '@/lib/menus'
+import { EventDrawer, type DrawerMode } from '@/modules/calendar/event-drawer'
 import { MonthFilter } from '@/modules/sales/filters'
 import { indiaMonth } from '@/modules/sales/labels'
+import { MakeButtons } from './make-buttons'
 import { CollectionCard, MixCard, SalonsCard } from './money-cards'
 import { ChecklistsCard, ContestsCard, DeepCleanCard, LeavesCard, NeedsCard, StaffCard, TodayCard, Totals } from './work-cards'
 
@@ -14,9 +17,11 @@ import { ChecklistsCard, ContestsCard, DeepCleanCard, LeavesCard, NeedsCard, Sta
  * The dashboard (backend docs/dashboard.md): admin's whole chain, or a cluster manager's own salons without the
  * cards of menus they do not have. Each card says what its figures mean.
  */
-export function DashboardPage() {
+export function DashboardPage({ role, salons }: { role: Role; salons: SalonSummary[] }) {
   const [month, setMonth] = useState(indiaMonth)
   const [attempt, setAttempt] = useState(0)
+  const [drawer, setDrawer] = useState<DrawerMode | null>(null)
+  const again = () => setAttempt((value) => value + 1)
   const { data, error } = useLoad(`${month}:${attempt}`, () => getDashboard(month))
   // The month on screen stays, dimmed, until the next one is here.
   const [shown, setShown] = useState<DashboardData | null>(null)
@@ -25,16 +30,17 @@ export function DashboardPage() {
 
   return (
     <section className="settings-tabs checklists-page dash" aria-label="Dashboard" aria-busy={!data && !error}>
-      <div className="settings-tabs__bar checklists-bar">
+      <div className="settings-tabs__bar checklists-bar dash-bar">
         <p className="dash-date">{formatDay(shown?.today ?? todayInKolkata())}</p>
         <div className="settings-tabs__actions checklists-actions">
           <MonthFilter value={month} past onChange={setMonth} />
         </div>
+        <MakeButtons events={has('calendar')} notices={has('notices')} onMake={(type) => setDrawer({ kind: 'new', type })} />
       </div>
       {error ? (
         <div className="dash-error" role="alert">
           <p>{error}</p>
-          <Button className="btn" data-variant="neutral" onClick={() => setAttempt((value) => value + 1)}>Try again</Button>
+          <Button className="btn" data-variant="neutral" onClick={again}>Try again</Button>
         </div>
       ) : !shown ? (
         <Loader fill label="Loading dashboard…" />
@@ -63,6 +69,15 @@ export function DashboardPage() {
           </div>
         </div>
       )}
+      <EventDrawer
+        mode={drawer}
+        role={role}
+        salons={salons}
+        onClose={() => setDrawer(null)}
+        onChanged={again}
+        onDeleted={again}
+        onEdit={(event) => setDrawer({ kind: 'edit', event })}
+      />
     </section>
   )
 }

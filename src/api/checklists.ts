@@ -89,6 +89,8 @@ export type Deadlines = {
   exemptDays: number[]
   /** Admin approves after the cluster manager; off: the cluster manager's approval is final. */
   adminApproval: boolean
+  /** Off: cluster managers only view, and admin approves alone. */
+  clusterApproval: boolean
 }
 
 export function getDeadlines(): Promise<Deadlines> {

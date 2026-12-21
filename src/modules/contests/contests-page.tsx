@@ -219,7 +219,7 @@ function Cards({ view, organises, canCreate, loaded, onShowAll, onOpen }: {
               </span>
               {item.status === 'upcoming' && <Deadline item={item} />}
               {item.me === 'removed' && <span className="role-card__meta">The host removed you</span>}
-              {organises && item.waiting > 0 && <span className="day-card__approval">{item.waiting} waiting for you to check</span>}
+              {organises && item.waiting > 0 && <span className="day-card__approval">{item.waiting} waiting {item.canCheck ? 'for you to check' : 'for admin to check'}</span>}
               {item.mine?.state === 'sent' && <span className="day-card__approval">Submitted, waiting to be checked</span>}
               {item.mine?.state === 'rejected' && <span className="day-card__approval">Rejected: fix it and submit again</span>}
             </button>

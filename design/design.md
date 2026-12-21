@@ -405,6 +405,11 @@ Admin, and cluster managers for their own salons (backend `docs/dashboard.md`); 
   pace are greys. Status colours are for status only, always with a sign or a word.
 - **Charts** are SVG, no library: hairline grid, 2px lines, columns up to 24px, one axis. A day reads out on pointing or
   with the arrow keys, and the same figures are in **Table**.
+- **A salon manager's** (`salon-dashboard.tsx`) is their day, not a report: today's checklist beside their report and deep
+  clean, their team beside the month on the coral panel, then tasks, meetings and notices. Lists, tasks, meetings and notices
+  open in their own drawers on the dashboard. A tinted tile is something to open or someone; green once it is done.
+- **A staff member's** (`my-dashboard.tsx`) is only their own work: their points and the way to the next star on the coral panel,
+  their report, tasks, contests, leave and notices. It shares its cards with the salon manager's (`day-cards.tsx`).
 - **Scrolling** is the app's: the bar stays, the area under it scrolls with the slim rounded scrollbar.
 
 ---
