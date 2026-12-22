@@ -26,7 +26,7 @@ type Loaded = { items: DeepCleanSummary[]; hasMore: boolean }
  * them, then they are approved. Staff only look.
  */
 export function DeepCleanPage({ role, salons }: { role: Role; salons: SalonSummary[] }) {
-  const [view, setView] = useStoredTab('deepclean:tab', VIEWS)
+  const [view, setView] = useStoredTab('deepclean:view', VIEWS, 'all')
   const [creating, setCreating] = useState(false)
   const [settings, setSettings] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)

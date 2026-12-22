@@ -75,6 +75,8 @@ const confirm = async (user: ReturnType<typeof userEvent.setup>, name: string) =
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
+  // Most tests look at the live list; the default (All) has its own test.
+  localStorage.setItem('contests:view', 'live')
   api.listContests.mockResolvedValue({ items: [], hasMore: false, canCreate: true })
   api.getPointsRules.mockResolvedValue({ applications: { contests: { on: true, points: 40 } } })
   api.getContestSettings.mockResolvedValue({ clusterHost: false, managersHost: false, clusterCheck: true, staffJoin: true, managersJoin: true, proofRequired: true })
@@ -110,6 +112,14 @@ describe('Contests', () => {
     expect(within(cards[0]!).getByText(/^Join by .*, 12:00 pm$/)).toBeTruthy()
     expect(within(cards[1]!).getByText('Participation closed')).toBeTruthy()
     expect(cards[2]!.textContent).not.toMatch(/Join by|Participation/) // live
+  })
+
+  it('shows all of them until another filter is chosen', async () => {
+    localStorage.clear()
+    render(<ContestsPage actor={actor('admin')} salons={salons} />)
+    expect(await screen.findByText('No contests yet.')).toBeTruthy()
+    expect(api.listContests).toHaveBeenLastCalledWith('all')
+    expect(screen.getByRole('combobox', { name: 'Show: All' })).toBeTruthy()
   })
 
   it('the filter shows live, all or ended ones', async () => {

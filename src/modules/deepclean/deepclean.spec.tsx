@@ -60,6 +60,8 @@ async function openCreate() {
 beforeEach(() => {
   vi.resetAllMocks()
   localStorage.clear()
+  // Most tests look at the open ones; the default (All) has its own test.
+  localStorage.setItem('deepclean:view', 'open')
   api.listDeepCleans.mockResolvedValue({ items: [], hasMore: false })
   points({})
   api.getDeepCleanSettings.mockResolvedValue(settings)
@@ -73,6 +75,13 @@ describe('Deep clean', () => {
       expect(Boolean(screen.queryByRole('button', { name: 'New deep clean' }))).toBe(may)
       view.unmount()
     }
+  })
+
+  it('shows all of them until another filter is chosen', async () => {
+    localStorage.clear()
+    render(<DeepCleanPage role="admin" salons={salons} />)
+    expect(await screen.findByRole('combobox', { name: 'Show: All' })).toBeTruthy()
+    expect(api.listDeepCleans).toHaveBeenLastCalledWith('all')
   })
 
   it('filters between open, completed and all', async () => {

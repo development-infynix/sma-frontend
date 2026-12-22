@@ -25,7 +25,7 @@ const VIEW_LABELS: Record<ContestView, string> = { live: 'Live', all: 'All', end
  * allows it; admin and cluster managers check the work; staff, and salon managers in product contests, send in their own.
  */
 export function ContestsPage({ actor, salons }: { actor: Actor; salons: SalonSummary[] }) {
-  const [view, setView] = useStoredTab('contests:tab', VIEWS)
+  const [view, setView] = useStoredTab('contests:view', VIEWS, 'all')
   // `true` for a new one.
   const [editing, setEditing] = useState<Contest | true | null>(null)
   const [settings, setSettings] = useState(false)

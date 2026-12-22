@@ -2,11 +2,11 @@ import { useState } from 'react'
 
 /**
  * A page's open tab, kept in this browser (localStorage) so a reload reopens it. A stored value that is
- * not one of `tabs` (renamed, or no longer allowed for this person) gives the first tab instead.
+ * not one of `tabs` (renamed, or no longer allowed for this person) gives `first` instead, the first tab unless named.
  */
-export function useStoredTab<T extends string>(key: string, tabs: readonly T[]): [T, (tab: T) => void] {
+export function useStoredTab<T extends string>(key: string, tabs: readonly T[], first: T = tabs[0]!): [T, (tab: T) => void] {
   const [chosen, setChosen] = useState<T | null>(() => read(key, tabs))
-  const current = chosen && tabs.includes(chosen) ? chosen : tabs[0]!
+  const current = chosen && tabs.includes(chosen) ? chosen : first
 
   function choose(tab: T) {
     setChosen(tab)
