@@ -283,7 +283,8 @@ function TrackCard({ event, me, now, onOpen, onEdit, onDelete, selectedId }: { e
 function TrackHead({ event, status = true }: { event: CalendarEvent; status?: boolean }) {
   return (
     <span className="calendar-track__top">
-      <span className="calendar-track__kind" data-type={event.type}>{eventLabel(event)}</span>
+      {/* Announcements carry their kind in the status pill ("Notice published", "Event upcoming"), so no kind chip. */}
+      {event.type !== 'announcement' && <span className="calendar-track__kind" data-type={event.type}>{eventLabel(event)}</span>}
       <span className="calendar-track__title" data-cancelled={event.status === 'cancelled' || undefined}>{event.title}</span>
       {event.priority === 'high' && <span className="event-pill" data-tone="bad">High priority</span>}
       {status && <span className="event-pill calendar-track__status" data-tone={statusTone(event)} data-sharp={event.type === 'announcement' || undefined}>{statusLabel(event)}</span>}
