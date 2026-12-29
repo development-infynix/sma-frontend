@@ -91,7 +91,7 @@ export function tickDeepClean(id: string, items: Array<{ id: string; checked: bo
   return requestData<DeepClean>(`/deepclean/${id}/items`, json('PATCH', { items }))
 }
 
-/** JPEG, PNG or WebP, at most 10 MB; a new one replaces it, and a new pair number starts a pair. */
+/** JPEG, PNG or WebP, at most 4 MB; a new one replaces it, and a new pair number starts a pair. */
 export function uploadDeepCleanPhoto(id: string, pair: number, side: PhotoSide, file: File): Promise<DeepClean> {
   const form = new FormData()
   form.append('file', file)

@@ -3,10 +3,10 @@ import { Field, FieldLabel } from '@ui-sdk/react/field'
 import { Input } from '@ui-sdk/react/input'
 import { Camera, Plus, X } from 'lucide-react'
 import type { ContestKind } from '@/api/contests'
+import { UPLOAD_MAX_BYTES, UPLOAD_MAX_LABEL } from '@/lib/upload-limit'
 import { countOf, newTask, type TaskRow } from './tasks'
 
 const MAX_TASKS = 20
-const MAX_BYTES = 10 * 1024 * 1024
 
 /** What each person has to complete: a product (with an image, if wanted) or a service, and how many. */
 export function TaskRows({ kind, rows, disabled, onChange }: {
@@ -24,7 +24,7 @@ export function TaskRows({ kind, rows, disabled, onChange }: {
 
   function choose(key: string, file: File | undefined) {
     if (!file) return
-    const fits = file.size <= MAX_BYTES
+    const fits = file.size <= UPLOAD_MAX_BYTES
     setTooBig(fits ? null : key)
     if (!fits) return
     const url = URL.createObjectURL(file)
@@ -56,7 +56,7 @@ export function TaskRows({ kind, rows, disabled, onChange }: {
                     <label className="contest-tile__add">
                       <Camera aria-hidden="true" size={28} />
                       <span>Add image</span>
-                      <span className="role-card__meta">Optional</span>
+                      <span className="role-card__meta">Optional, up to {UPLOAD_MAX_LABEL}</span>
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
@@ -98,7 +98,7 @@ export function TaskRows({ kind, rows, disabled, onChange }: {
                   />
                 </Field>
                 {row.count.trim() !== '' && countOf(row) === null && <p className="user-form__error" role="alert">The count is a whole number from 1 to 9999.</p>}
-                {tooBig === row.key && <p className="user-form__error" role="alert">The image can be at most 10 MB.</p>}
+                {tooBig === row.key && <p className="user-form__error" role="alert">The image can be at most {UPLOAD_MAX_LABEL}.</p>}
               </div>
             </fieldset>
           )

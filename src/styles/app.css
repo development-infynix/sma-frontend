@@ -9427,7 +9427,8 @@ button.image-field__action:hover {
 }
 
 .rejection__final,
-.reject-form__hint {
+.reject-form__hint,
+.deep-clean__photo-hint {
   margin: 0;
   color: var(--muted);
   font-size: var(--text-xs);

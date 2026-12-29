@@ -6,6 +6,7 @@ import { Minus, Plus } from 'lucide-react'
 import { ApiError } from '@/api/session'
 import { createReport, updateReport, uploadReportFile, type Report, type ReportInput } from '@/api/reports'
 import { todayInKolkata } from '@/lib/dates'
+import { tooBig, UPLOAD_MAX_LABEL } from '@/lib/upload-limit'
 
 export function ReportForm({
   report,
@@ -64,6 +65,7 @@ export function ReportForm({
 
   async function upload(file: File | undefined) {
     if (!file) return
+    if (tooBig(file)) return setError(`The file can be at most ${UPLOAD_MAX_LABEL}.`)
     setUploading(true)
     setError(null)
     try {
@@ -216,9 +218,10 @@ export function ReportForm({
                 disabled={pending || uploading}
                 onChange={(event) => void upload(event.target.files?.[0])}
               />
+              {!uploaded && report?.attachment?.type !== 'file' && <p className="muted">Up to {UPLOAD_MAX_LABEL}</p>}
               {uploaded && <p className="muted">{uploaded.name} · {Math.ceil(uploaded.size / 1024)} KB</p>}
               {!uploaded && report?.attachment?.type === 'file' && (
-                <p className="muted">Keep {report.attachment.name}, or choose a replacement.</p>
+                <p className="muted">Keep {report.attachment.name}, or choose a replacement (up to {UPLOAD_MAX_LABEL}).</p>
               )}
             </div>
           )}

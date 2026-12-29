@@ -25,6 +25,7 @@ import { ApiError } from '@/api/session'
 import { addDays, todayInKolkata } from '@/lib/dates'
 import { Loader } from '@/defaultcomponents/loader'
 import { toast } from '@/lib/toast'
+import { tooBig, UPLOAD_MAX_LABEL } from '@/lib/upload-limit'
 import { useLoad } from '@/lib/use-load'
 import { daysLabel, leaveDates, leaveWhere, moment, statusLabel, weekdayDay } from './labels'
 
@@ -673,6 +674,7 @@ function SubmitFile({
 
   async function add(file: File | undefined) {
     if (!file) return
+    if (tooBig(file)) return setError(`The file can be at most ${UPLOAD_MAX_LABEL}.`)
     setPending(true)
     onBusyChange(true)
     setError(null)
@@ -699,7 +701,7 @@ function SubmitFile({
         {leave.attachment ? <Pencil aria-hidden="true" size={16} /> : pending ? 'Submitting…' : `Submit ${what}`}
         <input type="file" accept="image/*,application/pdf" className="visually-hidden" disabled={pending} onChange={(event) => void add(event.target.files?.[0])} />
       </label>
-      {!leave.attachment && <small>A photo or PDF, up to 10 MB</small>}
+      {!leave.attachment && <small>A photo or PDF, up to {UPLOAD_MAX_LABEL}</small>}
       {error && (
         <span className="user-form__error" role="alert">
           {error}

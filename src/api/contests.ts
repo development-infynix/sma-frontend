@@ -157,7 +157,7 @@ export function saveContest(input: ContestInput, id?: string): Promise<Contest> 
   return id ? requestData<Contest>(`/contests/${id}`, json('PATCH', input)) : requestData<Contest>('/contests', json('POST', input))
 }
 
-/** A task's product image, in place of any before it: JPEG, PNG or WebP, at most 10 MB. */
+/** A task's product image, in place of any before it: JPEG, PNG or WebP, at most 4 MB. */
 export function saveTaskImage(id: string, taskId: string, file: File): Promise<Contest> {
   const form = new FormData()
   form.append('file', file)
@@ -195,7 +195,7 @@ export function deleteContest(id: string): Promise<{ id: string }> {
   return requestData(`/contests/${id}`, { method: 'DELETE' })
 }
 
-/** A task done: it moves their progress. Up to 3 files: images, PDF, Excel, CSV or Word, at most 10 MB each. */
+/** A task done: it moves their progress. Up to 3 files: images, PDF, Excel, CSV or Word, at most 4 MB in all. */
 export function submitTask(id: string, taskId: string, work: { note: string; files: File[] }): Promise<Contest> {
   const form = new FormData()
   form.append('note', work.note)

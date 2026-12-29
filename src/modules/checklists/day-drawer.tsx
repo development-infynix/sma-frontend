@@ -10,6 +10,7 @@ import { Alert } from '@/defaultcomponents/alert'
 import { EmptyState } from '@/defaultcomponents/empty-state'
 import { Loader } from '@/defaultcomponents/loader'
 import { clockLabel, formatDay, formatTime } from '@/lib/dates'
+import { tooBig, UPLOAD_MAX_LABEL } from '@/lib/upload-limit'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
 import { DayLists } from './day-lists'
@@ -194,9 +195,10 @@ function RejectForm({ day, onCancel, onRejected }: { day: Day; onCancel: () => v
   const [error, setError] = useState<string | null>(null)
 
   function pick(files: FileList | null) {
-    const chosen = Array.from(files ?? []).filter((file) => file.type.startsWith('image/'))
+    const images = Array.from(files ?? []).filter((file) => file.type.startsWith('image/'))
+    const chosen = images.filter((file) => !tooBig(file))
     const room = MAX_PHOTOS - photos.length
-    if (chosen.length > room) setError(`Add at most ${MAX_PHOTOS} photos.`)
+    setError(chosen.length < images.length ? `A photo can be at most ${UPLOAD_MAX_LABEL}.` : chosen.length > room ? `Add at most ${MAX_PHOTOS} photos.` : null)
     setPhotos([...photos, ...chosen.slice(0, room).map((file) => ({ file, preview: URL.createObjectURL(file) }))])
   }
 
@@ -267,7 +269,7 @@ function RejectForm({ day, onCancel, onRejected }: { day: Day; onCancel: () => v
           </label>
         )}
       </div>
-      <p className="reject-form__hint">Optional: up to {MAX_PHOTOS} photos, for example from a branch visit. Rejecting is final; the day gives no points.</p>
+      <p className="reject-form__hint">Optional: up to {MAX_PHOTOS} photos, {UPLOAD_MAX_LABEL} each, for example from a branch visit. Rejecting is final; the day gives no points.</p>
       <div className="approval-step__actions">
         <Button className="btn drawer-action" data-variant="neutral" type="button" disabled={pending} onClick={onCancel}>
           Cancel

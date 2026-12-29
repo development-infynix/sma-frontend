@@ -21,6 +21,7 @@ import { ApiError, type Role } from '@/api/session'
 import { Alert } from '@/defaultcomponents/alert'
 import { Loader } from '@/defaultcomponents/loader'
 import { formatDay, formatTime, todayInKolkata } from '@/lib/dates'
+import { tooBig, UPLOAD_MAX_LABEL } from '@/lib/upload-limit'
 import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
 import { Step } from '@/modules/checklists/day-drawer'
@@ -134,6 +135,7 @@ function Details({ item, role, onClose, onChanged, onDeleted }: Props & { item: 
 
   function upload(pair: number, side: PhotoSide, file: File | undefined) {
     if (!file) return
+    if (tooBig(file)) return setError(`A photo can be at most ${UPLOAD_MAX_LABEL}.`)
     const place = `${pair}:${side}`
     setUploading((current) => [...current, place])
     // Kept in its place until it is saved.
@@ -208,6 +210,7 @@ function Details({ item, role, onClose, onChanged, onDeleted }: Props & { item: 
         {(fills || item.photosRequired || item.photos.length > 0) && (
         <section className="drawer-card" aria-labelledby="deep-clean-photos">
           <h3 id="deep-clean-photos" className="drawer-card__title">Photos{item.photosRequired ? '' : ' (optional)'}</h3>
+          {fills && <p className="deep-clean__photo-hint">JPEG, PNG or WebP, up to {UPLOAD_MAX_LABEL} each</p>}
           {pairs.map((pair, index) => (
             <div key={pair.pair} className="deep-clean__pair" role="group" aria-label={`Photos ${index + 1}`}>
               {(['before', 'after'] as const).map((side) => {

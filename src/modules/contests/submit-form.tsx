@@ -6,9 +6,9 @@ import { FileText, Upload, X } from 'lucide-react'
 import { submitTask, type Contest, type ContestTask } from '@/api/contests'
 import { ApiError } from '@/api/session'
 import { toast } from '@/lib/toast'
+import { UPLOAD_MAX_BYTES, UPLOAD_MAX_LABEL } from '@/lib/upload-limit'
 
 const MAX_FILES = 3
-const MAX_BYTES = 10 * 1024 * 1024
 const ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf,.xls,.xlsx,.csv,.doc,.docx'
 /** `url`: a preview, for an image. */
 type Proof = { key: number; file: File; url: string | null }
@@ -34,9 +34,15 @@ export function SubmitForm({ contest, task, onBusyChange, onCancel, onSaved }: {
 
   function add(files: FileList | null) {
     const chosen = [...(files ?? [])]
-    const fits = chosen.filter((file) => file.size <= MAX_BYTES)
+    // They are sent together, so the limit is for all of them at once.
+    let total = proofs.reduce((sum, proof) => sum + proof.file.size, 0)
+    const fits = chosen.filter((file) => {
+      if (total + file.size > UPLOAD_MAX_BYTES) return false
+      total += file.size
+      return true
+    })
     const room = MAX_FILES - proofs.length
-    setError(fits.length < chosen.length ? 'A file can be at most 10 MB.' : fits.length > room ? `Add at most ${MAX_FILES} files.` : null)
+    setError(fits.length < chosen.length ? `The files can be at most ${UPLOAD_MAX_LABEL} in all.` : fits.length > room ? `Add at most ${MAX_FILES} files.` : null)
     const more = fits.slice(0, room).map((file) => {
       const url = file.type.startsWith('image/') ? URL.createObjectURL(file) : null
       if (url) urls.current.push(url)
@@ -76,7 +82,7 @@ export function SubmitForm({ contest, task, onBusyChange, onCancel, onSaved }: {
         </div>
         <section className="deep-clean-form__part" aria-labelledby="contest-proof">
           <h3 id="contest-proof">Proof{proofRequired ? '' : ' (optional)'}</h3>
-          <p className="event-form__hint">Show that you completed all {task.targetQty}: images, PDF, Excel or Word, up to {MAX_FILES} files.</p>
+          <p className="event-form__hint">Show that you completed all {task.targetQty}: images, PDF, Excel or Word, up to {MAX_FILES} files, {UPLOAD_MAX_LABEL} in all.</p>
           <div className="contest-photos">
             {proofs.map(({ key, file, url }) => (
               <span key={key} className="contest-photos__one">

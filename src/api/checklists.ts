@@ -112,7 +112,7 @@ export function rejectDay(salonId: string, date: string, note: string, photos: s
   return requestData<Day>(`/records/${salonId}/${date}/reject`, json('POST', { note, photos }))
 }
 
-/** A rejection photo (JPEG, PNG or WebP, at most 10 MB); returns its key for `rejectDay`. */
+/** A rejection photo (JPEG, PNG or WebP, at most 4 MB); returns its key for `rejectDay`. */
 export function uploadRejectionPhoto(file: File): Promise<{ key: string; name: string }> {
   const form = new FormData()
   form.append('file', file)
