@@ -13,6 +13,12 @@ export type TaskStatus =
 export type EventStatus = TaskStatus | 'scheduled' | 'published' | 'revoked'
 /** An announcement's kind: a notice has no dates (published, then revoked); an event is dated. */
 export type AnnouncementKind = 'notice' | 'event'
+/** A notice's badge: its colour-coded type. Notices only; null means no badge. */
+export type NoticeBadge = 'warning' | 'urgent' | 'reminder' | 'instruction' | 'policy-update' | 'congratulations' | 'achievements'
+/** A dated event announcement's badge: its colour-coded type. Events only. */
+export type EventBadge = 'offer' | 'celebration' | 'contest' | 'training' | 'launch' | 'holiday' | 'closure'
+/** Every announcement badge, notices' and events'. */
+export type Badge = NoticeBadge | EventBadge
 export type ActionField = 'note' | 'remarks' | 'reason' | 'holdUntil' | 'holdReason' | 'until' | 'deadline' | 'assigneeId'
 export type FieldRule = 'required' | 'optional'
 
@@ -42,6 +48,8 @@ export type CalendarEvent = {
   phase: 'upcoming' | 'live' | 'ended' | null
   /** Announcements only. */
   kind: AnnouncementKind | null
+  /** An announcement's badge (a notice's or an event's, by kind); null for tasks, meetings and badgeless announcements. */
+  badge: Badge | null
   location: string | null
   members: CalendarPerson[] | null
   /** A task made for several people: every task of its group, for the creator and admin; null otherwise. */
@@ -82,6 +90,8 @@ export type CreateEventInput =
   | {
       type: 'announcement'
       kind: AnnouncementKind
+      /** A badge matching `kind`: a notice badge on a notice, an event badge on an event. */
+      badge?: Badge
       title: string
       description: string
       /** Events only: a notice has no dates. */
@@ -94,6 +104,8 @@ export type CreateEventInput =
 
 export type UpdateEventInput = {
   title?: string
+  /** An announcement's badge, matching its kind; null takes it away. */
+  badge?: Badge | null
   description?: string | null
   deadline?: string
   priority?: 'low' | 'normal' | 'high'

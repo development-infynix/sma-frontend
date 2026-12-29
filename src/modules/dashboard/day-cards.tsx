@@ -5,6 +5,7 @@ import type { CalendarEvent } from '@/api/calendar'
 import type { SalonDashboard } from '@/api/dashboard'
 import { formatDay, formatTime } from '@/lib/dates'
 import { indiaDate, statusLabel, statusTone } from '@/modules/calendar/labels'
+import { BadgePill } from '@/modules/calendar/notice-badge'
 import { Card } from './card'
 import { percent, some } from './insights'
 import { cleanSays, eventsSay, reportSays } from './salon-insights'
@@ -86,9 +87,9 @@ export function NoticesCard({ notices, onOpen }: { notices: CalendarEvent[]; onO
         <ul className="dash-agenda">
           {notices.map((event) => {
             const ack = event.acknowledgement
-            const pill = ack?.canAcknowledge ? <span className="event-pill" data-tone="warn">To acknowledge</span>
+            const pill = <><BadgePill badge={event.badge} />{ack?.canAcknowledge ? <span className="event-pill" data-tone="warn">To acknowledge</span>
               : ack?.tracking ? <span className="event-pill" data-tone="muted">{ack.tracking.done} of {ack.tracking.total} acknowledged</span>
-              : null
+              : null}</>
             return (
               <Item key={event.id} title={event.title} onOpen={() => onOpen(event)} pill={pill} lead={<span className="dash-agenda__day"><MdCampaign aria-hidden="true" size={22} /></span>}>
                 {event.description && <span className="dash-agenda__words">{event.description}</span>}

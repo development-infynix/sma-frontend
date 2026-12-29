@@ -26,6 +26,7 @@ import { toast } from '@/lib/toast'
 import { useLoad } from '@/lib/use-load'
 import { EventForm } from './event-form'
 import { eventLabel, formatMoment, fromLocalInput, historyLabel, roleName, statusLabel, statusName, statusTone, TYPE_LABEL } from './labels'
+import { BadgePill } from './notice-badge'
 import { PeoplePicker } from './people-picker'
 
 const DANGER = new Set(['reject', 'cancel', 'decline_cancel', 'decline_extension'])
@@ -439,6 +440,7 @@ function StatusChange({ event, onChanged }: { event: CalendarEvent; onChanged: (
     <section className="drawer-card event-actions" aria-labelledby="event-status-title">
       <div className="event-status__head">
         <h3 id="event-status-title" className="drawer-card__title">Status</h3>
+        <BadgePill badge={event.badge} />
         <span className="event-pill" data-tone={statusTone(event)}>{statusLabel(event)}</span>
       </div>
       {actions.length > 0 && (

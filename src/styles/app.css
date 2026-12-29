@@ -5150,6 +5150,103 @@ a.btn {
   color: var(--muted);
 }
 
+/* A notice's badge: each type carries its own colour. */
+.notice-badge {
+  display: inline-block;
+  flex: none;
+  padding: 2px var(--space-2);
+  border: 1px solid;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.notice-badge--urgent {
+  background: #fef3f2;
+  border-color: #fecdca;
+  color: #b42318;
+}
+
+.notice-badge--warning {
+  background: #fffaeb;
+  border-color: #fedf89;
+  color: #b54708;
+}
+
+.notice-badge--reminder {
+  background: #f4f3ff;
+  border-color: #d9d6fe;
+  color: #6941c6;
+}
+
+.notice-badge--instruction {
+  background: #eff8ff;
+  border-color: #b2ddff;
+  color: #175cd3;
+}
+
+.notice-badge--policy-update {
+  background: #eef2f6;
+  border-color: #c4cedd;
+  color: #353b5b;
+}
+
+.notice-badge--congratulations {
+  background: #fdf2fa;
+  border-color: #fcceee;
+  color: #c11574;
+}
+
+.notice-badge--achievements {
+  background: #ecfdf3;
+  border-color: #a6f4c5;
+  color: #027a48;
+}
+
+/* Event announcement badges: each type carries its own colour. */
+.notice-badge--offer {
+  background: #ecfdf3;
+  border-color: #a6f4c5;
+  color: #027a48;
+}
+
+.notice-badge--celebration {
+  background: #fdf2fa;
+  border-color: #fcceee;
+  color: #c11574;
+}
+
+.notice-badge--contest {
+  background: #f4f3ff;
+  border-color: #d9d6fe;
+  color: #6941c6;
+}
+
+.notice-badge--training {
+  background: #eff8ff;
+  border-color: #b2ddff;
+  color: #175cd3;
+}
+
+.notice-badge--launch {
+  background: #ecfeff;
+  border-color: #a5f3fc;
+  color: #0e7490;
+}
+
+.notice-badge--holiday {
+  background: #eef2f6;
+  border-color: #c4cedd;
+  color: #353b5b;
+}
+
+.notice-badge--closure {
+  background: #fef3f2;
+  border-color: #fecdca;
+  color: #b42318;
+}
+
 /* Event drawer */
 .event-drawer__tabs {
   display: grid;

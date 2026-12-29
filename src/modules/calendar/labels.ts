@@ -1,7 +1,43 @@
-import type { CalendarEvent, EventType, HistoryEntry } from '@/api/calendar'
+import type { Badge, CalendarEvent, EventBadge, EventType, HistoryEntry, NoticeBadge } from '@/api/calendar'
 import { addDays, todayInKolkata } from '@/lib/dates'
 
 export const TYPE_LABEL: Record<EventType, string> = { task: 'Task', meeting: 'Meeting', announcement: 'Announcement' }
+
+/** A notice's badges, in picker order; each carries its own colour (`.notice-badge--…` in app.css). */
+export const NOTICE_BADGES: Array<{ value: NoticeBadge; label: string }> = [
+  { value: 'warning', label: 'Warning' },
+  { value: 'urgent', label: 'Urgent' },
+  { value: 'reminder', label: 'Reminder' },
+  { value: 'instruction', label: 'Instruction' },
+  { value: 'policy-update', label: 'Policy Update' },
+  { value: 'congratulations', label: 'Congratulations' },
+  { value: 'achievements', label: 'Achievements' },
+]
+
+export const NOTICE_BADGE_LABEL: Record<NoticeBadge, string> = Object.fromEntries(NOTICE_BADGES.map(({ value, label }) => [value, label])) as Record<NoticeBadge, string>
+
+/** A dated event announcement's badges, in picker order; each carries its own colour. */
+export const EVENT_BADGES: Array<{ value: EventBadge; label: string }> = [
+  { value: 'offer', label: 'Offer' },
+  { value: 'celebration', label: 'Celebration' },
+  { value: 'contest', label: 'Contest' },
+  { value: 'training', label: 'Training' },
+  { value: 'launch', label: 'Launch' },
+  { value: 'holiday', label: 'Holiday' },
+  { value: 'closure', label: 'Closure' },
+]
+
+export const EVENT_BADGE_LABEL: Record<EventBadge, string> = Object.fromEntries(EVENT_BADGES.map(({ value, label }) => [value, label])) as Record<EventBadge, string>
+
+/** Every badge's label, notices' and events'. */
+export const BADGE_LABEL: Record<Badge, string> = { ...NOTICE_BADGE_LABEL, ...EVENT_BADGE_LABEL }
+
+export function badgeLabel(badge: string | null | undefined): string {
+  return badge ? (BADGE_LABEL[badge as Badge] ?? badge) : 'none'
+}
+
+/** @deprecated Use badgeLabel. */
+export const noticeBadgeLabel = badgeLabel
 
 /** What one item is called: an announcement by its kind, Notice or Event. */
 export function eventLabel(event: Pick<CalendarEvent, 'type' | 'kind'>): string {
@@ -154,6 +190,7 @@ export function historyLabel(entry: HistoryEntry, type: EventType): string {
       const parts: string[] = []
       if (Array.isArray(changes.deadline)) parts.push(`deadline ${day(changes.deadline[0])} → ${day(changes.deadline[1])}`)
       if (changes.title) parts.push('title')
+      if (Array.isArray(changes.badge)) parts.push(`badge ${noticeBadgeLabel(changes.badge[0] as string | null)} → ${noticeBadgeLabel(changes.badge[1] as string | null)}`)
       if (changes.description) parts.push('description')
       if (changes.priority) parts.push('priority')
       if (changes.startsAt) parts.push('start time')

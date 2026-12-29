@@ -11,12 +11,13 @@ import {
   type AnnouncementKind,
   type CalendarEvent,
   type CreateEventInput,
+  type Badge,
   type EventType,
   type UpdateEventInput,
 } from '@/api/calendar'
 import { ApiError, type Role, type SalonSummary } from '@/api/session'
 import { todayInKolkata } from '@/lib/dates'
-import { fromLocalInput, indiaDate, toLocalInput } from './labels'
+import { EVENT_BADGES, fromLocalInput, indiaDate, NOTICE_BADGES, toLocalInput } from './labels'
 import { PeoplePicker } from './people-picker'
 
 type Picked = { id: string; name: string }
@@ -68,6 +69,8 @@ export function EventForm({
   // An announcement is a notice (no dates) or a dated event; chosen with the tabs on create, fixed after.
   const [kind, setKind] = useState<AnnouncementKind>(event?.kind ?? 'notice')
   const notice = type === 'announcement' && kind === 'notice'
+  /** An announcement's badge — a notice badge on a notice, an event badge on an event; '' is no badge. */
+  const [badge, setBadge] = useState<Badge | ''>(event?.badge ?? '')
   const [startDate, setStartDate] = useState(event?.type === 'announcement' ? indiaDate(event.startsAt) : today)
   const [endDate, setEndDate] = useState(event?.type === 'announcement' ? indiaDate(event.endsAt) : today)
   // A new announcement goes to every salon the poster may reach: admin to all, others to all of theirs.
@@ -131,6 +134,7 @@ export function EventForm({
     return {
       type,
       kind,
+      ...(badge ? { badge } : {}),
       title: title.trim(),
       description: description.trim(),
       ...(notice ? {} : { startDate, endDate }),
@@ -156,6 +160,7 @@ export function EventForm({
       if (members.map((m) => m.id).sort().join() !== before) changes.memberIds = members.map((m) => m.id)
     }
     if (type === 'announcement') {
+      if (badge !== (current.badge ?? '')) changes.badge = badge === '' ? null : badge
       if (!notice && startDate !== indiaDate(current.startsAt)) changes.startDate = startDate
       if (!notice && endDate !== indiaDate(current.endsAt)) changes.endDate = endDate
       const beforeSalons = (current.audience?.salons ?? []).map((s) => s.id).sort().join()
@@ -196,7 +201,7 @@ export function EventForm({
     <form className="user-form event-form" onSubmit={submit} noValidate>
       <div className="user-form__body">
         {type === 'announcement' && !event && (
-          <Tabs className="event-form__kind" value={kind} onValueChange={(value) => setKind(value === 'event' ? 'event' : 'notice')}>
+          <Tabs className="event-form__kind" value={kind} onValueChange={(value) => { setKind(value === 'event' ? 'event' : 'notice'); setBadge('') }}>
             <TabsList aria-label="Announcement kind" className="day-drawer__tabs">
               <TabsTab value="notice" disabled={busy}>Notice</TabsTab>
               <TabsTab value="event" disabled={busy}>Event</TabsTab>
@@ -211,6 +216,17 @@ export function EventForm({
           <FieldLabel>Title</FieldLabel>
           <Input value={title} maxLength={200} disabled={busy} onValueChange={(value) => setTitle(String(value))} />
         </Field>
+        {type === 'announcement' && (
+          <label className="event-form__select">
+            <span>{notice ? 'Badge (optional)' : 'Event type (optional)'}</span>
+            <select value={badge} disabled={busy} onChange={(e) => setBadge(e.target.value as Badge | '')}>
+              <option value="">No badge</option>
+              {(notice ? NOTICE_BADGES : EVENT_BADGES).map(({ value, label }) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="event-form__textarea">
           <span>{type === 'announcement' ? 'Message' : 'Description (optional)'}</span>
           <textarea value={description} maxLength={5000} rows={4} disabled={busy} onChange={(e) => setDescription(e.target.value)} />

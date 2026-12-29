@@ -9,6 +9,7 @@ import { Loader } from '@/defaultcomponents/loader'
 import { toast } from '@/lib/toast'
 import { EventDrawer, EventView, type DrawerMode } from './event-drawer'
 import { eventLabel, formatMoment, statusLabel, statusTone, TYPE_LABEL } from './labels'
+import { BadgePill } from './notice-badge'
 
 /** Updates holds tasks and meetings; Notices, announcements. */
 export type Section = 'updates' | 'notices'
@@ -271,6 +272,7 @@ function TrackHead({ event, status = true }: { event: CalendarEvent; status?: bo
     <span className="calendar-track__top">
       <span className="calendar-track__kind" data-type={event.type}>{eventLabel(event)}</span>
       <span className="calendar-track__title" data-cancelled={event.status === 'cancelled' || undefined}>{event.title}</span>
+      <BadgePill badge={event.badge} />
       {event.priority === 'high' && <span className="event-pill" data-tone="bad">High priority</span>}
       {status && <span className="event-pill calendar-track__status" data-tone={statusTone(event)}>{statusLabel(event)}</span>}
     </span>

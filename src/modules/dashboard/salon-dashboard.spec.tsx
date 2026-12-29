@@ -35,7 +35,7 @@ const states: DayState[] = ['approved', 'approved', 'missed', 'approved', 'off',
 const event = (over: Partial<CalendarEvent>): CalendarEvent => ({
   id: 'e', type: 'task', title: 'Stock count', description: null, status: 'assigned', startsAt: at(0, '09:00'), endsAt: at(0, '18:00'),
   createdBy: { id: 'm1', name: 'Anjali', role: 'manager' }, assignee: { id: 'st1', name: 'Nisha Babu', role: 'staff' }, salon: null, priority: 'normal', rejectCount: 0,
-  hold: null, cancelReason: null, remarks: null, extension: null, phase: null, kind: null, location: null, members: null, group: null, audience: null, image: null,
+  hold: null, cancelReason: null, remarks: null, extension: null, phase: null, kind: null, badge: null, location: null, members: null, group: null, audience: null, image: null,
   acknowledgement: null, createdAt: at(-1, '10:00'), updatedAt: at(-1, '10:00'), permissions: { canEdit: false, canDelete: false, actions: [] }, ...over,
 })
 const clean: DeepCleanSummary = {

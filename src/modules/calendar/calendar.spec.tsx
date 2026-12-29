@@ -5,7 +5,7 @@ import type { CalendarEvent } from '@/api/calendar'
 import { ApiError, type Actor, type SalonSummary } from '@/api/session'
 import { todayInKolkata } from '@/lib/dates'
 import { CalendarPage } from './calendar-page'
-import { eventDays, eventLabel, historyLabel, monthRange, statusLabel, toLocalInput } from './labels'
+import { eventDays, eventLabel, historyLabel, monthRange, noticeBadgeLabel, statusLabel, toLocalInput } from './labels'
 
 const api = vi.hoisted(() => ({
   listEvents: vi.fn(),
@@ -47,6 +47,7 @@ function task(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
     extension: null,
     phase: null,
     kind: null,
+    badge: null,
     location: null,
     members: null,
     group: null,
@@ -124,6 +125,10 @@ describe('calendar labels', () => {
       meta: { fromAssigneeName: 'Nisha', toAssigneeName: 'Rahul' } }
     expect(historyLabel(entry, 'task')).toBe('Reassigned from Nisha to Rahul')
     expect(historyLabel({ ...entry, action: 'failed', meta: {} }, 'task')).toBe('Failed: deadline passed')
+    expect(noticeBadgeLabel('policy-update')).toBe('Policy Update')
+    expect(noticeBadgeLabel('offer')).toBe('Offer')
+    expect(noticeBadgeLabel(null)).toBe('none')
+    expect(historyLabel({ ...entry, action: 'edited', meta: { changes: { badge: ['urgent', 'achievements'] } } }, 'announcement')).toBe('Changed badge Urgent → Achievements')
   })
 })
 
