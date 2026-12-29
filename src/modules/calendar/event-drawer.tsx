@@ -359,7 +359,7 @@ function EventDetails({ event }: { event: CalendarEvent }) {
           )}
           {event.kind === 'notice' && (
             <>
-              <Row label="Published">{formatMoment(event.createdAt)}</Row>
+              <Row label="Notice published">{formatMoment(event.createdAt)}</Row>
               <Row label="Salons">{event.audience?.all ? 'All salons' : (event.audience?.salons ?? []).map((salon) => salon.name).join(', ')}</Row>
               <Row label="Posted by">{event.createdBy?.name ?? 'Someone (left)'}</Row>
               {event.cancelReason && <Row label="Revoked because">{event.cancelReason}</Row>}
@@ -441,7 +441,7 @@ function StatusChange({ event, onChanged }: { event: CalendarEvent; onChanged: (
       <div className="event-status__head">
         <h3 id="event-status-title" className="drawer-card__title">Status</h3>
         <BadgePill badge={event.badge} />
-        <span className="event-pill" data-tone={statusTone(event)}>{statusLabel(event)}</span>
+        <span className="event-pill" data-tone={statusTone(event)} data-sharp={event.type === 'announcement' || undefined}>{statusLabel(event)}</span>
       </div>
       {actions.length > 0 && (
       <form className="event-actions__form" onSubmit={(formEvent) => void run(formEvent)} noValidate>

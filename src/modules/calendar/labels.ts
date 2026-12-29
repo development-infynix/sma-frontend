@@ -63,9 +63,13 @@ export function statusName(status: string | null): string {
   return status ? (STATUS_LABEL[status] ?? status) : ''
 }
 
-/** "Assigned (2)" after a reject; Upcoming / Live / Ended for meetings and announcements. */
+/** "Assigned (2)" after a reject; announcements carry their kind ("Notice published", "Event upcoming"); Upcoming / Live / Ended for meetings. */
 export function statusLabel(event: CalendarEvent): string {
-  if (event.kind === 'notice') return statusName(event.status)
+  if (event.kind === 'notice') return `Notice ${statusName(event.status).toLowerCase()}`
+  if (event.type === 'announcement') {
+    if (event.status === 'cancelled') return 'Event cancelled'
+    return event.phase === 'live' ? 'Event live' : event.phase === 'ended' ? 'Event ended' : 'Event upcoming'
+  }
   if (event.type !== 'task') {
     if (event.status === 'cancelled') return 'Cancelled'
     return event.phase === 'live' ? 'Live' : event.phase === 'ended' ? 'Ended' : 'Upcoming'

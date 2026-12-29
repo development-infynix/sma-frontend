@@ -35,7 +35,7 @@ const TYPE_PLURAL: Record<EventType, string> = { task: 'Tasks', meeting: 'Meetin
 const STATUS_OPTIONS: Record<EventType, string[]> = {
   task: ['Assigned', 'In progress', 'On review', 'On hold', 'Cancel requested', 'Completed', 'Cancelled', 'Failed'],
   meeting: ['Upcoming', 'Live', 'Ended', 'Cancelled'],
-  announcement: ['Upcoming', 'Live', 'Ended', 'Cancelled', 'Published', 'Revoked'],
+  announcement: ['Event upcoming', 'Event live', 'Event ended', 'Event cancelled', 'Notice published', 'Notice revoked'],
 }
 
 type Filter = { type: EventType | 'all'; status: string | null }
@@ -46,7 +46,8 @@ function filterQuery(section: Section, filter: Filter): { type?: EventType; exce
     ...(section === 'notices' ? { type: 'announcement' as const }
       : filter.type === 'all' ? { except: 'announcement' as const }
       : { type: filter.type }),
-    state: filter.status ? filter.status.toLowerCase().replaceAll(' ', '_') : undefined,
+    // Announcement labels carry their kind ("Notice published"); the API's states do not.
+    state: filter.status ? filter.status.toLowerCase().replaceAll(' ', '_').replace(/^(notice|event)_/, '') : undefined,
   }
 }
 
@@ -173,7 +174,7 @@ function trackChips(event: CalendarEvent, me = ''): string[] {
   } else if (event.type === 'meeting') {
     chips.push(`Starts ${formatMoment(event.startsAt)}`)
     chips.push(`${Math.round((Date.parse(event.endsAt) - Date.parse(event.startsAt)) / 60000)} min`)
-  } else if (event.kind === 'notice') chips.push(`Published ${formatMoment(event.createdAt)}`)
+  } else if (event.kind === 'notice') chips.push(`Notice published ${formatMoment(event.createdAt)}`)
   else chips.push(`${formatMoment(event.startsAt)} – ${formatMoment(event.endsAt)}`)
   if (event.location) chips.push(event.location)
   if (event.assignee && event.assignee.id !== me) chips.push(`For ${event.assignee.name}`)
@@ -200,10 +201,22 @@ function Chips({ event, me, now, lead, deadline, skip }: { event: CalendarEvent;
   )
 }
 
-/** Edit and Delete on a card, for those who may (the drawer has them too). */
+/**
+ * A card's bottom-right corner. Tasks and meetings: Edit and Delete, for those who may (the drawer
+ * has them too). Announcements: neither button here — the badge sits in that corner instead, and
+ * Edit/Delete live in the details panel.
+ */
 function CardTools({ event, onEdit, onDelete }: { event: CalendarEvent; onEdit: (event: CalendarEvent) => void; onDelete?: (event: CalendarEvent) => void }) {
+  if (event.type === 'announcement') {
+    return event.badge ? (
+      <span className="calendar-track__tools">
+        <BadgePill badge={event.badge} />
+      </span>
+    ) : null
+  }
   const { canEdit, canDelete } = event.permissions
-  if (!canEdit && !(canDelete && onDelete)) return null
+  const showDelete = Boolean(canDelete && onDelete)
+  if (!canEdit && !showDelete) return null
   const what = eventLabel(event).toLowerCase()
   return (
     <span className="calendar-track__tools">
@@ -212,8 +225,8 @@ function CardTools({ event, onEdit, onDelete }: { event: CalendarEvent; onEdit: 
           <Pencil aria-hidden="true" size={15} />
         </button>
       )}
-      {canDelete && onDelete && (
-        <button type="button" className="shell-icon-button" data-danger aria-label={`Delete ${what}: ${event.title}`} title="Delete" onClick={() => onDelete(event)}>
+      {showDelete && (
+        <button type="button" className="shell-icon-button" data-danger aria-label={`Delete ${what}: ${event.title}`} title="Delete" onClick={() => onDelete!(event)}>
           <Trash2 aria-hidden="true" size={15} />
         </button>
       )}
@@ -247,7 +260,7 @@ function AckProgress({ tracking }: { tracking: NonNullable<NonNullable<CalendarE
 /** One row of the Updates list (the reference's Tasks & meetings card); Edit and Delete sit in its corner. */
 function TrackCard({ event, me, now, onOpen, onEdit, onDelete, selectedId }: { event: CalendarEvent } & CardProps) {
   const ack = event.acknowledgement
-  const tools = event.permissions.canEdit || event.permissions.canDelete
+  const tools = event.permissions.canEdit || event.permissions.canDelete || Boolean(event.badge)
   return (
     <li className="calendar-track-item">
       <button
@@ -272,9 +285,8 @@ function TrackHead({ event, status = true }: { event: CalendarEvent; status?: bo
     <span className="calendar-track__top">
       <span className="calendar-track__kind" data-type={event.type}>{eventLabel(event)}</span>
       <span className="calendar-track__title" data-cancelled={event.status === 'cancelled' || undefined}>{event.title}</span>
-      <BadgePill badge={event.badge} />
       {event.priority === 'high' && <span className="event-pill" data-tone="bad">High priority</span>}
-      {status && <span className="event-pill calendar-track__status" data-tone={statusTone(event)}>{statusLabel(event)}</span>}
+      {status && <span className="event-pill calendar-track__status" data-tone={statusTone(event)} data-sharp={event.type === 'announcement' || undefined}>{statusLabel(event)}</span>}
     </span>
   )
 }

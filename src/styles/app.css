@@ -5150,13 +5150,18 @@ a.btn {
   color: var(--muted);
 }
 
-/* A notice's badge: each type carries its own colour. */
+/* Announcement status pills (Notice published, Event upcoming, …): moderately sharp corners, like the badges. */
+.event-pill[data-sharp] {
+  border-radius: var(--radius-sm);
+}
+
+/* An announcement badge: each type carries its own colour, with moderately sharp corners (not a pill). */
 .notice-badge {
   display: inline-block;
   flex: none;
   padding: 2px var(--space-2);
   border: 1px solid;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   font-size: var(--text-xs);
   font-weight: 700;
   white-space: nowrap;

@@ -96,17 +96,18 @@ describe('calendar labels', () => {
   it('names statuses as the screen shows them', () => {
     expect(statusLabel(task({ rejectCount: 1 }))).toBe('Assigned (2)')
     expect(statusLabel(task({ type: 'meeting', status: 'scheduled', phase: 'live' }))).toBe('Live')
-    expect(statusLabel(task({ type: 'announcement', status: 'cancelled' }))).toBe('Cancelled')
+    expect(statusLabel(task({ type: 'announcement', status: 'cancelled' }))).toBe('Event cancelled')
   })
 
-  it('names announcements by kind: a notice is Published or Revoked, an event keeps its phase', () => {
+  it('names announcements by kind: Notice published/revoked, Event with its phase', () => {
     const notice = task({ type: 'announcement', kind: 'notice', status: 'published' })
     expect(eventLabel(notice)).toBe('Notice')
-    expect(statusLabel(notice)).toBe('Published')
-    expect(statusLabel({ ...notice, status: 'revoked' })).toBe('Revoked')
+    expect(statusLabel(notice)).toBe('Notice published')
+    expect(statusLabel({ ...notice, status: 'revoked' })).toBe('Notice revoked')
     const event = task({ type: 'announcement', kind: 'event', status: 'scheduled', phase: 'upcoming' })
     expect(eventLabel(event)).toBe('Event')
-    expect(statusLabel(event)).toBe('Upcoming')
+    expect(statusLabel(event)).toBe('Event upcoming')
+    expect(statusLabel({ ...event, phase: 'live' })).toBe('Event live')
   })
 
   it('places a task on its deadline day and an announcement on every day it spans', () => {
@@ -475,5 +476,17 @@ describe('Updates: pages, badges and card tools', () => {
     await user.type(title, 'Restock all shelves')
     await user.click(within(drawer).getByRole('button', { name: /^Save/ }))
     await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('Not changed for 1 person', { description: 'Fathima (on review)' }))
+  })
+
+  it('an announcement card shows its badge in the corner, with no Edit or Delete button', () => {
+    const notice = task({
+      type: 'announcement', kind: 'notice', status: 'published', title: 'Uniform rule', badge: 'urgent',
+      permissions: { canEdit: true, canDelete: true, actions: [] },
+    })
+    renderPage(manager, [notice], [notice], 'notices')
+    expect(screen.getByText('Urgent')).toBeTruthy()
+    expect(screen.getByText('Notice published')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Edit notice: Uniform rule' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete notice: Uniform rule' })).toBeNull()
   })
 })

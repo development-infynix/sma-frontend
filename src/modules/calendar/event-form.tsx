@@ -3,6 +3,7 @@ import { Button } from '@ui-sdk/react/button'
 import { Field, FieldLabel } from '@ui-sdk/react/field'
 import { Input } from '@ui-sdk/react/input'
 import { ChevronDown, ImagePlus, RefreshCw, Trash2 } from 'lucide-react'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui-sdk/react/select'
 import { Tabs, TabsList, TabsTab } from '@ui-sdk/react/tabs'
 import {
   createEvent,
@@ -22,6 +23,8 @@ import { PeoplePicker } from './people-picker'
 
 type Picked = { id: string; name: string }
 const PRIORITIES = ['low', 'normal', 'high'] as const
+/** The badge picker's "no badge" value (the Select takes no empty value). */
+const NO_BADGE = 'none'
 const DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240, 480, 720]
 
 function durationLabel(minutes: number): string {
@@ -217,15 +220,26 @@ export function EventForm({
           <Input value={title} maxLength={200} disabled={busy} onValueChange={(value) => setTitle(String(value))} />
         </Field>
         {type === 'announcement' && (
-          <label className="event-form__select">
-            <span>{notice ? 'Badge (optional)' : 'Event type (optional)'}</span>
-            <select value={badge} disabled={busy} onChange={(e) => setBadge(e.target.value as Badge | '')}>
-              <option value="">No badge</option>
-              {(notice ? NOTICE_BADGES : EVENT_BADGES).map(({ value, label }) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
-          </label>
+          <Field name="badge">
+            <FieldLabel>{notice ? 'Badge (optional)' : 'Event type (optional)'}</FieldLabel>
+            <Select
+              items={[{ value: NO_BADGE, label: 'No badge' }, ...(notice ? NOTICE_BADGES : EVENT_BADGES)]}
+              value={badge || NO_BADGE}
+              onValueChange={(next) => setBadge(next === NO_BADGE || next == null ? '' : (next as Badge))}
+              disabled={busy}
+            >
+              <SelectTrigger>
+                <SelectValue />
+                <ChevronDown aria-hidden="true" size={16} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_BADGE}>No badge</SelectItem>
+                {(notice ? NOTICE_BADGES : EVENT_BADGES).map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>{label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
         )}
         <label className="event-form__textarea">
           <span>{type === 'announcement' ? 'Message' : 'Description (optional)'}</span>
