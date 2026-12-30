@@ -32,10 +32,10 @@ export function DashboardPage({ role, salons }: { role: Role; salons: SalonSumma
     <section className="settings-tabs checklists-page dash" aria-label="Dashboard" aria-busy={!data && !error}>
       <div className="settings-tabs__bar checklists-bar dash-bar">
         <p className="dash-date">{formatDay(shown?.today ?? todayInKolkata())}</p>
-        <div className="settings-tabs__actions checklists-actions">
+        <div className="settings-tabs__actions checklists-actions dash-create">
           <MonthFilter value={month} past onChange={setMonth} />
+          <MakeButtons events={has('calendar')} notices={has('notices')} role={role} onMake={(type) => setDrawer({ kind: 'new', type })} />
         </div>
-        <MakeButtons events={has('calendar')} notices={has('notices')} role={role} onMake={(type) => setDrawer({ kind: 'new', type })} />
       </div>
       {error ? (
         <div className="dash-error" role="alert">
