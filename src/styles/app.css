@@ -12147,8 +12147,10 @@ button.reward-alloc__card:focus-visible {
 @media (max-width: 760px) {
   .dash-bar { flex-wrap: wrap; }
   .dash-people { grid-auto-rows: minmax(64px, auto); }
-  .dash-make { width: 100%; margin: 0; }
-  .dash-make .btn { flex: 1; padding: 0 var(--space-1); font-size: var(--text-xs); }
+  /* The month and Create share one row, Create on the right; alone, Create keeps its full width. */
+  .dash-bar .dash-make { order: 1; width: auto; margin-left: 0; }
+  .dash-bar .dash-make .btn { flex: none; padding: 0 var(--space-1); font-size: var(--text-xs); }
+  .dash-bar .checklists-actions { order: 2; margin-left: auto; }
   .dash-past ol { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .dash-grid {
     grid-template-columns: minmax(0, 1fr);
