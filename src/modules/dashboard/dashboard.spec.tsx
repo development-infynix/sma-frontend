@@ -251,15 +251,24 @@ describe('Dashboard', () => {
     const user = userEvent.setup()
     api.getDashboard.mockResolvedValue({ ...data, menus: [...new Set([...data.menus, 'calendar', 'notices'])] })
     const { unmount } = render(<DashboardPage role="admin" salons={[]} />)
-    for (const [button, title] of [['New task', 'New task'], ['New meeting', 'New meeting'], ['Post notice', /notice|announcement/i]] as const) {
-      await user.click(await screen.findByRole('button', { name: button }))
+    await user.click(await screen.findByRole('button', { name: 'Create' }))
+    for (const name of ['New task', 'New meeting', 'Post notice']) {
+      expect(await screen.findByRole('menuitem', { name })).toBeTruthy()
+    }
+    for (const [item, title] of [['New task', 'New task'], ['New meeting', 'New meeting'], ['Post notice', /notice|announcement/i]] as const) {
+      // The menu is open from the enumeration above (and reopens after each choice).
+      await user.click(await screen.findByRole('menuitem', { name: item }))
       expect(await screen.findByRole('dialog', { name: title })).toBeTruthy()
       await user.click(screen.getByRole('button', { name: 'Close' }))
+      await user.click(await screen.findByRole('button', { name: 'Create' }))
     }
+    await user.keyboard('{Escape}')
     unmount()
+    // One thing to make is the button itself, with no menu.
     api.getDashboard.mockResolvedValue({ ...cluster, menus: ['notices'] })
     render(<DashboardPage role="cluster" salons={[]} />)
     expect(await screen.findByRole('button', { name: 'Post notice' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^New/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Create' })).toBeNull()
   })
 })

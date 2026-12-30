@@ -35,7 +35,7 @@ export function DashboardPage({ role, salons }: { role: Role; salons: SalonSumma
         <div className="settings-tabs__actions checklists-actions">
           <MonthFilter value={month} past onChange={setMonth} />
         </div>
-        <MakeButtons events={has('calendar')} notices={has('notices')} onMake={(type) => setDrawer({ kind: 'new', type })} />
+        <MakeButtons events={has('calendar')} notices={has('notices')} role={role} onMake={(type) => setDrawer({ kind: 'new', type })} />
       </div>
       {error ? (
         <div className="dash-error" role="alert">

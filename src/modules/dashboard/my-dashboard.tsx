@@ -21,7 +21,7 @@ import { Card, Says } from './card'
 import { CleanCard, DayLeaf, EventsCard, Item, NoticesCard, ReportCard } from './day-cards'
 import { Gauge } from './dials'
 import { percent, some } from './insights'
-import { Make } from './make-buttons'
+import { MakeMenu } from './make-buttons'
 import { contestLine, contestsSay, leavesSay, pointsSay, toSubmit, type MyContest } from './my-insights'
 
 /** What gave their points, and days off to come: the most listed. */
@@ -51,11 +51,13 @@ export function MyDashboardPage({ actor, salons }: { actor: Actor; salons: Salon
           <b>{actor.name}</b>
           <span>{mine && `${mine.salon.name} · `}{formatDay(shown?.today ?? todayInKolkata())}</span>
         </p>
-        {mine && (mine.events || mine.leaves) && (
-          <div className="dash-make">
-            {mine.events && <Make label="New task" onClick={() => setEvent({ kind: 'new', type: 'task' })} />}
-            {mine.leaves && <Make label="Apply for leave" onClick={() => setApplying(true)} />}
-          </div>
+        {mine && (
+          <MakeMenu
+            options={[
+              ...(mine.events ? [{ label: 'New task', type: 'task' as const, onPick: () => setEvent({ kind: 'new', type: 'task' as const }) }] : []),
+              ...(mine.leaves ? [{ label: 'Apply for leave', onPick: () => setApplying(true) }] : []),
+            ]}
+          />
         )}
       </div>
       {error ? (

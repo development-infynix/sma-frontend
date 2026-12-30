@@ -141,7 +141,11 @@ describe("A salon manager's dashboard", () => {
     api.getSalonDashboard.mockResolvedValue(data)
     const user = userEvent.setup()
     render(<SalonDashboardPage salons={[]} />)
-    await user.click(await screen.findByRole('button', { name: 'New meeting' }))
+    await user.click(await screen.findByRole('button', { name: 'Create' }))
+    for (const name of ['New task', 'New meeting', 'Post notice']) {
+      expect(await screen.findByRole('menuitem', { name })).toBeTruthy()
+    }
+    await user.click(await screen.findByRole('menuitem', { name: 'New meeting' }))
     expect(await screen.findByRole('dialog', { name: 'New meeting' })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Close' }))
     await user.click(screen.getByRole('button', { name: /New year opening hours/ }))
@@ -156,6 +160,6 @@ describe("A salon manager's dashboard", () => {
     render(<SalonDashboardPage salons={[]} />)
     expect((await screen.findByRole('region', { name: 'Your team today' })).textContent).toContain('7 staff.')
     expect(screen.getAllByRole('region', { name: /./ })).toHaveLength(2) // the page and the team
-    expect(screen.queryByRole('button', { name: /New|Post/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /New|Post|Create/ })).toBeNull()
   })
 })

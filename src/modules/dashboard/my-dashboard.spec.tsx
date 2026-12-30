@@ -112,10 +112,12 @@ describe("A staff member's dashboard", () => {
     await user.click(await screen.findByRole('button', { name: /Argan shampoo week/ }))
     expect(api.getContest).toHaveBeenCalledWith('k1')
     await user.click(screen.getByRole('button', { name: /Close/ }))
-    await user.click(screen.getByRole('button', { name: 'New task' }))
+    await user.click(await screen.findByRole('button', { name: 'Create' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'New task' }))
     expect(await screen.findByRole('dialog', { name: 'New task' })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Close' }))
-    await user.click(screen.getByRole('button', { name: 'Apply for leave' }))
+    await user.click(await screen.findByRole('button', { name: 'Create' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Apply for leave' }))
     expect(await screen.findByRole('dialog')).toBeTruthy()
   })
 
@@ -124,6 +126,6 @@ describe("A staff member's dashboard", () => {
     render(<MyDashboardPage actor={actor} salons={[]} />)
     await screen.findByRole('region', { name: 'Your points' })
     expect(screen.getAllByRole('region', { name: /./ })).toHaveLength(2) // the page and the points
-    expect(screen.queryByRole('button', { name: /New task|Apply/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /New task|Apply|Create/ })).toBeNull()
   })
 })

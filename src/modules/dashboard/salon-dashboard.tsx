@@ -46,7 +46,7 @@ export function SalonDashboardPage({ salons }: { salons: SalonSummary[] }) {
           {mine && <b>{mine.salon.name}</b>}
           <span>{formatDay(shown?.today ?? todayInKolkata())}</span>
         </p>
-        {mine && <MakeButtons events={Boolean(mine.events)} notices={Boolean(mine.notices)} onMake={add} />}
+        {mine && <MakeButtons events={Boolean(mine.events)} notices={Boolean(mine.notices)} role="manager" onMake={add} />}
       </div>
       {error ? (
         <div className="dash-error" role="alert">
